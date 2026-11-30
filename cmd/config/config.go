@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 
 	"github.com/titanous/json5"
-	"github.com/winezer0/opensca/internal/versionaudit"
-	"github.com/winezer0/opensca/opensca/common"
-	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/v3/internal/versionaudit"
+	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 )
 
 type Config struct {

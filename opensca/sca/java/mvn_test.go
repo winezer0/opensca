@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 func TestMavenOutputFormats(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/opensca/cmd/config"
-	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"

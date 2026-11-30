@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 )
 
 type RepoConfig struct {

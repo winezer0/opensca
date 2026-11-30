@@ -5,11 +5,11 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/v3/cmd/config"
 
-	"github.com/winezer0/opensca/opensca/common"
-	"github.com/winezer0/opensca/opensca/sca/java"
-	"github.com/winezer0/opensca/test/tool"
+	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v3/opensca/sca/java"
+	"github.com/winezer0/opensca/v3/test/tool"
 )
 
 var cases = []tool.TaskCase{

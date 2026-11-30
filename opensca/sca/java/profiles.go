@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/v3/cmd/config"
 )
 
 type Activation struct {

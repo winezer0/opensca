@@ -4,7 +4,7 @@
 
 **Current documentation:** [中文](README.md) · English
 
-This is a modified version of [XmirrorSecurity/OpenSCA-cli](https://github.com/XmirrorSecurity/OpenSCA-cli), maintained at [winezer0/opensca](https://github.com/winezer0/opensca). It extends the original dependency analysis, vulnerability lookup, and reporting capabilities with local and offline resolution, dependency graph and SBOM fixes, and pnpm and NuGet support.
+This is a modified version of [XmirrorSecurity/OpenSCA-cli](https://github.com/XmirrorSecurity/OpenSCA-cli), maintained at [winezer0/opensca](https://github.com/winezer0/opensca). Its Go module path is `github.com/winezer0/opensca/v3`, and the current release is **v3.1.0**. It extends the original dependency analysis, vulnerability lookup, and reporting capabilities with local and offline resolution, dependency graph and SBOM fixes, and pnpm and NuGet support.
 
 This README describes the current implementation in this repository. **[Added], [Changed], and [Fixed] refer to differences from the imported upstream snapshot.** The original READMEs and [English](docs/README.md) / [Chinese](docs/README-zh-CN.md) manuals remain historical references; use this document for current installation sources, options, and behavior.
 

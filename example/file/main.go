@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 func main() {

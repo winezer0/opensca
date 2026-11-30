@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 )
 
 func xtar(ctx context.Context, filter ExtractFileFilter, input, output string) bool {

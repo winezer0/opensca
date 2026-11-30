@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/cmd/detail"
-	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/v3/cmd/detail"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 
 	"github.com/veraison/swid"
 )

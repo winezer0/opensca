@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 // vendorModule 是 vendor/modules.txt 里的一条模块记录。

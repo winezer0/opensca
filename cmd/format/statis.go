@@ -3,7 +3,7 @@ package format
 import (
 	"fmt"
 
-	"github.com/winezer0/opensca/cmd/detail"
+	"github.com/winezer0/opensca/v3/cmd/detail"
 )
 
 // Statis 统计概览信息

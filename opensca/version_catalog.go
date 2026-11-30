@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/winezer0/opensca/internal/versionaudit"
+	"github.com/winezer0/opensca/v3/internal/versionaudit"
 )
 
 // VersionDirectory supplies published releases without exposing internal policy types.

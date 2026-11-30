@@ -11,9 +11,9 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
-	"github.com/winezer0/opensca/cmd/config"
-	"github.com/winezer0/opensca/opensca/common"
-	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 )
 
 // Saas 向saas平台发送检测报告

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"io"
 
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 func ParseBomSWJson(f *model.File) *model.DepGraph {

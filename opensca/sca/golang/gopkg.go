@@ -4,7 +4,7 @@ import (
 	"io"
 
 	"github.com/BurntSushi/toml"
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 type GopkgToml struct {

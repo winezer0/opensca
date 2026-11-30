@@ -3,8 +3,8 @@ package php
 import (
 	"testing"
 
-	"github.com/winezer0/opensca/opensca/sca/php"
-	"github.com/winezer0/opensca/test/tool"
+	"github.com/winezer0/opensca/v3/opensca/sca/php"
+	"github.com/winezer0/opensca/v3/test/tool"
 )
 
 func Test_Php(t *testing.T) {

@@ -9,16 +9,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/opensca/cmd/config"
-	"github.com/winezer0/opensca/internal/versionaudit"
-	"github.com/winezer0/opensca/opensca/endpoint"
-	"github.com/winezer0/opensca/opensca/logs"
-	"github.com/winezer0/opensca/opensca/model"
-	"github.com/winezer0/opensca/opensca/sca"
-	"github.com/winezer0/opensca/opensca/sca/cache"
-	"github.com/winezer0/opensca/opensca/sca/filter"
-	"github.com/winezer0/opensca/opensca/sca/sbom"
-	"github.com/winezer0/opensca/opensca/walk"
+	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/internal/versionaudit"
+	"github.com/winezer0/opensca/v3/opensca/endpoint"
+	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/sca"
+	"github.com/winezer0/opensca/v3/opensca/sca/cache"
+	"github.com/winezer0/opensca/v3/opensca/sca/filter"
+	"github.com/winezer0/opensca/v3/opensca/sca/sbom"
+	"github.com/winezer0/opensca/v3/opensca/walk"
 )
 
 var taskRunGate = make(chan struct{}, 1)

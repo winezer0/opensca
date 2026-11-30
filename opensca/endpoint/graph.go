@@ -5,8 +5,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/winezer0/opensca/internal/versionaudit"
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/internal/versionaudit"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 // Expand preserves graph identity and expands range nodes into audit candidates.

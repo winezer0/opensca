@@ -3,8 +3,8 @@ package javascript
 import (
 	"strings"
 
-	"github.com/winezer0/opensca/opensca/logs"
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 type YarnLock struct {

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 )
 
 func main() {

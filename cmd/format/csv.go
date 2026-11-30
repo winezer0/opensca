@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/winezer0/opensca/cmd/detail"
+	"github.com/winezer0/opensca/v3/cmd/detail"
 )
 
 func Csv(report Report, out string) {

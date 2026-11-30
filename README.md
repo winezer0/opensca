@@ -4,7 +4,7 @@
 
 **新版文档：** 中文 · [English](README.en.md)
 
-本项目是 [XmirrorSecurity/OpenSCA-cli](https://github.com/XmirrorSecurity/OpenSCA-cli) 的修改版，维护于 [winezer0/opensca](https://github.com/winezer0/opensca)。在原有依赖分析、漏洞查询和报告能力上，重点增加本地与离线解析，修复依赖图和标准 SBOM 输出，并增加 pnpm、NuGet 支持。
+本项目是 [XmirrorSecurity/OpenSCA-cli](https://github.com/XmirrorSecurity/OpenSCA-cli) 的修改版，维护于 [winezer0/opensca](https://github.com/winezer0/opensca)。Go 模块路径为 `github.com/winezer0/opensca/v3`，当前发布版本为 **v3.1.0**。在原有依赖分析、漏洞查询和报告能力上，重点增加本地与离线解析，修复依赖图和标准 SBOM 输出，并增加 pnpm、NuGet 支持。
 
 本文对应本仓库当前实现。**【新增】、【修改】、【修复】均相对于仓库导入的原版快照**；旧版 README、[中文手册](docs/README-zh-CN.md)和[英文手册](docs/README.md)保留作历史参考，安装地址、参数和行为以本文为准。
 

@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/opensca/opensca/logs"
-	"github.com/winezer0/opensca/opensca/model"
-	"github.com/winezer0/opensca/opensca/sca/java/xml"
+	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/sca/java/xml"
 )
 
 // Pom pom信息

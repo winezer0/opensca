@@ -8,9 +8,9 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
-	"github.com/winezer0/opensca/cmd/detail"
-	"github.com/winezer0/opensca/cmd/format"
-	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/v3/cmd/detail"
+	"github.com/winezer0/opensca/v3/cmd/format"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 )
 
 var (

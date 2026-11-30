@@ -1,4 +1,4 @@
-module github.com/winezer0/opensca
+module github.com/winezer0/opensca/v3
 
 go 1.25
 

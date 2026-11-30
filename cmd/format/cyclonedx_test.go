@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/cmd/config"
-	"github.com/winezer0/opensca/cmd/detail"
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/cmd/detail"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 func component(name string) *detail.DepDetailGraph {

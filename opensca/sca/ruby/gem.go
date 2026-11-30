@@ -3,7 +3,7 @@ package ruby
 import (
 	"strings"
 
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 // ParseGemfileLock 解析Gemfile.lock文件

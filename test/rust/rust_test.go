@@ -3,8 +3,8 @@ package rust
 import (
 	"testing"
 
-	"github.com/winezer0/opensca/opensca/sca/rust"
-	"github.com/winezer0/opensca/test/tool"
+	"github.com/winezer0/opensca/v3/opensca/sca/rust"
+	"github.com/winezer0/opensca/v3/test/tool"
 )
 
 func Test_Rust(t *testing.T) {

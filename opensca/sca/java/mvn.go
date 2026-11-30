@@ -13,11 +13,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/winezer0/opensca/cmd/config"
-	"github.com/winezer0/opensca/opensca/common"
-	"github.com/winezer0/opensca/opensca/logs"
-	"github.com/winezer0/opensca/opensca/model"
-	"github.com/winezer0/opensca/opensca/sca/cache"
+	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/sca/cache"
 )
 
 // ParsePoms 解析一个项目中的pom文件

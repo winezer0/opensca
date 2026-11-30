@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 // ParseGroovy 解析groovy文件

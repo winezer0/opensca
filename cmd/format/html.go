@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"io"
 
-	"github.com/winezer0/opensca/cmd/detail"
-	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/v3/cmd/detail"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 )
 
 //go:embed html_tpl

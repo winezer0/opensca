@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/opensca/cmd/config"
-	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 // GomodModuleName 读取 go.mod 的 module 声明。

@@ -5,8 +5,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/winezer0/opensca/opensca/model"
-	"github.com/winezer0/opensca/opensca/sca/filter"
+	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/sca/filter"
 )
 
 type Sca struct{}
