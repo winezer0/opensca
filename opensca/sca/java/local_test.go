@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 func writePom(t *testing.T, path, body string) {

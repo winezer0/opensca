@@ -1,6 +1,6 @@
 package format
 
-import "github.com/xmirrorsecurity/opensca-cli/v3/cmd/detail"
+import "github.com/winezer0/opensca/cmd/detail"
 
 type dependencyGraphEdge struct {
 	Parent *detail.DepDetailGraph

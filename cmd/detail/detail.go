@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 type DepDetailGraph struct {

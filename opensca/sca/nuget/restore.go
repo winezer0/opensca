@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
+	"github.com/winezer0/opensca/opensca/logs"
 )
 
 type restoreFunc func(context.Context, string) error

@@ -5,8 +5,8 @@ import (
 	"encoding/xml"
 	"io"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/detail"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/winezer0/opensca/cmd/detail"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 func Dsdx(report Report, out string) {

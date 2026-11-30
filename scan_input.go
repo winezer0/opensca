@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
 	"path/filepath"
 	"strings"
+
+	"github.com/winezer0/opensca/cmd/config"
 )
 
 func scanIgnorePatterns() []string {

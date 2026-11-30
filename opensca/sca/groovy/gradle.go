@@ -11,11 +11,11 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/filter"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/java"
+	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/opensca/sca/filter"
+	"github.com/winezer0/opensca/opensca/sca/java"
 )
 
 // ParseGradle 解析gradle脚本

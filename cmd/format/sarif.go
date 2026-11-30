@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/detail"
+	"github.com/winezer0/opensca/cmd/detail"
 )
 
 type sarifReport struct {

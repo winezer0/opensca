@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/internal/versionaudit"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/winezer0/opensca/internal/versionaudit"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 type catalog struct {

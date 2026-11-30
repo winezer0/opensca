@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/internal/versionaudit"
+	"github.com/winezer0/opensca/internal/versionaudit"
 )
 
 type directoryProbe struct {

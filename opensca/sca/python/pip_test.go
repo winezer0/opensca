@@ -1,11 +1,12 @@
 package python
 
 import (
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 // TestRequirementsManifestEntryPoints applies the policy to both supported manifest entry points.

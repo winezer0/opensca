@@ -1,9 +1,10 @@
 package java
 
 import (
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
 	"strings"
 	"testing"
+
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 func TestMavenOutputFormats(t *testing.T) {

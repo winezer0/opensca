@@ -3,8 +3,8 @@ package javascript
 import (
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/javascript"
-	"github.com/xmirrorsecurity/opensca-cli/v3/test/tool"
+	"github.com/winezer0/opensca/opensca/sca/javascript"
+	"github.com/winezer0/opensca/test/tool"
 )
 
 func Test_JavaScript(t *testing.T) {

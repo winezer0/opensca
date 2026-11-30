@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 // 取自 inott-epg-go 的真实片段：replace、本地目录替换、末尾的汇总行。

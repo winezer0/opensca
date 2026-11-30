@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
+	"github.com/winezer0/opensca/opensca/logs"
 )
 
 type Magic []byte

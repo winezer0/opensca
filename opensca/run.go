@@ -9,16 +9,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
-	"github.com/xmirrorsecurity/opensca-cli/v3/internal/versionaudit"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/endpoint"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/cache"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/filter"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/sbom"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/walk"
+	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/internal/versionaudit"
+	"github.com/winezer0/opensca/opensca/endpoint"
+	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/opensca/sca"
+	"github.com/winezer0/opensca/opensca/sca/cache"
+	"github.com/winezer0/opensca/opensca/sca/filter"
+	"github.com/winezer0/opensca/opensca/sca/sbom"
+	"github.com/winezer0/opensca/opensca/walk"
 )
 
 var taskRunGate = make(chan struct{}, 1)

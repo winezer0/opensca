@@ -2,16 +2,16 @@ package php
 
 import (
 	"encoding/json"
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/common"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/php"
-	"github.com/xmirrorsecurity/opensca-cli/v3/test/tool"
+	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/opensca/common"
+	"github.com/winezer0/opensca/opensca/sca/php"
+	"github.com/winezer0/opensca/test/tool"
 )
 
 func Test_Php(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 func scanLockFixture(t *testing.T, data []byte, paired bool) ([]*model.DepGraph, []string) {

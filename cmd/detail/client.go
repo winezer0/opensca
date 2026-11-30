@@ -16,9 +16,9 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/common"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
+	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/opensca/common"
+	"github.com/winezer0/opensca/opensca/logs"
 
 	"github.com/pkg/errors"
 )

@@ -6,10 +6,10 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca"
+	"github.com/winezer0/opensca/opensca"
+	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/opensca/sca"
 )
 
 func Diff(a, b *model.DepGraph) bool {

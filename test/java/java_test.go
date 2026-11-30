@@ -1,14 +1,15 @@
 package java
 
 import (
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
 	"os"
 	"os/exec"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/common"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/java"
-	"github.com/xmirrorsecurity/opensca-cli/v3/test/tool"
+	"github.com/winezer0/opensca/cmd/config"
+
+	"github.com/winezer0/opensca/opensca/common"
+	"github.com/winezer0/opensca/opensca/sca/java"
+	"github.com/winezer0/opensca/test/tool"
 )
 
 var cases = []tool.TaskCase{

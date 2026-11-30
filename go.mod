@@ -1,4 +1,4 @@
-module github.com/xmirrorsecurity/opensca-cli/v3
+module github.com/winezer0/opensca
 
 go 1.25
 

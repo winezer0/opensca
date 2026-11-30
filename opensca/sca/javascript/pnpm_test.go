@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 func scanPnpmFixture(t *testing.T, lock string, manifests map[string]string) ([]*model.DepGraph, []string) {

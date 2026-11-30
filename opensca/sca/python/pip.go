@@ -2,12 +2,13 @@ package python
 
 import (
 	"encoding/json"
-	"github.com/BurntSushi/toml"
 	"io"
 	"strings"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/logs"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
+	"github.com/BurntSushi/toml"
+
+	"github.com/winezer0/opensca/opensca/logs"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 func ParsePipfile(file *model.File) *model.DepGraph {

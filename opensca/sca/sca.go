@@ -3,18 +3,18 @@ package sca
 import (
 	"context"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/erlang"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/golang"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/groovy"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/java"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/javascript"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/nuget"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/php"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/python"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/ruby"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/rust"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/sbom"
+	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/opensca/sca/erlang"
+	"github.com/winezer0/opensca/opensca/sca/golang"
+	"github.com/winezer0/opensca/opensca/sca/groovy"
+	"github.com/winezer0/opensca/opensca/sca/java"
+	"github.com/winezer0/opensca/opensca/sca/javascript"
+	"github.com/winezer0/opensca/opensca/sca/nuget"
+	"github.com/winezer0/opensca/opensca/sca/php"
+	"github.com/winezer0/opensca/opensca/sca/python"
+	"github.com/winezer0/opensca/opensca/sca/ruby"
+	"github.com/winezer0/opensca/opensca/sca/rust"
+	"github.com/winezer0/opensca/opensca/sca/sbom"
 )
 
 type Sca interface {

@@ -1,10 +1,11 @@
 package sbom
 
 import (
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 func TestCycloneDXImportPreservesCyclesAndUnknown(t *testing.T) {

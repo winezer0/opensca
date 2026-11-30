@@ -3,8 +3,8 @@ package ruby
 import (
 	"testing"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/ruby"
-	"github.com/xmirrorsecurity/opensca-cli/v3/test/tool"
+	"github.com/winezer0/opensca/opensca/sca/ruby"
+	"github.com/winezer0/opensca/test/tool"
 )
 
 func Test_Ruby(t *testing.T) {

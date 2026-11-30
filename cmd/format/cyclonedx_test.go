@@ -2,13 +2,14 @@ package format
 
 import (
 	"encoding/json"
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/config"
-	"github.com/xmirrorsecurity/opensca-cli/v3/cmd/detail"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/winezer0/opensca/cmd/config"
+	"github.com/winezer0/opensca/cmd/detail"
+	"github.com/winezer0/opensca/opensca/model"
 )
 
 func component(name string) *detail.DepDetailGraph {

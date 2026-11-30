@@ -5,9 +5,9 @@ import (
 	"io"
 	"strings"
 
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/common"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/model"
-	"github.com/xmirrorsecurity/opensca-cli/v3/opensca/sca/filter"
+	"github.com/winezer0/opensca/opensca/common"
+	"github.com/winezer0/opensca/opensca/model"
+	"github.com/winezer0/opensca/opensca/sca/filter"
 )
 
 type Sca struct {
