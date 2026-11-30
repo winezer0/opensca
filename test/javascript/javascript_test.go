@@ -40,8 +40,8 @@ func Test_JavaScript(t *testing.T) {
 		{Path: "3", Result: std},
 		// node_modules
 		{Path: "4", Result: std},
-		// simple
-		{Path: "5", Result: std},
+		// A manifest without a lockfile only provides declared constraints.
+		{Path: "5", VersionDirectory: tool.FixedVersionDirectory{"NPM:cliui": {"6.0.0"}}, Result: tool.Dep("", "", tool.Dep("js-test", "1.0.1", tool.Dep("cliui", "6.0.0")))},
 		// package-lock.json without package.json
 		{Path: "6", Result: tool.Dep("", "", tool.Dep("lock-only-project", "2.0.0", tool.Dep("left-pad", "1.3.0")))},
 	})

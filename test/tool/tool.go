@@ -3,6 +3,7 @@ package tool
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sort"
 	"testing"
 
@@ -106,18 +107,60 @@ func DevDep(name, version string, children ...*model.DepGraph) *model.DepGraph {
 }
 
 type TaskCase struct {
-	Path   string
-	Result *model.DepGraph
+	Path             string
+	Result           *model.DepGraph
+	VersionDirectory opensca.VersionDirectory
+}
+
+// FixedVersionDirectory supplies test-owned releases without network or disk cache.
+// Keys include the ecosystem, for example "NPM:cliui" or "PyPI:elasticsearch".
+type FixedVersionDirectory map[string][]string
+
+func (d FixedVersionDirectory) Versions(_ context.Context, ecosystem, name, registry string) ([]string, error) {
+	versions, ok := d[ecosystem+":"+name]
+	if !ok {
+		return nil, fmt.Errorf("no fixture versions for %s:%s", ecosystem, name)
+	}
+	return append([]string(nil), versions...), nil
+}
+
+type checkedDirectory struct {
+	t      *testing.T
+	source opensca.VersionDirectory
+	calls  map[string]bool
+}
+
+// Versions rejects unexpected lookups before policy fallback can hide fixture errors.
+func (d *checkedDirectory) Versions(ctx context.Context, ecosystem, name, registry string) ([]string, error) {
+	d.calls[ecosystem+":"+name] = true
+	versions, err := d.source.Versions(ctx, ecosystem, name, registry)
+	if err != nil {
+		d.t.Errorf("unexpected version lookup: %v", err)
+	}
+	return versions, err
 }
 
 func RunTaskCase(t *testing.T, sca ...sca.Sca) func(cases []TaskCase) {
 	return func(cases []TaskCase) {
 		for _, c := range cases {
 			t.Run(c.Path, func(t *testing.T) {
+				source := c.VersionDirectory
+				if source == nil {
+					source = FixedVersionDirectory{}
+				}
+				directory := &checkedDirectory{t: t, source: source, calls: map[string]bool{}}
 				r := opensca.RunTask(context.Background(), &opensca.TaskArg{
-					DataOrigin: c.Path,
-					Sca:        sca,
+					DataOrigin:       c.Path,
+					Sca:              sca,
+					VersionDirectory: directory,
 				})
+				if fixtures, ok := source.(FixedVersionDirectory); ok {
+					for key := range fixtures {
+						if !directory.calls[key] {
+							t.Errorf("version fixture was not queried: %s", key)
+						}
+					}
+				}
 				if r.Error != nil {
 					t.Fatal(r.Error)
 				}
