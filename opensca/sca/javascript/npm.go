@@ -305,7 +305,11 @@ func ParsePackageJsonWithLockV3(pkgjson *PackageJson, pkglock *PackageLock) *mod
 				return nil
 			}
 		}
-		dep := _dep(name, subjs.Version, jspath)
+		pkgName := name
+		if subjs.Name != "" {
+			pkgName = subjs.Name
+		}
+		dep := _dep(pkgName, subjs.Version, jspath)
 		// dep.AppendLicense(subjs.License)
 		if dep.Expand == nil {
 			dep.Develop = subjs.Develop

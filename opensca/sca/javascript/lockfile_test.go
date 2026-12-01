@@ -113,6 +113,21 @@ func TestLockfileWorkspaceWithoutManifests(t *testing.T) {
 	}
 }
 
+func TestLockfileAliasUsesResolvedPackageName(t *testing.T) {
+	data := []byte(`{"name":"app","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"app","version":"1.0.0","dependencies":{"safe-lodash":"npm:lodash@^4.17.0"}},"node_modules/safe-lodash":{"name":"lodash","version":"4.17.21"}}}`)
+	graphs, issues := scanLockFixture(t, data, false)
+	if len(graphs) != 1 || len(issues) != 0 {
+		t.Fatalf("graphs=%d diagnostics=%v", len(graphs), issues)
+	}
+	if len(graphs[0].Children) != 1 {
+		t.Fatalf("root dependencies=%#v, want one alias dependency", graphs[0].Children)
+	}
+	dep := graphs[0].Children[0]
+	if dep.Name != "lodash" || dep.Version != "4.17.21" {
+		t.Fatalf("alias resolved as %s@%s, want lodash@4.17.21", dep.Name, dep.Version)
+	}
+}
+
 func TestInvalidLockfileDiagnostics(t *testing.T) {
 	cases := []struct{ name, data string }{
 		{"null-legacy-dependencies", "{\"name\":\"demo\",\"lockfileVersion\":1,\"dependencies\":null}"},

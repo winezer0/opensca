@@ -37,3 +37,13 @@ func TestParentIdentityProperties(t *testing.T) {
 		t.Fatal("different group accepted")
 	}
 }
+
+func TestReadPomPreservesVersionRangeForEndpointSelection(t *testing.T) {
+	p := ReadPom(strings.NewReader(`<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>lib</artifactId><version>[2.0,2.14.1]</version></dependency></dependencies></project>`))
+	if p == nil || len(p.Dependencies) != 1 {
+		t.Fatalf("parsed POM = %#v", p)
+	}
+	if got := p.Dependencies[0].Version; got != "[2.0,2.14.1]" {
+		t.Fatalf("declared range = %q, want it preserved for endpoint selection", got)
+	}
+}

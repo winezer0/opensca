@@ -1,10 +1,13 @@
 package ruby
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
+
+var gemPlatformSuffix = regexp.MustCompile(`-(?:java|universal-java(?:-\d+)?|(?:x86_64|aarch64|arm64|arm|x64|x86|universal)-(?:linux(?:-(?:gnu|musl))?|darwin|mingw(?:-ucrt|32)?|mswin(?:32|64)?|freebsd|openbsd|netbsd|solaris)(?:-\d+(?:\.\d+)*)?)$`)
 
 // ParseGemfileLock 解析Gemfile.lock文件
 func ParseGemfileLock(file *model.File) *model.DepGraph {
@@ -23,6 +26,7 @@ func ParseGemfileLock(file *model.File) *model.DepGraph {
 		}
 		name = line[:i]
 		version = strings.Trim(line[i+1:], "()")
+		version = gemPlatformSuffix.ReplaceAllString(version, "")
 		return
 	}
 
