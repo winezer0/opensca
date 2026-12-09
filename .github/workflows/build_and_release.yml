@@ -11,9 +11,18 @@ on:
         required: true
         default: v0.0.1
         type: string
+      publish_release:
+        description: release after building
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
+
+env:
+  UPX_VERSION: 5.3.1
+  UPX_SHA256: a559745c9de96101f77cab4a71c396556181b748fcade73e51cc5a6268dcecad
 
 jobs:
   resolve-version:
@@ -71,18 +80,22 @@ jobs:
             goarch: arm64
             extension: ''
             archive: tar.gz
-          - goos: linux
-            goarch: '386'
-            extension: ''
-            archive: tar.gz
+          # - goos: linux
+          #   goarch: '386'
+          #   extension: ''
+          #   archive: tar.gz
           - goos: windows
             goarch: amd64
             extension: .exe
             archive: zip
-          - goos: darwin
-            goarch: amd64
-            extension: ''
-            archive: tar.gz
+          # - goos: windows
+          #   goarch: arm64
+          #   extension: .exe
+          #   archive: zip
+          # - goos: darwin
+          #   goarch: amd64
+          #   extension: ''
+          #   archive: tar.gz
           - goos: darwin
             goarch: arm64
             extension: ''
@@ -99,7 +112,7 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
-      - name: Build and package
+      - name: Build binary
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
@@ -113,6 +126,54 @@ jobs:
           go build -trimpath \
             -ldflags "-s -w -X main.version=${RELEASE_VERSION}" \
             -o "release/opensca-cli${BINARY_EXTENSION}" .
+
+      - name: Install UPX
+        if: matrix.goos == 'linux' || matrix.goos == 'windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset="upx-${UPX_VERSION}-amd64_linux.tar.xz"
+          archive="$RUNNER_TEMP/$asset"
+          url="https://github.com/upx/upx/releases/download/v${UPX_VERSION}/${asset}"
+          curl --fail --location --silent --show-error "$url" --output "$archive"
+          echo "${UPX_SHA256}  ${archive}" | sha256sum --check
+
+          extract_dir="$RUNNER_TEMP/upx"
+          mkdir -p "$extract_dir"
+          tar -xJf "$archive" -C "$extract_dir"
+          upx_dir="$extract_dir/upx-${UPX_VERSION}-amd64_linux"
+          test -x "$upx_dir/upx"
+          echo "$upx_dir" >> "$GITHUB_PATH"
+          "$upx_dir/upx" --version
+
+      - name: Compress and verify binary
+        if: matrix.goos == 'linux' || matrix.goos == 'windows'
+        env:
+          GOOS: ${{ matrix.goos }}
+          BINARY_EXTENSION: ${{ matrix.extension }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="release/opensca-cli${BINARY_EXTENSION}"
+          original_size=$(stat -c%s "$binary")
+          upx --best --lzma "$binary"
+          upx -t "$binary"
+          compressed_size=$(stat -c%s "$binary")
+          if (( compressed_size >= original_size )); then
+            echo "UPX did not reduce binary size (${original_size} -> ${compressed_size} bytes)" >&2
+            exit 1
+          fi
+          echo "Compressed ${GOOS} binary: ${original_size} -> ${compressed_size} bytes"
+
+      - name: Package release asset
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          BINARY_EXTENSION: ${{ matrix.extension }}
+          ARCHIVE_FORMAT: ${{ matrix.archive }}
+          RELEASE_VERSION: ${{ needs.resolve-version.outputs.version }}
+        shell: bash
+        run: |
           printf '%s\n' "$RELEASE_VERSION" > release/VERSION
           cp README.md LICENSE config.json db-demo.json release/
 
@@ -131,6 +192,7 @@ jobs:
           retention-days: 1
 
   publish:
+    if: github.event_name != 'workflow_dispatch' || inputs.publish_release
     needs: [resolve-version, build]
     runs-on: ubuntu-latest
     permissions:
