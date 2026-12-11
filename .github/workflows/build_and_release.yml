@@ -174,14 +174,13 @@ jobs:
           RELEASE_VERSION: ${{ needs.resolve-version.outputs.version }}
         shell: bash
         run: |
-          printf '%s\n' "$RELEASE_VERSION" > release/VERSION
-          cp README.md LICENSE config.json db-demo.json release/
+          cp config.json db-demo.json release/
 
           asset="opensca-cli_${RELEASE_VERSION}_${GOOS}_${GOARCH}.${ARCHIVE_FORMAT}"
           if [[ "$ARCHIVE_FORMAT" == "zip" ]]; then
-            (cd release && zip -q "../$asset" opensca-cli.exe VERSION README.md LICENSE config.json db-demo.json)
+            (cd release && zip -q "../$asset" opensca-cli.exe config.json db-demo.json)
           else
-            tar -czf "$asset" -C release opensca-cli VERSION README.md LICENSE config.json db-demo.json
+            tar -czf "$asset" -C release opensca-cli config.json db-demo.json
           fi
 
       - uses: actions/upload-artifact@v4
