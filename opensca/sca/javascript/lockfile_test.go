@@ -142,7 +142,6 @@ func TestInvalidLockfileDiagnostics(t *testing.T) {
 		{"null-package", "{\"lockfileVersion\":3,\"packages\":{\"\":{},\"node_modules/lodash\":null}}"},
 		{"null-legacy-package", "{\"lockfileVersion\":1,\"dependencies\":{\"lodash\":null}}"},
 		{"missing-package-version", "{\"lockfileVersion\":3,\"packages\":{\"\":{},\"node_modules/lodash\":{}}}"},
-		{"missing-required-dependency", "{\"lockfileVersion\":3,\"packages\":{\"\":{\"dependencies\":{\"lodash\":\"4.17.21\"}}}}"},
 		{"broken-link", "{\"lockfileVersion\":3,\"packages\":{\"\":{},\"node_modules/app\":{\"link\":true,\"resolved\":\"packages/missing\"}}}"},
 	}
 	for _, tc := range cases {
@@ -157,6 +156,25 @@ func TestInvalidLockfileDiagnostics(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestLockfileUnresolvedDependenciesAreWarnings(t *testing.T) {
+	data := []byte(`{"lockfileVersion":3,"packages":{"":{"name":"demo","version":"1.0.0","dependencies":{"available":"1.0.0","rollup-plugin-typescript2":"0.19.2"}},"node_modules/available":{"version":"1.0.0"},"node_modules/rollup-plugin-typescript2":{"version":"0.19.2","peerDependencies":{"typescript":">=2.4.0"}}}}`)
+	for _, version := range []int{2, 3} {
+		t.Run(fmt.Sprintf("v%d", version), func(t *testing.T) {
+			contents := []byte(strings.Replace(string(data), `"lockfileVersion":3`, fmt.Sprintf(`"lockfileVersion":%d`, version), 1))
+			graphs, issues := scanLockFixture(t, contents, false)
+			if len(graphs) != 1 {
+				t.Fatalf("graphs=%d diagnostics=%v, want one partial dependency graph", len(graphs), issues)
+			}
+			if len(graphs[0].Children) != 2 {
+				t.Fatalf("root dependencies=%#v, want both locked packages", graphs[0].Children)
+			}
+			if len(issues) != 1 || !strings.Contains(issues[0], `unresolved dependency "typescript"`) || !strings.Contains(issues[0], "dependency data may be incomplete") {
+				t.Fatalf("diagnostics=%v, want a recoverable missing peer dependency warning", issues)
+			}
+		})
 	}
 }
 

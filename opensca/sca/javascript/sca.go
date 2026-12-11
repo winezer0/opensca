@@ -77,11 +77,14 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 
 		if filter.JavaScriptPackageLock(f.Relpath()) {
 			err := f.OpenReader(func(reader io.Reader) {
-				lock, err := readPackageLock(reader)
+				lock, warnings, err := readPackageLock(reader)
 				if err != nil {
 					invalidLocks[dir] = true
 					model.AddDiagnostic(ctx, fmt.Sprintf("invalid %s: %v; dependency data may be incomplete", f.Relpath(), err))
 					return
+				}
+				for _, warning := range warnings {
+					model.AddDiagnostic(ctx, fmt.Sprintf("incomplete %s: %s; dependency data may be incomplete", f.Relpath(), warning))
 				}
 				lock.File = f
 				lockMap[dir] = lock

@@ -4,29 +4,30 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 )
 
-func readPackageLock(reader io.Reader) (*PackageLock, error) {
+func readPackageLock(reader io.Reader) (*PackageLock, []string, error) {
 	data, err := io.ReadAll(reader)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var lock PackageLock
 	if err := json.Unmarshal(data, &lock); err != nil {
-		return nil, fmt.Errorf("invalid JSON: %w", err)
+		return nil, nil, fmt.Errorf("invalid JSON: %w", err)
 	}
 	if lock.LockfileVersion < 1 || lock.LockfileVersion > 3 {
-		return nil, fmt.Errorf("unsupported lockfileVersion %d (supported: 1, 2, 3)", lock.LockfileVersion)
+		return nil, nil, fmt.Errorf("unsupported lockfileVersion %d (supported: 1, 2, 3)", lock.LockfileVersion)
 	}
 	if lock.LockfileVersion == 1 {
 		var top map[string]json.RawMessage
 		_ = json.Unmarshal(data, &top)
 		if strings.TrimSpace(string(top["dependencies"])) == "null" {
-			return nil, fmt.Errorf("dependencies must be an object, not null")
+			return nil, nil, fmt.Errorf("dependencies must be an object, not null")
 		}
 		if lock.Dependencies == nil && lock.Name == "" && lock.Version == "" {
-			return nil, fmt.Errorf("missing dependencies or project metadata")
+			return nil, nil, fmt.Errorf("missing dependencies or project metadata")
 		}
 		var validate func(map[string]*PackageLockDep) error
 		validate = func(deps map[string]*PackageLockDep) error {
@@ -40,24 +41,28 @@ func readPackageLock(reader io.Reader) (*PackageLock, error) {
 			}
 			return nil
 		}
-		return &lock, validate(lock.Dependencies)
+		if err := validate(lock.Dependencies); err != nil {
+			return nil, nil, err
+		}
+		return &lock, nil, nil
 	}
 	if lock.Packages[""] == nil {
-		return nil, fmt.Errorf("missing packages[\"\"] root entry")
+		return nil, nil, fmt.Errorf("missing packages[\"\"] root entry")
 	}
+	unresolvedDependencies := map[string]struct{}{}
 	for packagePath, pkg := range lock.Packages {
 		if pkg == nil {
-			return nil, fmt.Errorf("null package entry %q", packagePath)
+			return nil, nil, fmt.Errorf("null package entry %q", packagePath)
 		}
 		if pkg.Link {
 			target := lock.Packages[pkg.Resolved]
 			if pkg.Resolved == "" || target == nil || target.Link {
-				return nil, fmt.Errorf("invalid link %q -> %q", packagePath, pkg.Resolved)
+				return nil, nil, fmt.Errorf("invalid link %q -> %q", packagePath, pkg.Resolved)
 			}
 			continue
 		}
 		if strings.Contains("/"+packagePath+"/", "/node_modules/") && pkg.Version == "" {
-			return nil, fmt.Errorf("missing version for %q", packagePath)
+			return nil, nil, fmt.Errorf("missing version for %q", packagePath)
 		}
 		for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies, pkg.PeerDependencies} {
 			for name := range deps {
@@ -65,10 +70,15 @@ func readPackageLock(reader io.Reader) (*PackageLock, error) {
 					continue
 				}
 				if _, found := findFromNodeModules(name, packagePath, lock.Packages); found == nil {
-					return nil, fmt.Errorf("unresolved dependency %q in %q", name, packagePath)
+					unresolvedDependencies[fmt.Sprintf("unresolved dependency %q in %q", name, packagePath)] = struct{}{}
 				}
 			}
 		}
 	}
-	return &lock, nil
+	warnings := make([]string, 0, len(unresolvedDependencies))
+	for warning := range unresolvedDependencies {
+		warnings = append(warnings, warning)
+	}
+	sort.Strings(warnings)
+	return &lock, warnings, nil
 }
