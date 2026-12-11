@@ -171,10 +171,84 @@ func TestLockfileUnresolvedDependenciesAreWarnings(t *testing.T) {
 			if len(graphs[0].Children) != 2 {
 				t.Fatalf("root dependencies=%#v, want both locked packages", graphs[0].Children)
 			}
-			if len(issues) != 1 || !strings.Contains(issues[0], `unresolved dependency "typescript"`) || !strings.Contains(issues[0], "dependency data may be incomplete") {
+			if len(issues) != 1 || !strings.Contains(issues[0], `unresolved peer dependency "typescript"`) || !strings.Contains(issues[0], "dependency data may be incomplete") {
 				t.Fatalf("diagnostics=%v, want a recoverable missing peer dependency warning", issues)
 			}
 		})
+	}
+}
+
+func TestUnresolvedRequiredDependenciesRemainInvalid(t *testing.T) {
+	data := []byte(`{"lockfileVersion":3,"packages":{"":{"name":"demo","dependencies":{"lodash":"4.17.21"}}}}`)
+	for _, version := range []int{2, 3} {
+		t.Run(fmt.Sprintf("v%d", version), func(t *testing.T) {
+			contents := []byte(strings.Replace(string(data), `"lockfileVersion":3`, fmt.Sprintf(`"lockfileVersion":%d`, version), 1))
+			graphs, issues := scanLockFixture(t, contents, false)
+			if len(graphs) != 0 || len(issues) != 1 || !strings.Contains(issues[0], `unresolved dependency "lodash"`) {
+				t.Fatalf("graphs=%d diagnostics=%v, want unresolved required dependency to invalidate the lockfile", len(graphs), issues)
+			}
+		})
+	}
+}
+
+func TestMissingOptionalDependenciesAreAllowed(t *testing.T) {
+	data := []byte(`{"lockfileVersion":3,"packages":{"":{"name":"demo","dependencies":{"consumer":"1.0.0"},"optionalDependencies":{"platform-only":"1.0.0"}},"node_modules/consumer":{"version":"1.0.0","peerDependencies":{"optional-host":"*"},"peerDependenciesMeta":{"optional-host":{"optional":true}}}}}`)
+	for _, version := range []int{2, 3} {
+		t.Run(fmt.Sprintf("v%d", version), func(t *testing.T) {
+			contents := []byte(strings.Replace(string(data), `"lockfileVersion":3`, fmt.Sprintf(`"lockfileVersion":%d`, version), 1))
+			graphs, issues := scanLockFixture(t, contents, false)
+			if len(graphs) != 1 || len(issues) != 0 {
+				t.Fatalf("graphs=%d diagnostics=%v, want a graph without diagnostics for absent optional dependencies", len(graphs), issues)
+			}
+		})
+	}
+}
+
+func TestOrphanYarnLockfileAddsDiagnostic(t *testing.T) {
+	dir := t.TempDir()
+	lockDir := filepath.Join(dir, "packages")
+	if err := os.MkdirAll(lockDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	lockPath := filepath.Join(lockDir, "yarn.lock")
+	if err := os.WriteFile(lockPath, []byte("# yarn lockfile v1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, diagnostics := model.WithDiagnostics(context.Background())
+	var graphs []*model.DepGraph
+	Sca{}.Sca(ctx, nil, []*model.File{model.NewFile(lockPath, "packages/yarn.lock")}, func(_ *model.File, roots ...*model.DepGraph) {
+		graphs = append(graphs, roots...)
+	})
+	if len(graphs) != 0 {
+		t.Fatalf("graphs=%d, want no graph for an orphan Yarn lockfile", len(graphs))
+	}
+	issues := diagnostics.List()
+	if len(issues) != 1 || !strings.Contains(issues[0], "orphan packages/yarn.lock ignored") || !strings.Contains(issues[0], "package.json is missing") {
+		t.Fatalf("diagnostics=%v, want an orphan Yarn lockfile diagnostic", issues)
+	}
+}
+
+func TestYarnLockfileWithManifestIsNotOrphan(t *testing.T) {
+	dir := t.TempDir()
+	lockDir := filepath.Join(dir, "packages")
+	if err := os.MkdirAll(lockDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	lockPath := filepath.Join(lockDir, "yarn.lock")
+	manifestPath := filepath.Join(lockDir, "package.json")
+	if err := os.WriteFile(lockPath, []byte("# yarn lockfile v1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifestPath, []byte(`{"name":"demo","version":"1.0.0"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, diagnostics := model.WithDiagnostics(context.Background())
+	var graphs []*model.DepGraph
+	Sca{}.Sca(ctx, nil, []*model.File{model.NewFile(lockPath, "packages/yarn.lock"), model.NewFile(manifestPath, "packages/package.json")}, func(_ *model.File, roots ...*model.DepGraph) {
+		graphs = append(graphs, roots...)
+	})
+	if len(graphs) != 1 || len(diagnostics.List()) != 0 {
+		t.Fatalf("graphs=%d diagnostics=%v, want a graph without orphan diagnostics", len(graphs), diagnostics.List())
 	}
 }
 

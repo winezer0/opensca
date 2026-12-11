@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
@@ -29,6 +30,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 	// map[dirpath]
 	jsonMap := map[string]*PackageJson{}
 	jsonNameMap := map[string]*PackageJson{}
+	packageJsonDirs := map[string]struct{}{}
 	// map[dirpath]
 	lockMap := map[string]*PackageLock{}
 	invalidLocks := map[string]bool{}
@@ -52,6 +54,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 		}
 
 		if filter.JavaScriptPackageJson(f.Relpath()) {
+			packageJsonDirs[dir] = struct{}{}
 			var js *PackageJson
 			f.OpenReader(func(reader io.Reader) {
 				js = readJson[PackageJson](reader)
@@ -94,6 +97,22 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 				model.AddDiagnostic(ctx, fmt.Sprintf("reading %s: %v; dependency data may be incomplete", f.Relpath(), err))
 			}
 		}
+	}
+
+	orphanYarnDirs := make([]string, 0)
+	for dir := range yarnMap {
+		if _, hasPackageJson := packageJsonDirs[dir]; hasPackageJson || strings.Contains("/"+dir+"/", "/node_modules/") {
+			continue
+		}
+		orphanYarnDirs = append(orphanYarnDirs, dir)
+	}
+	sort.Strings(orphanYarnDirs)
+	for _, dir := range orphanYarnDirs {
+		lockPath := "yarn.lock"
+		if dir != "." {
+			lockPath = dir + "/yarn.lock"
+		}
+		model.AddDiagnostic(ctx, fmt.Sprintf("orphan %s ignored: package.json is missing; dependency data may be incomplete", lockPath))
 	}
 
 	pnpmClaimed := scanPnpm(ctx, pnpmFiles, jsonMap, call)

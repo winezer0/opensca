@@ -49,7 +49,7 @@ func readPackageLock(reader io.Reader) (*PackageLock, []string, error) {
 	if lock.Packages[""] == nil {
 		return nil, nil, fmt.Errorf("missing packages[\"\"] root entry")
 	}
-	unresolvedDependencies := map[string]struct{}{}
+	unresolvedPeers := map[string]struct{}{}
 	for packagePath, pkg := range lock.Packages {
 		if pkg == nil {
 			return nil, nil, fmt.Errorf("null package entry %q", packagePath)
@@ -64,19 +64,27 @@ func readPackageLock(reader io.Reader) (*PackageLock, []string, error) {
 		if strings.Contains("/"+packagePath+"/", "/node_modules/") && pkg.Version == "" {
 			return nil, nil, fmt.Errorf("missing version for %q", packagePath)
 		}
-		for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies, pkg.PeerDependencies} {
+		for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies} {
 			for name := range deps {
-				if _, optional := pkg.OptionalDependencies[name]; optional || pkg.PeerDependenciesMeta[name].Optional {
+				if _, optional := pkg.OptionalDependencies[name]; optional {
 					continue
 				}
 				if _, found := findFromNodeModules(name, packagePath, lock.Packages); found == nil {
-					unresolvedDependencies[fmt.Sprintf("unresolved dependency %q in %q", name, packagePath)] = struct{}{}
+					return nil, nil, fmt.Errorf("unresolved dependency %q in %q", name, packagePath)
 				}
 			}
 		}
+		for name := range pkg.PeerDependencies {
+			if _, optional := pkg.OptionalDependencies[name]; optional || pkg.PeerDependenciesMeta[name].Optional {
+				continue
+			}
+			if _, found := findFromNodeModules(name, packagePath, lock.Packages); found == nil {
+				unresolvedPeers[fmt.Sprintf("unresolved peer dependency %q in %q", name, packagePath)] = struct{}{}
+			}
+		}
 	}
-	warnings := make([]string, 0, len(unresolvedDependencies))
-	for warning := range unresolvedDependencies {
+	warnings := make([]string, 0, len(unresolvedPeers))
+	for warning := range unresolvedPeers {
 		warnings = append(warnings, warning)
 	}
 	sort.Strings(warnings)
