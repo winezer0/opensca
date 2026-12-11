@@ -168,6 +168,37 @@ replace (
 	}
 }
 
+func TestParseGomodPreservesDeclaredVersions(t *testing.T) {
+	f := writeGomod(t, `module demo
+
+go 1.17
+
+require (
+	github.com/example/direct v1.2.3
+	github.com/example/indirect v2.3.4 // indirect
+	github.com/example/replaced v3.4.5
+)
+
+replace github.com/example/replaced => github.com/fork/replaced v3.5.0
+`)
+	graph := ParseGomod(f)
+	want := map[string][2]string{
+		"github.com/example/direct":   {"v1.2.3", "v1.2.3"},
+		"github.com/example/indirect": {"v2.3.4", "v2.3.4"},
+		"github.com/fork/replaced":    {"v3.5.0", "v3.4.5"},
+	}
+	for _, dependency := range graph.Children {
+		versions, ok := want[dependency.Name]
+		if !ok || dependency.Version != versions[0] || dependency.DeclaredVersion != versions[1] {
+			t.Errorf("dependency %q version=%q declared=%q, want %#v", dependency.Name, dependency.Version, dependency.DeclaredVersion, versions)
+		}
+		delete(want, dependency.Name)
+	}
+	if len(want) != 0 {
+		t.Errorf("missing dependencies: %#v", want)
+	}
+}
+
 func TestParseGomodDirectAndIndirect(t *testing.T) {
 	f := writeGomod(t, `module demo
 

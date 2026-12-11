@@ -53,8 +53,9 @@ func ParseGomod(file *model.File) *model.DepGraph {
 	}
 
 	type dependency struct {
-		version string
-		direct  bool
+		version         string
+		declaredVersion string
+		direct          bool
 	}
 	deps := map[string]dependency{}
 
@@ -66,7 +67,7 @@ func ParseGomod(file *model.File) *model.DepGraph {
 		if name == "" || version == "" || strings.Contains(version, "=>") {
 			return
 		}
-		deps[name] = dependency{version: version, direct: !indirect}
+		deps[name] = dependency{version: version, declaredVersion: version, direct: !indirect}
 	}
 
 	// applyReplace 应用一条 replace（不含字面量 "replace" 的部分）。
@@ -96,7 +97,7 @@ func ParseGomod(file *model.File) *model.DepGraph {
 		newPath := strings.Trim(right[0], `'"`)
 		newVersion := strings.Trim(right[1], `'"`)
 		delete(deps, oldPath)
-		deps[newPath] = dependency{version: newVersion, direct: oldDep.direct}
+		deps[newPath] = dependency{version: newVersion, declaredVersion: oldDep.declaredVersion, direct: oldDep.direct}
 	}
 
 	file.ReadLine(func(raw string) {
@@ -151,10 +152,11 @@ func ParseGomod(file *model.File) *model.DepGraph {
 
 	for name, dep := range deps {
 		root.AppendChild(&model.DepGraph{
-			Name:        name,
-			Version:     dep.version,
-			Direct:      dep.direct,
-			DirectKnown: true,
+			Name:            name,
+			Version:         dep.version,
+			DeclaredVersion: dep.declaredVersion,
+			Direct:          dep.direct,
+			DirectKnown:     true,
 		})
 	}
 
@@ -244,6 +246,15 @@ func GoModGraph(ctx context.Context, modfile *model.File) *model.DepGraph {
 		if len(v.Parents) == 0 {
 			root.AppendChild(v)
 		}
+		return true
+	})
+	declarations := ParseGomod(modfile)
+	declaredVersions := make(map[string]string, len(declarations.Children))
+	for _, dependency := range declarations.Children {
+		declaredVersions[dependency.Name] = dependency.DeclaredVersion
+	}
+	_dep.Range(func(_ string, dependency *model.DepGraph) bool {
+		dependency.DeclaredVersion = declaredVersions[dependency.Name]
 		return true
 	})
 
