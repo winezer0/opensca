@@ -29,7 +29,15 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/sca/php"
 )
 
-var version = "3.0.11+fixes"
+var version = "3.1.6"
+
+const (
+	scanExitComplete = 0
+	scanExitPartial  = 1
+	scanExitFailure  = 2
+	scanExitEmpty    = 3
+)
+
 var logo = `
    ___                   ____   ____    _    
   / _ \ _ __   ___ _ __ / ___| / ___|  / \   
@@ -114,11 +122,15 @@ func run() int {
 
 	// 打印概览信息
 	dep, vul := format.Statis(report)
+	exitCode := scanExitCode(result.Error, len(report.TaskInfo.Diagnostics), reportHasComponents(report))
 	status := "Complete"
-	if result.Error != nil {
-		status = "failed"
-	} else if len(report.TaskInfo.Diagnostics) > 0 {
+	switch exitCode {
+	case scanExitPartial:
 		status = "incomplete"
+	case scanExitFailure:
+		status = "failed"
+	case scanExitEmpty:
+		status = "empty"
 	}
 	fmt.Println("\n" + status + "\n" + dep + vul)
 	logs.Info("\n" + status + "\n" + dep + vul)
@@ -134,13 +146,36 @@ func run() int {
 	if config.Conf().Optional.UI {
 		ui.OpenUI(report)
 	}
-	if result.Error != nil {
-		return 2
+	return exitCode
+}
+
+func scanExitCode(scanErr error, diagnosticCount int, hasComponents bool) int {
+	if scanErr != nil || diagnosticCount > 0 {
+		if hasComponents {
+			return scanExitPartial
+		}
+		return scanExitFailure
 	}
-	if len(report.TaskInfo.Diagnostics) > 0 {
-		return 3
+	if !hasComponents {
+		return scanExitEmpty
 	}
-	return 0
+	return scanExitComplete
+}
+
+func reportHasComponents(report format.Report) bool {
+	root := report.DepDetailGraph
+	if root == nil {
+		return false
+	}
+	hasComponents := false
+	root.ForEach(func(component *detail.DepDetailGraph) bool {
+		if component != root && !component.Project && component.Name != "" {
+			hasComponents = true
+			return false
+		}
+		return true
+	})
+	return hasComponents
 }
 
 func args() {

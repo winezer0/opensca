@@ -219,16 +219,17 @@ Set `origin` and `optional` settings in a **configuration file**. The current CL
 
 | Exit code | Meaning | Recommended action |
 | --- | --- | --- |
-| `0` | Completed without completeness diagnostics | Check the selected mode to determine whether vulnerability lookup ran |
-| `2` | Task failure, invalid offline input, or a detected report-write failure | Inspect errors and logs; partial reports may exist |
-| `3` | Resolution diagnostics; results may be incomplete | Inspect diagnostics and supply missing metadata; do not interpret this as no dependencies or no vulnerabilities |
+| `0` | Completed without resolution diagnostics and wrote a complete inventory with dependency components | Check the selected mode to determine whether vulnerability lookup ran |
+| `1` | Resolution diagnostics with usable dependency components; this is a partial result | Inspect diagnostics and supply missing metadata; do not treat the partial inventory as complete |
+| `2` | Scan failure or diagnostics without usable dependency components; report-write failures also use this code | Inspect errors, diagnostics, and logs; do not treat missing usable inventory as an empty result |
+| `3` | Completed normally with no recognized dependencies; a valid empty inventory was still written | An empty inventory means no dependencies were recognized; it does not mean “no vulnerabilities” |
 
-Exit codes are not based on vulnerability counts. Diagnostic and write-error coverage follows the current implementation; inherited output formats do not all have equivalent completeness validation.
+Starting in `v3.1.6`, exit codes are not based on vulnerability counts. Versions through `v3.1.5` may use `3` for resolution diagnostics; when supporting those versions, classify it using both usable dependency components and diagnostic properties in the report. Diagnostic and write-error coverage follows the current implementation; inherited output formats do not all have equivalent completeness validation.
 
 ## Migration and limitations
 
 - **Update installation sources.** Upstream install scripts, Homebrew, Docker images, and IDE plugins do not establish that this fork's changes are included. Use this repository or its builds for this version.
-- **Update automation.** Check exit codes and diagnostics even when an SBOM was written; handle `3` separately. Directory scans now exclude existing SBOMs, and Go no longer merges every historical `go.sum` entry, so component counts can decrease.
+- **Update automation.** Check exit codes and diagnostics even when an SBOM was written. Current versions use `1` for partial results with usable dependencies, `2` for failures or missing usable inventory, and `3` for successful scans with no recognized dependencies. Older versions may use `3` for diagnostics; inspect both report inventory and diagnostic properties when supporting them. Directory scans now exclude existing SBOMs, and Go no longer merges every historical `go.sum` entry, so component counts can decrease.
 - **Prepare offline metadata.** Offline mode cannot populate repositories or caches. Missing Maven parent POMs / BOMs or unusable NuGet assets may yield incomplete results. Scanning a submodule without its parent in the scanned set or an available repository remains limited.
 - **Distinguish static and dynamic Maven settings.** Static profiles support explicit selection, activeByDefault, and common JDK / OS / property / file conditions, without fully emulating Maven. The current dynamic path passes all declared profiles when `-profiles` is omitted; account for this when expecting native conditional activation. `-maven-repo`, `-maven-settings`, `-java-version`, and `java.properties` primarily serve static parsing and are not all forwarded to `mvn`.
 - **Static NuGet parsing is not full MSBuild evaluation.** Use valid assets for complex conditions, imports, version ranges, and transitive dependencies. Automatic restore can access the network and update build artifacts.

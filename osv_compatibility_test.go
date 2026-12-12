@@ -272,8 +272,8 @@ func TestOSVCompatibility(t *testing.T) {
 			out, runErr := exec.CommandContext(ctx, binary, args...).CombinedOutput()
 			if scenario.incomplete {
 				exitErr, ok := runErr.(*exec.ExitError)
-				if !ok || exitErr.ExitCode() != 3 {
-					t.Fatalf("invalid manifest should return diagnostic exit code 3 (err=%v): %s", runErr, out)
+				if !ok || exitErr.ExitCode() != 2 {
+					t.Fatalf("invalid manifest without a usable inventory should return exit code 2 (err=%v): %s", runErr, out)
 				}
 			} else if runErr != nil {
 				t.Fatalf("OpenSCA: %v\n%s", runErr, out)
