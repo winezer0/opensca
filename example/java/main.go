@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"io/fs"
 	"path/filepath"
@@ -26,7 +27,13 @@ func init() {
 	// register maven component repository origin
 	java.RegisterMavenOrigin(func(groupId, artifactId, version string) *java.Pom {
 		var pom *java.Pom
-		java.DownloadPomFromRepo(java.PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) { pom = java.ReadPom(r) })
+		java.DownloadPomFromRepo(context.Background(), java.PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) error {
+			pom = java.ReadPom(r)
+			if pom == nil {
+				return fmt.Errorf("invalid Maven POM for %s:%s:%s", groupId, artifactId, version)
+			}
+			return nil
+		})
 		return pom
 	})
 }

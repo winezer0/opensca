@@ -2,6 +2,7 @@ package php
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -169,16 +170,19 @@ var composerOrigin = func(name, version string) *ComposerPackage {
 	}
 
 	// 从composer仓库下载
-	common.DownloadUrlFromRepos(fmt.Sprintf("%s.json", name), func(repo common.RepoConfig, r io.Reader) {
+	common.DownloadUrlFromRepos(context.Background(), common.HttpDownloadClient, fmt.Sprintf("%s.json", name), func(_ common.RepoConfig, r io.Reader) error {
 		data, err := io.ReadAll(r)
 		if err != nil {
-			logs.Warn(err)
-			return
+			return err
 		}
 		reader := bytes.NewReader(data)
 		origin = ReadComposerRepoJson(reader, name, version)
+		if origin == nil {
+			return fmt.Errorf("invalid Composer metadata for %s@%s", name, version)
+		}
 		reader.Seek(0, io.SeekStart)
 		cache.Save(path, reader)
+		return nil
 	}, defaultComposerRepo...)
 
 	return origin

@@ -19,7 +19,13 @@ func init() {
 	// register composer repository origin
 	php.RegisterComposerOrigin(func(name, version string) *php.ComposerPackage {
 		var composer *php.ComposerPackage
-		common.DownloadUrlFromRepos(fmt.Sprintf("%s.json", name), func(repo common.RepoConfig, r io.Reader) { composer = php.ReadComposerRepoJson(r, name, version) },
+		common.DownloadUrlFromRepos(context.Background(), common.HttpDownloadClient, fmt.Sprintf("%s.json", name), func(_ common.RepoConfig, r io.Reader) error {
+			composer = php.ReadComposerRepoJson(r, name, version)
+			if composer == nil {
+				return fmt.Errorf("invalid Composer metadata for %s", name)
+			}
+			return nil
+		},
 			common.RepoConfig{Url: "http://repo.packagist.org/p2"},
 		)
 		return composer

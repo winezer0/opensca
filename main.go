@@ -194,7 +194,7 @@ func args() {
 	flag.StringVar(&cfg.LogFile, "log", cfg.LogFile, "-log ./my_opensca_log.txt")
 	flag.StringVar(&cfg.Origin.Token, "token", "", "web token, example: -token xxxx")
 	flag.StringVar(&proj, "proj", proj, "saas project id, example: -proj xxxx")
-	flag.BoolVar(&cfg.Offline, "offline", cfg.Offline, "disable all network access and dynamic builds")
+	flag.BoolVar(&cfg.Offline, "offline", cfg.Offline, "block network access except explicitly allowed Maven POM retrieval; disable dynamic builds")
 	flag.StringVar(&cfg.InputType, "input-type", cfg.InputType, "auto, project, or sbom; auto excludes SBOMs when scanning directories")
 	flag.StringVar(&cfg.CacheDir, "cache-dir", cfg.CacheDir, "dependency metadata cache directory")
 	flag.StringVar(&cfg.Java.LocalRepository, "maven-repo", cfg.Java.LocalRepository, "Maven local repository")
@@ -204,7 +204,6 @@ func args() {
 	flag.StringVar(&cfg.Java.JDK, "java-version", cfg.Java.JDK, "JDK version used for profile activation")
 	flag.BoolVar(&cfg.DependenciesOnly, "deps-only", cfg.DependenciesOnly, "resolve dependencies and export reports without vulnerability lookup")
 	flag.BoolVar(&cfg.IncludeProject, "include-project", cfg.IncludeProject, "include project module PURLs in CycloneDX components")
-	// flag.StringVar(&cfg.Optional.Proxy, "proxy", "", "set global proxy for http requests, eg: http://127.0.0.1:7890")
 	flag.Parse()
 
 	if v {
@@ -247,6 +246,7 @@ func initHttpClient() {
 		c.Transport.(*http.Transport).TLSClientConfig.InsecureSkipVerify = !config.Conf().Optional.TLSVerify
 	}
 	common.SetHttpDownloadClient(tlsConfig)
+	common.SetMavenHTTPClient(tlsConfig)
 	common.SetHttpSaasClient(tlsConfig)
 
 	// proxy
@@ -257,6 +257,7 @@ func initHttpClient() {
 				c.Transport.(*http.Transport).Proxy = http.ProxyURL(proxy)
 			}
 			common.SetHttpDownloadClient(proxyConfig)
+			common.SetMavenHTTPClient(proxyConfig)
 			common.SetHttpSaasClient(proxyConfig)
 			logs.Infof("use proxy %s", proxyUrl)
 		} else {

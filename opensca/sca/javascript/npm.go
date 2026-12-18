@@ -2,6 +2,7 @@ package javascript
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/cache"
 )
@@ -93,16 +93,19 @@ var npmOrigin = func(name, version string) *PackageJson {
 	}
 
 	// 从npm仓库下载
-	common.DownloadUrlFromRepos(name, func(repo common.RepoConfig, r io.Reader) {
+	common.DownloadUrlFromRepos(context.Background(), common.HttpDownloadClient, name, func(_ common.RepoConfig, r io.Reader) error {
 		data, err := io.ReadAll(r)
 		if err != nil {
-			logs.Warn(err)
-			return
+			return err
 		}
 		reader := bytes.NewReader(data)
 		origin = ReadNpmJson(reader, version)
+		if origin == nil {
+			return fmt.Errorf("invalid npm metadata for %s@%s", name, version)
+		}
 		reader.Seek(0, io.SeekStart)
 		cache.Save(path, reader)
+		return nil
 	}, defaultNpmRepo...)
 
 	return origin

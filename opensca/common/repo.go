@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,7 +26,13 @@ func TrimRepo(repos ...RepoConfig) []RepoConfig {
 	return newRepos
 }
 
-func DownloadUrlFromRepos(route string, do func(repo RepoConfig, r io.Reader), repos ...RepoConfig) bool {
+func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string, do func(repo RepoConfig, r io.Reader) error, repos ...RepoConfig) bool {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if client == nil {
+		client = HttpDownloadClient
+	}
 
 	repoSet := map[string]bool{}
 
@@ -40,7 +47,7 @@ func DownloadUrlFromRepos(route string, do func(repo RepoConfig, r io.Reader), r
 		repoSet[repo.Url] = true
 
 		url := fmt.Sprintf("%s/%s", strings.TrimRight(repo.Url, "/"), strings.TrimLeft(route, "/"))
-		req, err := http.NewRequest("GET", url, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {
 			logs.Warn(err)
 			return false
@@ -50,22 +57,41 @@ func DownloadUrlFromRepos(route string, do func(repo RepoConfig, r io.Reader), r
 			req.SetBasicAuth(repo.Username, repo.Password)
 		}
 
-		resp, err := HttpDownloadClient.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
+			if resp != nil && resp.Body != nil {
+				resp.Body.Close()
+			}
 			logs.Warn(err)
+			if ctx.Err() != nil {
+				return false
+			}
 			continue
 		}
 
-		if resp.StatusCode != 200 {
+		if resp.StatusCode != http.StatusOK {
 			logs.Warnf("%d %s", resp.StatusCode, url)
-			io.Copy(io.Discard, resp.Body)
 			resp.Body.Close()
-		} else {
-			logs.Debugf("%d %s", resp.StatusCode, url)
-			do(repo, resp.Body)
-			resp.Body.Close()
-			return true
+			if ctx.Err() != nil {
+				return false
+			}
+			continue
 		}
+
+		logs.Debugf("%d %s", resp.StatusCode, url)
+		var consumeErr error
+		if do != nil {
+			consumeErr = do(repo, resp.Body)
+		}
+		resp.Body.Close()
+		if consumeErr != nil {
+			logs.Warn(consumeErr)
+			if ctx.Err() != nil {
+				return false
+			}
+			continue
+		}
+		return true
 
 	}
 	return false

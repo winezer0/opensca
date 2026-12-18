@@ -34,6 +34,7 @@ type JavaConfig struct {
 	Profiles        []string          `json:"profiles"`
 	Properties      map[string]string `json:"properties"`
 	JDK             string            `json:"jdk"`
+	FetchRemotePoms bool              `json:"fetch_remote_poms"`
 }
 
 type BaseConfig struct {

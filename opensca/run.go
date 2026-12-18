@@ -11,6 +11,7 @@ import (
 
 	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/internal/versionaudit"
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/endpoint"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
@@ -82,6 +83,10 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 		result.End = time.Now()
 		result.Arg = arg
 		return result
+	}
+	if !config.Conf().Offline || config.Conf().Java.FetchRemotePoms {
+		restoreMavenRemote := common.AllowMavenRemote()
+		defer restoreMavenRemote()
 	}
 	restoreCacheDir := cache.SetTaskCacheDir(arg.CacheDir)
 	defer restoreCacheDir()
