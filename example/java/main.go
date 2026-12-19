@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"io/fs"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
 )
+
+const invalidMavenPOMError = "invalid Maven POM for %s:%s:%s"
 
 func init() {
 
@@ -26,7 +29,13 @@ func init() {
 	// register maven component repository origin
 	java.RegisterMavenOrigin(func(groupId, artifactId, version string) *java.Pom {
 		var pom *java.Pom
-		java.DownloadPomFromRepo(java.PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) { pom = java.ReadPom(r) })
+		java.DownloadPomFromRepo(context.Background(), java.PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) error {
+			pom = java.ReadPom(r)
+			if pom == nil {
+				return fmt.Errorf(invalidMavenPOMError, groupId, artifactId, version)
+			}
+			return nil
+		})
 		return pom
 	})
 }

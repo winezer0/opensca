@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,48 +26,65 @@ func TrimRepo(repos ...RepoConfig) []RepoConfig {
 	return newRepos
 }
 
-func DownloadUrlFromRepos(route string, do func(repo RepoConfig, r io.Reader), repos ...RepoConfig) bool {
-
-	repoSet := map[string]bool{}
-
+// DownloadUrlFromRepos tries repositories in order until consume accepts a response.
+// HTTP, URL, transport and consumer errors permit fallback. Cancellation stops
+// further attempts. The response body is closed before the next repository is tried.
+// Nil ctx uses Background; nil client uses HttpDownloadClient. No client is mutated.
+func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repos ...RepoConfig) bool {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if client == nil {
+		client = HttpDownloadClient
+	}
+	seen := make(map[string]bool)
 	for _, repo := range repos {
-
-		if repo.Url == "" {
-			continue
-		}
-		if repoSet[repo.Url] {
-			continue
-		}
-		repoSet[repo.Url] = true
-
-		url := fmt.Sprintf("%s/%s", strings.TrimRight(repo.Url, "/"), strings.TrimLeft(route, "/"))
-		req, err := http.NewRequest("GET", url, nil)
-		if err != nil {
-			logs.Warn(err)
+		if ctx.Err() != nil {
 			return false
 		}
-
-		if repo.Username+repo.Password != "" {
-			req.SetBasicAuth(repo.Username, repo.Password)
+		if repo.Url == "" || seen[repo.Url] {
+			continue
 		}
-
-		resp, err := HttpDownloadClient.Do(req)
-		if err != nil {
+		seen[repo.Url] = true
+		if err := consumeRepository(ctx, client, route, consume, repo); err != nil {
 			logs.Warn(err)
 			continue
 		}
-
-		if resp.StatusCode != 200 {
-			logs.Warnf("%d %s", resp.StatusCode, url)
-			io.Copy(io.Discard, resp.Body)
-			resp.Body.Close()
-		} else {
-			logs.Debugf("%d %s", resp.StatusCode, url)
-			do(repo, resp.Body)
-			resp.Body.Close()
-			return true
-		}
-
+		return ctx.Err() == nil
 	}
 	return false
+}
+
+const repositoryStatusError = "repository returned HTTP %d: %s"
+
+func consumeRepository(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) error {
+	address := fmt.Sprintf("%s/%s", strings.TrimRight(repo.Url, "/"), strings.TrimLeft(route, "/"))
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return err
+	}
+	if repo.Username != "" || repo.Password != "" {
+		request.SetBasicAuth(repo.Username, repo.Password)
+	}
+	response, err := client.Do(request)
+	if response != nil && response.Body != nil {
+		defer func() {
+			if err := response.Body.Close(); err != nil {
+				logs.Warn(err)
+			}
+		}()
+	}
+	if err != nil {
+		return err
+	}
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf(repositoryStatusError, response.StatusCode, request.URL.Redacted())
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if consume != nil {
+		return consume(repo, response.Body)
+	}
+	return nil
 }

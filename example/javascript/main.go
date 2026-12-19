@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"io/fs"
 	"path/filepath"
@@ -13,12 +14,20 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/sca/javascript"
 )
 
+const invalidNpmMetadataError = "invalid npm metadata for %s"
+
 func init() {
 
 	// register npm repository origin
 	javascript.RegisterNpmOrigin(func(name, version string) *javascript.PackageJson {
 		var pkgjson *javascript.PackageJson
-		common.DownloadUrlFromRepos(name, func(repo common.RepoConfig, r io.Reader) { pkgjson = javascript.ReadNpmJson(r, version) },
+		common.DownloadUrlFromRepos(context.Background(), common.HttpDownloadClient, name, func(_ common.RepoConfig, r io.Reader) error {
+			pkgjson = javascript.ReadNpmJson(r, version)
+			if pkgjson == nil {
+				return fmt.Errorf(invalidNpmMetadataError, name)
+			}
+			return nil
+		},
 			common.RepoConfig{Url: "https://r.cnpmjs.org/"},
 		)
 		return pkgjson

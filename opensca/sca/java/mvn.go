@@ -20,6 +20,11 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/sca/cache"
 )
 
+const snapshotMissingUpdateError = "Maven snapshot metadata has no lastUpdated value"
+const snapshotMissingPOMError = "Maven snapshot metadata has no downloadable POM"
+
+const invalidMavenPOMError = "invalid Maven POM for %s:%s:%s"
+
 // ParsePoms 解析一个项目中的pom文件
 // poms: 项目中全部的pom文件列表
 // exclusion: 不需要解析的pom文件
@@ -72,7 +77,7 @@ func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom
 				rs = append(rs, common.RepoConfig{Url: url})
 			}
 		}
-		p = mavenOrigin(dep.GroupId, dep.ArtifactId, dep.Version, rs...)
+		p = mavenOrigin(ctx, dep.GroupId, dep.ArtifactId, dep.Version, rs...)
 
 		if p == nil {
 			logs.Warnf("not found pom %s", dep.Index3())
@@ -473,7 +478,7 @@ func parsePom(ctx context.Context, pom *Pom, getpom getPomFunc) *model.DepGraph 
 	return root
 }
 
-var mavenOrigin = func(groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
+var mavenOrigin = func(ctx context.Context, groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
 
 	var p *Pom
 	if p = loadFromM2(groupId, artifactId, version); p != nil {
@@ -492,16 +497,19 @@ var mavenOrigin = func(groupId, artifactId, version string, repos ...common.Repo
 		return nil
 	}
 
-	DownloadPomFromRepo(PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) {
+	DownloadPomFromRepo(ctx, PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) error {
 		data, err := io.ReadAll(r)
 		if err != nil {
-			logs.Warn(err)
-			return
+			return err
 		}
 		reader := bytes.NewReader(data)
 		p = ReadPom(reader)
+		if p == nil {
+			return fmt.Errorf(invalidMavenPOMError, groupId, artifactId, version)
+		}
 		reader.Seek(0, io.SeekStart)
 		cache.Save(path, reader)
+		return nil
 	}, repos...)
 
 	return p
@@ -511,7 +519,7 @@ var mavenOrigin = func(groupId, artifactId, version string, repos ...common.Repo
 // origin: 获取数据源 gav=>pom
 func RegisterMavenOrigin(origin func(groupId, artifactId, version string) *Pom) {
 	if origin != nil {
-		mavenOrigin = func(groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
+		mavenOrigin = func(_ context.Context, groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
 			return origin(groupId, artifactId, version)
 		}
 	}
@@ -521,7 +529,7 @@ func RegisterMavenOrigin(origin func(groupId, artifactId, version string) *Pom) 
 // dep: pom的dependency内容
 // do: 对http.Response.Body的操作
 // repos: 额外使用的maven仓库
-func DownloadPomFromRepo(dep PomDependency, do func(r io.Reader), repos ...common.RepoConfig) {
+func DownloadPomFromRepo(ctx context.Context, dep PomDependency, do func(r io.Reader) error, repos ...common.RepoConfig) {
 
 	if !dep.Check() {
 		return
@@ -529,14 +537,14 @@ func DownloadPomFromRepo(dep PomDependency, do func(r io.Reader), repos ...commo
 
 	// 正式版本
 	pom := fmt.Sprintf("%s/%s/%s/%s-%s.pom", strings.ReplaceAll(dep.GroupId, ".", "/"), dep.ArtifactId, dep.Version, dep.ArtifactId, dep.Version)
-	common.DownloadUrlFromRepos(pom, func(repo common.RepoConfig, r io.Reader) { do(r) }, append(defaultMavenRepo, repos...)...)
+	common.DownloadUrlFromRepos(ctx, common.HttpDownloadClient, pom, func(_ common.RepoConfig, r io.Reader) error { return do(r) }, append(defaultMavenRepo, repos...)...)
 
 	// 快照版本
 	if !strings.HasSuffix(strings.ToLower(dep.Version), "-snapshot") {
 		return
 	}
 	snap := fmt.Sprintf("%s/%s/%s/maven-metadata.xml", strings.ReplaceAll(dep.GroupId, ".", "/"), dep.ArtifactId, dep.Version)
-	common.DownloadUrlFromRepos(snap, func(repo common.RepoConfig, r io.Reader) {
+	common.DownloadUrlFromRepos(ctx, common.HttpDownloadClient, snap, func(repo common.RepoConfig, r io.Reader) error {
 
 		metadata := struct {
 			LastTime     string `xml:"versioning>lastUpdated"`
@@ -548,20 +556,22 @@ func DownloadPomFromRepo(dep PomDependency, do func(r io.Reader), repos ...commo
 
 		err := xml.NewDecoder(r).Decode(&metadata)
 		if err != nil {
-			logs.Warn(err)
+			return err
 		}
 
 		if metadata.LastTime == "" {
-			return
+			return fmt.Errorf("%s", snapshotMissingUpdateError)
 		}
 
 		for _, snap := range metadata.SnapVersions {
 			if snap.Time == metadata.LastTime {
 				snapom := fmt.Sprintf("%s/%s/%s/%s-%s.pom", strings.ReplaceAll(dep.GroupId, ".", "/"), dep.ArtifactId, snap.Version, dep.ArtifactId, snap.Version)
-				common.DownloadUrlFromRepos(snapom, func(repo common.RepoConfig, r io.Reader) { do(r) }, repo)
-				break
+				if common.DownloadUrlFromRepos(ctx, common.HttpDownloadClient, snapom, func(_ common.RepoConfig, r io.Reader) error { return do(r) }, repo) {
+					return nil
+				}
 			}
 		}
+		return fmt.Errorf("%s", snapshotMissingPOMError)
 
 	}, append(defaultMavenRepo, repos...)...)
 
