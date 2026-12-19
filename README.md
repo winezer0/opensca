@@ -265,6 +265,8 @@ Maven SNAPSHOT 按仓库顺序尝试普通 POM 文件名，再读取该仓库的
 
 原接口直接调整：`TaskArg.CacheDir` 移至 `TaskArg.Config.CacheDir`，SDK 不再读取 CLI 全局配置。全局仓库注册及 `SetOffline` 已删除；`ReadPom`、`ReadPomAt`、`cache.Path` 接收上下文。自定义数据源注册返回任务上下文，回调也接收上下文。直接调用解析器时先用 `settings.Assemble` 装配，在全部工作结束后释放资源；`RunTask` 自动完成这些工作。自定义回调须遵守传入的上下文和网络策略。
 
+CLI 可使用 `-dynamic off` 禁止外部构建并保留元数据联网；参数在配置文件加载后再次应用，优先于文件中的 `optional.dynamic`。也接受 `auto` 和 `on`，非法值中止运行。`-offline` 继续同时禁止内置网络和构建。不指定 `-dynamic` 时保留原配置行为；本参数不改变 SDK 默认构建模式。
+
 配置加载失败会中止 CLI，不再继续使用部分解析的配置。报告、UI 和漏洞查询配置仍由 CLI 管理；此处统一的是依赖扫描配置，Maven 动态参数的限制仍见上文。代理控制内置 HTTP 请求；允许外部构建时，构建工具的网络设置仍由其自身管理。
 
 依赖解析和格式相关的针对性测试：

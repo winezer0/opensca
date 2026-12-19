@@ -297,6 +297,11 @@ origin registration returns a task context and callbacks receive that context.
 Standalone parser callers assemble their context with `settings.Assemble` and
 release resources after all workers finish; `RunTask` does this automatically.
 Custom callbacks remain responsible for observing cancellation and network policy.
+The CLI accepts `-dynamic off` to prohibit external builds while allowing metadata
+networking. This flag is reapplied after loading the configuration and overrides
+`optional.dynamic`; `auto` and `on` are also accepted, and invalid values stop the
+CLI. `-offline` still disables both built-in networking and builds. Omitting the
+flag preserves existing configuration behavior and does not change SDK defaults.
 Invalid configuration aborts the CLI instead of retaining partial configuration.
 Report/UI/audit options remain CLI responsibilities; Maven dynamic-argument limits
 above still apply.

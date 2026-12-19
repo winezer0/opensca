@@ -186,6 +186,14 @@ func args() error {
 	flag.StringVar(&cfg.Origin.Token, "token", "", "web token, example: -token xxxx")
 	flag.StringVar(&proj, "proj", proj, "saas project id, example: -proj xxxx")
 	flag.BoolVar(&cfg.Offline, "offline", cfg.Offline, "disable all network access and dynamic builds")
+	flag.Func("dynamic", "external build mode: auto, on, or off; independent of metadata networking", func(value string) error {
+		mode := common.DynamicMode(value)
+		if err := mode.Validate(); err != nil {
+			return err
+		}
+		cfg.Optional.Dynamic = mode
+		return nil
+	})
 	flag.StringVar(&cfg.InputType, "input-type", cfg.InputType, "auto, project, or sbom; auto excludes SBOMs when scanning directories")
 	flag.StringVar(&cfg.CacheDir, "cache-dir", cfg.CacheDir, "dependency metadata cache directory")
 	flag.StringVar(&cfg.Java.LocalRepository, "maven-repo", cfg.Java.LocalRepository, "Maven local repository")

@@ -1,5 +1,12 @@
 # Implementation notes
 
+## CLI build policy independent of metadata networking (2026-12-19)
+
+- TanSpec's offline flag previously also suppressed the CLI's default/auto Maven build behavior. Removing offline alone exposed a partial-result diagnostic in the pinned SNAPSHOT integration fixture: an administrator config containing only java.local_repository omitted optional.dynamic, so the CLI attempted dynamic resolution. Keep native configuration parsing in OpenSCA rather than duplicate JSON5 merging in TanSpec or change upstream SDK defaults.
+- Add the CLI argument -dynamic with existing common.DynamicMode validation. The existing second flag parse reapplies an explicit mode after native configuration loading. TanSpec passes -dynamic off independently of networking. Without this flag, standalone CLI/SDK defaults remain unchanged; -offline still prohibits both network and builds. No compatibility fallback to an older executable is added.
+- Fixed subprocess tests exercise the actual args entry point with native dynamic=on and explicit off/on/auto modes, plus invalid mode rejection. Focused root tests pass with 18.4% package statement coverage; cmd/config and opensca/settings tests pass with 38.3% and 97.1% coverage. Targeted vet passes. The built Windows/amd64 CLI uses CGO_ENABLED=0 and is stored at C:/Users/windows/AppData/Local/Temp/opensca-online-policy-cli.exe.
+- Both TanSpec adapter packages pass temporary-replace integration with this binary, including actual online POM fetch, disconnected complete local input, disconnected partial graph, SNAPSHOT and diagnostic parity. Older installed v3.1.5 executables correctly reject the new flag; integration tests now honor the existing explicit reviewed-binary override instead of overwriting installed tools. No publication, main merge, Linux runtime, real-service audit or full/race suite is included. SDK dependency inspection finds no cmd/TanSpec/Tanscan imports.
+
 ## Python requirements scan-version policy (2026-11-23)
 
 - Select an exact `==`/`===` version first, otherwise the greatest `>=` bound, otherwise the least `<=` bound. Ignore `!=`, `>` and `<` when selecting values and checking conflicts.
