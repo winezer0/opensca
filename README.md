@@ -253,6 +253,10 @@ result := opensca.RunTask(ctx, &opensca.TaskArg{
 
 `TaskResult.Diagnostics` 统一包含任务诊断与节点问题，排序、去重后返回；即使 `Error == nil`，有诊断也表示解析覆盖可能不完整。CLI 和嵌入式调用方直接消费此字段，节点 `Issues` 仍保留用于定位原因，无需再次汇总。
 
+Maven SNAPSHOT 按仓库顺序尝试普通 POM 文件名，再读取该仓库的元数据，选择无 classifier 的 POM 条目；时间戳文件仍位于基础 `*-SNAPSHOT` 目录。支持旧式 timestamp/buildNumber 元数据和显式时间戳版本。元数据中的全局更新时间不用于过滤 POM 条目。本地 Maven 仓库始终优先；未命中本地仓库时，在线读取可变 SNAPSHOT 会重新获取，刷新失败保留旧缓存但不返回旧内容；离线允许读取已有有效缓存。固定发布版及显式时间戳版本继续复用缓存。缓存仅在完整下载、解析和坐标校验通过后更新。
+
+`java.DownloadPomFromRepo` 原接口现在返回 `bool`，表示消费回调是否成功接受 POM；回调应拒绝无效内容，调用方必须检查返回值及任务取消状态后再发布结果。下载器拥有响应体，回调只在调用期间读取它。
+
 包路径为 `github.com/winezer0/opensca/v3/opensca`、其下的 `settings` 和 `common`。`dynamic=off` 禁止外部构建命令，允许下载传递依赖元数据；`offline=true` 同时禁止内置网络请求和动态构建。未指定 `tls` 时默认验证证书，显式关闭使用 `ExecutionOptions.TLSVerify` 的 `*bool` 值。空仓库列表使用解析器提供的默认顺序，CLI 和 SDK 一致；代理失效不会自动直连。
 
 原接口直接调整：`TaskArg.CacheDir` 移至 `TaskArg.Config.CacheDir`，SDK 不再读取 CLI 全局配置。全局仓库注册及 `SetOffline` 已删除；`ReadPom`、`ReadPomAt`、`cache.Path` 接收上下文。自定义数据源注册返回任务上下文，回调也接收上下文。直接调用解析器时先用 `settings.Assemble` 装配，在全部工作结束后释放资源；`RunTask` 自动完成这些工作。自定义回调须遵守传入的上下文和网络策略。

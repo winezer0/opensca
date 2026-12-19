@@ -8,17 +8,30 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 func Save(path string, reader io.Reader) bool {
-	os.MkdirAll(filepath.Dir(path), 0777)
-	if f, err := os.Create(path); err == nil {
-		defer f.Close()
-		io.Copy(f, reader)
-		return true
+	if err := os.MkdirAll(filepath.Dir(path), 0777); err != nil {
+		return false
 	}
-	return false
+	file, err := os.CreateTemp(filepath.Dir(path), ".opensca-cache-*")
+	if err != nil {
+		return false
+	}
+	name := file.Name()
+	defer func() {
+		if err := os.Remove(name); err != nil && !os.IsNotExist(err) {
+			logs.Warn(err)
+		}
+	}()
+	_, copyErr := io.Copy(file, reader)
+	closeErr := file.Close()
+	if copyErr != nil || closeErr != nil {
+		return false
+	}
+	return os.Rename(name, path) == nil
 }
 
 func Load(path string, do func(reader io.Reader)) bool {

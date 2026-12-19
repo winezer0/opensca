@@ -61,20 +61,28 @@ func readPomFile(ctx context.Context, path string) *Pom {
 }
 
 func loadFromM2(ctx context.Context, group, artifact, version string) *Pom {
-	for _, part := range []string{group, artifact, version} {
-		if part == "" || part == "." || part == ".." || strings.ContainsAny(part, "/\\:$") {
-			return nil
-		}
+	dep := PomDependency{GroupId: group, ArtifactId: artifact, Version: version}
+	if !validMavenCoordinates(dep) {
+		return nil
 	}
 	repo, err := localRepository(ctx)
 	if err != nil {
 		return nil
 	}
-	p := readPomFile(ctx, filepath.Join(repo, filepath.FromSlash(strings.ReplaceAll(group, ".", "/")), artifact, version, artifact+"-"+version+".pom"))
-	if p != nil && p.GAV() == (PomDependency{GroupId: group, ArtifactId: artifact, Version: version}).GAV() {
+	p := readPomFile(ctx, filepath.Join(repo, filepath.FromSlash(strings.ReplaceAll(group, ".", "/")), artifact, mavenBaseVersion(version), artifact+"-"+version+".pom"))
+	if p != nil && (p.GAV() == dep.GAV() || (mavenBaseVersion(version) != version && matchesMavenPOM(p, dep))) {
 		return p
 	}
 	return nil
+}
+
+func validMavenCoordinates(dep PomDependency) bool {
+	for _, part := range []string{dep.GroupId, dep.ArtifactId, dep.Version} {
+		if part == "" || part == "." || part == ".." || strings.ContainsAny(part, "/\\:$") {
+			return false
+		}
+	}
+	return true
 }
 
 func relativeParent(ctx context.Context, dep PomDependency) *Pom {

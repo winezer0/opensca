@@ -22,13 +22,16 @@ func configureOrigin(ctx context.Context) context.Context {
 	// register maven component repository origin
 	return java.RegisterMavenOrigin(ctx, func(ctx context.Context, groupId, artifactId, version string) *java.Pom {
 		var pom *java.Pom
-		java.DownloadPomFromRepo(ctx, java.PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) error {
+		ok := java.DownloadPomFromRepo(ctx, java.PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) error {
 			pom = java.ReadPom(ctx, r)
 			if pom == nil {
 				return fmt.Errorf(invalidMavenPOMError, groupId, artifactId, version)
 			}
 			return nil
 		})
+		if !ok || ctx.Err() != nil {
+			return nil
+		}
 		return pom
 	})
 }

@@ -256,6 +256,21 @@ Nonempty diagnostics indicate potentially incomplete coverage even when `Error`
 is nil. CLI and embedded callers consume this field directly. Node `Issues`
 remain available as evidence and must not be aggregated a second time.
 
+Maven SNAPSHOT resolution tries the plain POM, then the same repository's metadata
+and unclassified POM entry before falling back to another repository. Timestamped
+filenames stay in the base `*-SNAPSHOT` directory. Legacy timestamp/buildNumber
+metadata and explicitly pinned timestamps are supported. Global lastUpdated does
+not filter POM entries. The local Maven repository remains first priority. After a
+local miss, online mutable SNAPSHOT reads refresh remotely; failed refreshes retain
+but do not return the old cache. Offline reads may reuse valid cached POMs. Release
+and pinned timestamp caches remain reusable. Only complete, parsed POMs matching
+the requested coordinates update the cache.
+
+The existing `java.DownloadPomFromRepo` API now returns a boolean indicating that
+the consumer accepted a POM. Consumers must reject invalid content; callers check
+success and task cancellation before publishing results. The downloader owns the
+response body; consumers may read it only during the callback.
+
 This directly changes the existing API without compatibility adapters:
 `TaskArg.CacheDir` moves to `TaskArg.Config.CacheDir`; global repository registration
 and `SetOffline` are removed. POM readers and `cache.Path` take a context. Custom

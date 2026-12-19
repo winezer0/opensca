@@ -72,9 +72,20 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 
 	var repositoryCalls, rejectedAuth, proxyCalls atomic.Int32
 	libraryPOM := parityLibraryPOM
+	uniqueSnapshot := false
 	servePOM := func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/fixture/library/1/library-1.pom":
+			fmt.Fprint(w, libraryPOM)
+		case "/fixture/library/1-SNAPSHOT/library-1-SNAPSHOT.pom":
+			if uniqueSnapshot {
+				http.NotFound(w, r)
+				return
+			}
+			fmt.Fprint(w, libraryPOM)
+		case "/fixture/library/1-SNAPSHOT/maven-metadata.xml":
+			fmt.Fprint(w, `<metadata><versioning><lastUpdated>20261219010000</lastUpdated><snapshotVersions><snapshotVersion><extension>pom</extension><value>1-20261219.000000-1</value><updated>20261219000000</updated></snapshotVersion></snapshotVersions></versioning></metadata>`)
+		case "/fixture/library/1-SNAPSHOT/library-1-20261219.000000-1.pom":
 			fmt.Fprint(w, libraryPOM)
 		case "/fixture/leaf/2/leaf-2.pom":
 			fmt.Fprint(w, parityLeafPOM)
@@ -119,8 +130,13 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 		mode                      common.DynamicMode
 		wantNodes                 int
 		libraryPOM                string
+		libraryVersion            string
+		uniqueSnapshot            bool
 	}{
 		{name: "network enabled with builds off", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2},
+		{name: "plain SNAPSHOT expands transitive dependencies", repos: []common.RepoConfig{trustedRepo}, libraryVersion: "1-SNAPSHOT", wantRepository: 2},
+		{name: "timestamped SNAPSHOT metadata expands transitive dependencies", repos: []common.RepoConfig{trustedRepo}, libraryVersion: "1-SNAPSHOT", uniqueSnapshot: true, wantRepository: 4},
+		{name: "pinned timestamp uses SNAPSHOT directory", repos: []common.RepoConfig{trustedRepo}, libraryVersion: "1-20261219.000000-1", uniqueSnapshot: true, wantRepository: 2},
 		{name: "node issues are task diagnostics", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2, wantPartial: true, wantNodes: 3,
 			libraryPOM: strings.Replace(parityLibraryPOM, "</project>", `<profiles><profile><id>external-file</id><activation><file><exists>marker</exists></file></activation></profile></profiles></project>`, 1)},
 		{name: "HTTP error fallback", repos: []common.RepoConfig{{Url: failed.URL}, trustedRepo}, wantRepository: 2},
@@ -141,11 +157,17 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			libraryPOM = parityLibraryPOM
+			uniqueSnapshot = test.uniqueSnapshot
 			if test.libraryPOM != "" {
 				libraryPOM = test.libraryPOM
 			}
+			projectPOM := parityProjectPOM
+			if test.libraryVersion != "" {
+				projectPOM = strings.Replace(projectPOM, "<artifactId>library</artifactId><version>1</version>", "<artifactId>library</artifactId><version>"+test.libraryVersion+"</version>", 1)
+				libraryPOM = strings.Replace(libraryPOM, "<version>1</version>", "<version>1-SNAPSHOT</version>", 1)
+			}
 			project := t.TempDir()
-			if err := os.WriteFile(filepath.Join(project, "pom.xml"), []byte(parityProjectPOM), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(project, "pom.xml"), []byte(projectPOM), 0600); err != nil {
 				t.Fatal(err)
 			}
 			cfg := settings.Config{CacheDir: filepath.Join(t.TempDir(), "cache"), Java: java.Config{LocalRepository: t.TempDir(), MavenCommand: filepath.Join(project, "must-not-execute")},
