@@ -89,6 +89,8 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 			fmt.Fprint(w, libraryPOM)
 		case "/fixture/leaf/2/leaf-2.pom":
 			fmt.Fprint(w, parityLeafPOM)
+		case "/fixture/parent/1/parent-1.pom":
+			fmt.Fprint(w, `<project><groupId>fixture</groupId><artifactId>parent</artifactId><version>1</version><properties><leaf.version>2</leaf.version></properties></project>`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -118,6 +120,14 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 	tlsServer := httptest.NewTLSServer(http.HandlerFunc(servePOM))
 	defer tlsServer.Close()
 	trustedRepo := common.RepoConfig{Url: repository.URL, Username: "fixture", Password: "fixture-password"}
+	manifestServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		repositoryCalls.Add(1)
+		if r.Header.Get("Authorization") != "" {
+			rejectedAuth.Add(1)
+		}
+		servePOM(w, r)
+	}))
+	defer manifestServer.Close()
 	verify, insecure := true, false
 	for _, test := range []struct {
 		name                      string
@@ -132,8 +142,11 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 		libraryPOM                string
 		libraryVersion            string
 		uniqueSnapshot            bool
+		manifestRepository        bool
 	}{
 		{name: "network enabled with builds off", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2},
+		{name: "manifest private repository reaches parent and transitive POMs", repos: []common.RepoConfig{{Url: failed.URL}}, manifestRepository: true, wantRepository: 3,
+			libraryPOM: `<project><parent><groupId>fixture</groupId><artifactId>parent</artifactId><version>1</version><relativePath/></parent><artifactId>library</artifactId><version>1</version><dependencies><dependency><groupId>fixture</groupId><artifactId>leaf</artifactId><version>${leaf.version}</version></dependency></dependencies></project>`},
 		{name: "plain SNAPSHOT expands transitive dependencies", repos: []common.RepoConfig{trustedRepo}, libraryVersion: "1-SNAPSHOT", wantRepository: 2},
 		{name: "timestamped SNAPSHOT metadata expands transitive dependencies", repos: []common.RepoConfig{trustedRepo}, libraryVersion: "1-SNAPSHOT", uniqueSnapshot: true, wantRepository: 4},
 		{name: "pinned timestamp uses SNAPSHOT directory", repos: []common.RepoConfig{trustedRepo}, libraryVersion: "1-20261219.000000-1", uniqueSnapshot: true, wantRepository: 2},
@@ -162,6 +175,9 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 				libraryPOM = test.libraryPOM
 			}
 			projectPOM := parityProjectPOM
+			if test.manifestRepository {
+				projectPOM = strings.Replace(projectPOM, "</project>", "<repositories><repository><url>"+manifestServer.URL+"</url></repository></repositories></project>", 1)
+			}
 			if test.libraryVersion != "" {
 				projectPOM = strings.Replace(projectPOM, "<artifactId>library</artifactId><version>1</version>", "<artifactId>library</artifactId><version>"+test.libraryVersion+"</version>", 1)
 				libraryPOM = strings.Replace(libraryPOM, "<version>1</version>", "<version>1-SNAPSHOT</version>", 1)

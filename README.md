@@ -257,6 +257,8 @@ Maven SNAPSHOT 按仓库顺序尝试普通 POM 文件名，再读取该仓库的
 
 `java.DownloadPomFromRepo` 原接口现在返回 `bool`，表示消费回调是否成功接受 POM；回调应拒绝无效内容，调用方必须检查返回值及任务取消状态后再发布结果。下载器拥有响应体，回调只在调用期间读取它。
 
+私有 POM 支持本地 Maven 仓库和 HTTP(S) 仓库，包括父 POM、BOM、传递依赖和 SNAPSHOT。远程认证由任务配置 `repo.maven` 中的 `url`、`username`、`password` 提供；CLI/SDK 使用相同配置。POM 声明的仓库沿依赖路径传递，任务配置仓库仍优先；凭据不写入 POM 或缓存。静态解析目前仅从 `java.settings` 读取 `localRepository`，不会完整解释 Maven settings 的 servers、mirrors、profiles 或加密密码；可将所需仓库直接配置到 `repo.maven`。离线模式只使用本地仓库和缓存。
+
 包路径为 `github.com/winezer0/opensca/v3/opensca`、其下的 `settings` 和 `common`。`dynamic=off` 禁止外部构建命令，允许下载传递依赖元数据；`offline=true` 同时禁止内置网络请求和动态构建。未指定 `tls` 时默认验证证书，显式关闭使用 `ExecutionOptions.TLSVerify` 的 `*bool` 值。空仓库列表使用解析器提供的默认顺序，CLI 和 SDK 一致；代理失效不会自动直连。
 
 原接口直接调整：`TaskArg.CacheDir` 移至 `TaskArg.Config.CacheDir`，SDK 不再读取 CLI 全局配置。全局仓库注册及 `SetOffline` 已删除；`ReadPom`、`ReadPomAt`、`cache.Path` 接收上下文。自定义数据源注册返回任务上下文，回调也接收上下文。直接调用解析器时先用 `settings.Assemble` 装配，在全部工作结束后释放资源；`RunTask` 自动完成这些工作。自定义回调须遵守传入的上下文和网络策略。

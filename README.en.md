@@ -271,6 +271,15 @@ the consumer accepted a POM. Consumers must reject invalid content; callers chec
 success and task cancellation before publishing results. The downloader owns the
 response body; consumers may read it only during the callback.
 
+Private POMs are supported through the local Maven repository or HTTP(S), including
+parents, imported BOMs, transitive dependencies and SNAPSHOTs. Configure repository
+URL and BasicAuth through task `repo.maven` entries (`url`, `username`, `password`),
+identically for CLI/SDK. POM repositories follow the dependency path; task repositories
+retain priority. Credentials never become POM/cache metadata. Static parsing reads
+only `localRepository` from `java.settings`, not the full Maven servers/mirrors/profiles
+or encrypted-password model. Configure required endpoints directly in `repo.maven`.
+Offline mode only uses local repositories and cache.
+
 This directly changes the existing API without compatibility adapters:
 `TaskArg.CacheDir` moves to `TaskArg.Config.CacheDir`; global repository registration
 and `SetOffline` are removed. POM readers and `cache.Path` take a context. Custom

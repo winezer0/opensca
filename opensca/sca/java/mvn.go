@@ -2,13 +2,9 @@ package java
 
 import (
 	"context"
-	"fmt"
-	"io"
-	"path/filepath"
 	"strings"
 	"sync"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
@@ -34,46 +30,7 @@ func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom
 		}
 	}
 
-	// 获取dependency对应的pom
-	getpom := func(dep PomDependency, repos ...[]string) *Pom {
-		// 通过gav查找pom
-		f, ok := gavMap[dep.GAV()]
-		// 通过relativaPath查找pom
-		if !ok && dep.RelativePath != "" && dep.Define != nil && dep.Define.File.Relpath() != "" {
-			pompath := filepath.Join(filepath.Dir(dep.Define.File.Relpath()), dep.RelativePath)
-			f, ok = PathMap[pompath]
-		}
-		var p *Pom
-		if ok {
-			f.OpenReader(func(reader io.Reader) {
-				p = ReadPomAt(ctx, reader, f.Abspath())
-				if p != nil {
-					p.File = f
-				}
-			})
-		}
-		if p != nil && matchesParent(p, dep) {
-			return p
-		}
-		if p = relativeParent(ctx, dep); p != nil {
-			return p
-		}
-		// 从组件仓库下载pom
-		var rs []common.RepoConfig
-		for _, urls := range repos {
-			for _, url := range urls {
-				rs = append(rs, common.RepoConfig{Url: url})
-			}
-		}
-		p = mavenOrigin(ctx, dep.GroupId, dep.ArtifactId, dep.Version, rs...)
-
-		if p == nil {
-			logs.Warnf("not found pom %s", dep.Index3())
-			model.AddDiagnostic(ctx, fmt.Sprintf("missing Maven metadata: %s", dep.GAV()))
-		}
-
-		return p
-	}
+	resolver := pomResolver{ctx: ctx, filesByGAV: gavMap, filesByPath: PathMap}
 
 	exclusionMap := map[*Pom]bool{}
 	for _, pom := range exclusion {
@@ -91,7 +48,7 @@ func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom
 		wg.Add(1)
 		go func(pom *Pom) {
 			defer wg.Done()
-			root := parsePom(ctx, pom, getpom)
+			root := parsePom(ctx, pom, resolver.resolve)
 			root.ForEachNode(func(_, n *model.DepGraph) bool {
 				if _, ok := gavMap[n.Vendor+":"+n.Name+":"+n.Version]; ok {
 					n.Project = true
@@ -240,8 +197,8 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 		pom.Dependencies = append(pom.Dependencies, parentPom.Dependencies...)
 
 		// 继承repo&mirror
-		pom.Repositories = append(pom.Repositories, parentPom.Repositories...)
-		pom.Mirrors = append(pom.Mirrors, parentPom.Mirrors...)
+		pom.Repositories = mergeMavenRepositoryPath(pom.Repositories, parentPom.Repositories)
+		pom.Mirrors = mergeMavenRepositoryPath(pom.Mirrors, parentPom.Mirrors)
 
 	}
 
