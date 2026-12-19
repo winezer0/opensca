@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 )
 
 func Diff(a, b *model.DepGraph) bool {
@@ -140,7 +141,7 @@ func (d *checkedDirectory) Versions(ctx context.Context, ecosystem, name, regist
 	return versions, err
 }
 
-func RunTaskCase(t *testing.T, sca ...sca.Sca) func(cases []TaskCase) {
+func RunTaskCase(t *testing.T, cfg settings.Config, sca ...sca.Sca) func(cases []TaskCase) {
 	return func(cases []TaskCase) {
 		for _, c := range cases {
 			t.Run(c.Path, func(t *testing.T) {
@@ -151,6 +152,7 @@ func RunTaskCase(t *testing.T, sca ...sca.Sca) func(cases []TaskCase) {
 				directory := &checkedDirectory{t: t, source: source, calls: map[string]bool{}}
 				r := opensca.RunTask(context.Background(), &opensca.TaskArg{
 					DataOrigin:       c.Path,
+					Config:           cfg,
 					Sca:              sca,
 					VersionDirectory: directory,
 				})

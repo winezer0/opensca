@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
+
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/cache"
@@ -80,12 +81,15 @@ func readJson[T any](reader io.Reader) *T {
 	return &data
 }
 
-var npmOrigin = func(name, version string) *PackageJson {
+func npmOrigin(ctx context.Context, name, version string) *PackageJson {
+	if custom, ok := ctx.Value(npmOriginKey{}).(func(context.Context, string, string) *PackageJson); ok {
+		return custom(ctx, name, version)
+	}
 
 	var origin *PackageJson
 
 	// 读取缓存
-	path := cache.Path("", name, version, model.Lan_JavaScript)
+	path := cache.Path(ctx, "", name, version, model.Lan_JavaScript)
 	cache.Load(path, func(reader io.Reader) {
 		origin = ReadNpmJson(reader, version)
 	})
@@ -95,7 +99,7 @@ var npmOrigin = func(name, version string) *PackageJson {
 	}
 
 	// 从npm仓库下载
-	common.DownloadUrlFromRepos(context.Background(), common.HttpDownloadClient, name, func(_ common.RepoConfig, r io.Reader) error {
+	common.DownloadUrlFromRepos(ctx, common.Client(ctx), name, func(_ common.RepoConfig, r io.Reader) error {
 		data, err := io.ReadAll(r)
 		if err != nil {
 			return err
@@ -108,16 +112,27 @@ var npmOrigin = func(name, version string) *PackageJson {
 		reader.Seek(0, io.SeekStart)
 		cache.Save(path, reader)
 		return nil
-	}, defaultNpmRepo...)
+	}, npmOriginRepositories(ctx)...)
 
 	return origin
 }
 
 // RegisterNpmOrigin 注册npm数据源
-func RegisterNpmOrigin(origin func(name, version string) *PackageJson) {
-	if origin != nil {
-		npmOrigin = origin
+type npmOriginKey struct{}
+
+// RegisterNpmOrigin binds a custom metadata origin to the returned task context.
+func RegisterNpmOrigin(ctx context.Context, origin func(context.Context, string, string) *PackageJson) context.Context {
+	if origin == nil {
+		return ctx
 	}
+	return context.WithValue(ctx, npmOriginKey{}, origin)
+}
+
+func npmOriginRepositories(ctx context.Context) []common.RepoConfig {
+	if repos := common.Execution(ctx).Repo.Npm; len(repos) > 0 {
+		return repos
+	}
+	return DefaultRepositories()
 }
 
 // ParsePackageJsonWithNode 借助node_modules解析package.json

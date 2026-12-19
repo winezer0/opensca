@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -8,32 +9,26 @@ import (
 	"path/filepath"
 
 	"github.com/titanous/json5"
+
 	"github.com/winezer0/opensca/v3/internal/versionaudit"
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/sca/java"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 )
 
 type Config struct {
 	VersionAudit versionaudit.Settings `json:"version_audit"`
 	BaseConfig
-	Offline          bool           `json:"offline"`
-	InputType        string         `json:"input_type"`
-	CacheDir         string         `json:"cache_dir"`
-	Java             JavaConfig     `json:"java"`
-	DependenciesOnly bool           `json:"deps_only"`
-	IncludeProject   bool           `json:"include_project"`
-	Optional         OptionalConfig `json:"optional"`
-	Repo             RepoConfig     `json:"repo"`
-	Origin           OriginConfig   `json:"origin"`
-}
-
-type JavaConfig struct {
-	MavenCommand    string            `json:"maven_command"`
-	LocalRepository string            `json:"local_repository"`
-	Settings        string            `json:"settings"`
-	Profiles        []string          `json:"profiles"`
-	Properties      map[string]string `json:"properties"`
-	JDK             string            `json:"jdk"`
+	Offline          bool                `json:"offline"`
+	InputType        string              `json:"input_type"`
+	CacheDir         string              `json:"cache_dir"`
+	Java             java.Config         `json:"java"`
+	DependenciesOnly bool                `json:"deps_only"`
+	IncludeProject   bool                `json:"include_project"`
+	Optional         OptionalConfig      `json:"optional"`
+	Repo             common.Repositories `json:"repo"`
+	Origin           OriginConfig        `json:"origin"`
 }
 
 type BaseConfig struct {
@@ -52,58 +47,14 @@ type OriginConfig struct {
 }
 
 type OptionalConfig struct {
-	UI          bool        `json:"ui"`
-	Dedup       bool        `json:"dedup"`
-	DirOnly     bool        `json:"dir"`
-	VulnOnly    bool        `json:"vuln"`
-	SaveDev     bool        `json:"dev"`
-	ProgressBar bool        `json:"progress"`
-	TLSVerify   bool        `json:"tls"`
-	Proxy       string      `json:"proxy"`
-	Dynamic     DynamicMode `json:"dynamic"`
-	Ignore      []string    `json:"ignore"`
-}
-
-// DynamicMode controls parsers that invoke external build tools. Auto enables
-// Maven and NuGet resolution when their tools are installed; other dynamic
-// parsers stay opt-in. The zero value behaves like auto for Maven and NuGet.
-type DynamicMode string
-
-const (
-	DynamicAuto DynamicMode = "auto"
-	DynamicOn   DynamicMode = "on"
-	DynamicOff  DynamicMode = "off"
-)
-
-func (m DynamicMode) Enabled() bool { return m == DynamicOn }
-
-func (m *DynamicMode) UnmarshalJSON(data []byte) error {
-	var value string
-	if err := json.Unmarshal(data, &value); err == nil {
-		switch DynamicMode(value) {
-		case DynamicAuto, DynamicOn, DynamicOff:
-			*m = DynamicMode(value)
-			return nil
-		default:
-			return fmt.Errorf("invalid dynamic mode %q (expected auto, on, or off)", value)
-		}
-	}
-	var enabled bool
-	if err := json.Unmarshal(data, &enabled); err == nil {
-		if enabled {
-			*m = DynamicOn
-		} else {
-			*m = DynamicOff
-		}
-		return nil
-	}
-	return fmt.Errorf("dynamic must be auto, on, off, or a legacy boolean")
-}
-
-type RepoConfig struct {
-	Maven    []common.RepoConfig `json:"maven"`
-	Npm      []common.RepoConfig `json:"npm"`
-	Composer []common.RepoConfig `json:"composer"`
+	UI          bool `json:"ui"`
+	Dedup       bool `json:"dedup"`
+	DirOnly     bool `json:"dir"`
+	VulnOnly    bool `json:"vuln"`
+	SaveDev     bool `json:"dev"`
+	ProgressBar bool `json:"progress"`
+	common.ExecutionOptions
+	Ignore []string `json:"ignore"`
 }
 
 type SqlOrigin struct {
@@ -125,7 +76,7 @@ func WriteConfig(write func(config *Config)) {
 }
 
 // loadDefaultConfig 加载默认配置 返回使用的配置文件
-func loadDefaultConfig() string {
+func loadDefaultConfig() (string, error) {
 
 	var defaultConfigPaths []string
 
@@ -144,62 +95,80 @@ func loadDefaultConfig() string {
 		defaultConfigPaths = append(defaultConfigPaths, filepath.Join(filepath.Dir(p), "config.json"))
 	}
 
-	for _, config := range defaultConfigPaths {
-		if data, err := os.ReadFile(config); err == nil {
-			err := json5.Unmarshal(data, &_config)
-			if err == nil {
-				logs.Debugf("load config %s", config)
-				return config
-			}
+	for _, path := range defaultConfigPaths {
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
 		}
+		if err != nil {
+			return path, fmt.Errorf(readConfigError, err)
+		}
+		return path, decodeConfig(data)
 	}
 
-	return ""
+	return "", nil
 }
 
-// LoadConfig 加载配置文件 返回使用的配置文件
-func LoadConfig(filepath string) string {
+const readConfigError = "read configuration: %w"
+const parseConfigError = "parse configuration: %w"
+
+// LoadConfig loads JSON5 atomically and returns its path and validation error.
+// Invalid input never partially updates the process's CLI configuration.
+func LoadConfig(filepath string) (string, error) {
 
 	if filepath == "" {
 		logs.Debug("use default config")
 		return loadDefaultConfig()
 	}
 
-	if _, err := os.Stat(filepath); err != nil {
+	if _, err := os.Stat(filepath); os.IsNotExist(err) {
 		logs.Debugf("%s not exist, create default config file", filepath)
-		CreateConfigFile(filepath)
+		if err := CreateConfigFile(filepath); err != nil {
+			return filepath, err
+		}
 	}
 
-	f, err := os.Open(filepath)
+	data, err := os.ReadFile(filepath)
 	if err != nil {
-		logs.Warnf("read file %s error: %v", filepath, err)
+		return filepath, fmt.Errorf(readConfigError, err)
 	}
+	return filepath, decodeConfig(data)
+}
 
-	err = json5.NewDecoder(f).Decode(_config)
+func decodeConfig(data []byte) error {
+	base, err := json.Marshal(_config)
 	if err != nil {
-		logs.Warnf("unmarshal file %s error: %v", filepath, err)
+		return err
 	}
-
-	return filepath
+	var next Config
+	if err := json.Unmarshal(base, &next); err != nil {
+		return err
+	}
+	if err := json5.Unmarshal(data, &next); err != nil {
+		return fmt.Errorf(parseConfigError, err)
+	}
+	_, closeResources, err := settings.Assemble(context.Background(), next.ScanConfig())
+	if err != nil {
+		return err
+	}
+	closeResources()
+	*_config = next
+	return nil
 }
 
 var defalutConfigJson []byte
 
-func RegisterDefaultConfig(data []byte) {
+func RegisterDefaultConfig(data []byte) error {
 	defalutConfigJson = data
-	if _config == nil {
-		_config = &Config{}
-		err := json5.Unmarshal(defalutConfigJson, &_config)
-		if err != nil {
-			logs.Warnf("unmarshal default config error: %v", err)
-		}
-	}
+	return decodeConfig(data)
 }
 
 // CreateConfigFile 生成配置文件
-func CreateConfigFile(filepath string) {
-	err := os.WriteFile(filepath, defalutConfigJson, 0666)
-	if err != nil {
-		logs.Warnf("write file %s error: %v", filepath, err)
-	}
+func CreateConfigFile(filepath string) error {
+	return os.WriteFile(filepath, defalutConfigJson, 0600)
+}
+
+// ScanConfig converts file and CLI options into the shared scan configuration.
+func (c Config) ScanConfig() settings.Config {
+	return settings.Config{Offline: c.Offline, CacheDir: c.CacheDir, Java: c.Java, Optional: c.Optional.ExecutionOptions, Repo: c.Repo, VersionAudit: c.VersionAudit}
 }

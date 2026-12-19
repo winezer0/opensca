@@ -4,12 +4,13 @@ import (
 	"testing"
 
 	"github.com/winezer0/opensca/v3/opensca/sca/ruby"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 	"github.com/winezer0/opensca/v3/test/tool"
 )
 
 func Test_Ruby(t *testing.T) {
 	eventmachine := tool.Dep("eventmachine", "1.2.7")
-	tool.RunTaskCase(t, ruby.Sca{})([]tool.TaskCase{
+	tool.RunTaskCase(t, settings.Config{}, ruby.Sca{})([]tool.TaskCase{
 
 		// Gemfile.lock
 		{Path: "1", Result: tool.Dep("", "",

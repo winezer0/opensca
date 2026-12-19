@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/winezer0/opensca/v3/cmd/config"
 )
 
 type Activation struct {
@@ -33,8 +31,8 @@ type Activation struct {
 	} `xml:"file"`
 }
 
-func (p *Pom) applyProfiles() {
-	cfg := config.Conf().Java
+func (p *Pom) applyProfiles(ctx context.Context) {
+	cfg := ConfigFrom(ctx)
 	explicit, disabled := map[string]bool{}, map[string]bool{}
 	for _, id := range cfg.Profiles {
 		id = strings.TrimSpace(id)
@@ -50,7 +48,7 @@ func (p *Pom) applyProfiles() {
 		if disabled[profile.ID] {
 			continue
 		}
-		if explicit[profile.ID] || p.matchesActivation(profile.Activation) {
+		if explicit[profile.ID] || p.matchesActivation(ctx, profile.Activation) {
 			active = append(active, profile)
 		} else if profile.Activation.ActiveByDefault {
 			defaults = append(defaults, profile)
@@ -76,15 +74,15 @@ func (p *Pom) applyProfiles() {
 	}
 }
 
-func (p *Pom) matchesActivation(a Activation) bool {
+func (p *Pom) matchesActivation(ctx context.Context, a Activation) bool {
 	conditions := []bool{}
 	if a.JDK != "" {
-		v := config.Conf().Java.JDK
+		v := ConfigFrom(ctx).JDK
 		if v == "" {
 			v = os.Getenv("JAVA_VERSION")
 		}
 		if v == "" {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 			out, _ := exec.CommandContext(ctx, "java", "-version").CombinedOutput()
 			cancel()
 			match := regexp.MustCompile(`version "([^"]+)"`).FindSubmatch(out)
@@ -128,7 +126,7 @@ func (p *Pom) matchesActivation(a Activation) bool {
 	if name := a.Property.Name; name != "" {
 		neg := strings.HasPrefix(name, "!")
 		name = strings.TrimPrefix(name, "!")
-		value, exists := config.Conf().Java.Properties[name]
+		value, exists := ConfigFrom(ctx).Properties[name]
 		if strings.HasPrefix(name, "env.") {
 			value, exists = os.LookupEnv(strings.TrimPrefix(name, "env."))
 		}

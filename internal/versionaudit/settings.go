@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -48,7 +49,7 @@ func (s Settings) Environment() (Settings, error) {
 }
 
 // Directory constructs catalog access with explicit registry routing.
-func (s Settings) Directory() (Directory, error) {
+func (s Settings) Directory(client *http.Client) (Directory, error) {
 	seen := map[semver.System]bool{}
 	for ecosystem, registry := range s.Registries {
 		system, ok := System(ecosystem)
@@ -67,7 +68,7 @@ func (s Settings) Directory() (Directory, error) {
 			return nil, err
 		}
 	}
-	return &catalogSession{directory: configuredDirectory{settings: s, cache: &CachedDirectory{CacheDir: s.CacheDir, Offline: s.Offline}}}, nil
+	return &catalogSession{directory: configuredDirectory{settings: s, cache: &CachedDirectory{CacheDir: s.CacheDir, Offline: s.Offline, Client: client}}}, nil
 }
 
 type configuredDirectory struct {

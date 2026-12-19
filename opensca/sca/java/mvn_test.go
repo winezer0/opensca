@@ -1,6 +1,7 @@
 package java
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -26,7 +27,7 @@ func TestMavenOutputFormats(t *testing.T) {
 }
 
 func TestParentIdentityProperties(t *testing.T) {
-	p := ReadPom(strings.NewReader(`<project><groupId>g</groupId><artifactId>parent</artifactId><version>${revision}</version><properties><revision>1</revision></properties></project>`))
+	p := ReadPom(context.Background(), strings.NewReader(`<project><groupId>g</groupId><artifactId>parent</artifactId><version>${revision}</version><properties><revision>1</revision></properties></project>`))
 	if !matchesParent(p, PomDependency{GroupId: "g", ArtifactId: "parent", Version: "1"}) {
 		t.Fatal("resolved parent version rejected")
 	}
@@ -39,7 +40,7 @@ func TestParentIdentityProperties(t *testing.T) {
 }
 
 func TestReadPomPreservesVersionRangeForEndpointSelection(t *testing.T) {
-	p := ReadPom(strings.NewReader(`<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>lib</artifactId><version>[2.0,2.14.1]</version></dependency></dependencies></project>`))
+	p := ReadPom(context.Background(), strings.NewReader(`<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>lib</artifactId><version>[2.0,2.14.1]</version></dependency></dependencies></project>`))
 	if p == nil || len(p.Dependencies) != 1 {
 		t.Fatalf("parsed POM = %#v", p)
 	}

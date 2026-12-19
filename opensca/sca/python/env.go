@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
@@ -19,7 +18,7 @@ import (
 
 // ParsePythonWithEnv 借助pipenv解析python依赖
 func ParsePythonWithEnv(ctx context.Context, file *model.File) *model.DepGraph {
-	if config.Conf().Offline || !config.Conf().Optional.Dynamic.Enabled() {
+	if common.Execution(ctx).Offline || !common.Execution(ctx).Optional.Dynamic.Enabled() {
 		return nil
 	}
 
@@ -127,7 +126,7 @@ func pipenvGraph(ctx context.Context, dir string) *model.DepGraph {
 }
 
 func runCmd(ctx context.Context, dir string, cmd string, args ...string) ([]byte, bool) {
-	if !config.Conf().Optional.Dynamic.Enabled() {
+	if common.Execution(ctx).Offline || !common.Execution(ctx).Optional.Dynamic.Enabled() {
 		return nil, false
 	}
 	c := exec.CommandContext(ctx, cmd, args...)

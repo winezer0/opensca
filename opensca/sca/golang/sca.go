@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
 )
@@ -64,7 +64,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 	}
 
 	// 尝试调用 go mod graph
-	if config.Conf().Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Offline && common.Execution(ctx).Optional.Dynamic.Enabled() {
 		for dir, f := range gomod {
 			graph := GoModGraph(ctx, f)
 			if graph != nil && len(graph.Children) > 0 {

@@ -237,6 +237,25 @@ Starting in `v3.1.6`, exit codes are not based on vulnerability counts. Versions
 
 ## Validation and feedback
 
+The remediation branch passes task-local scan configuration through
+`opensca.TaskArg.Config` (`opensca/settings.Config`). CLI and SDK share resource
+assembly: `optional.dynamic=off` disables builds while allowing metadata downloads;
+`offline=true` disables built-in network requests and builds. TLS verification is
+enabled by default; explicit TLS opt-out uses `common.ExecutionOptions.TLSVerify`
+as a `*bool`. Empty repository lists use the same parser-owned defaults. A failed
+proxy never enables direct fallback.
+
+This directly changes the existing API without compatibility adapters:
+`TaskArg.CacheDir` moves to `TaskArg.Config.CacheDir`; global repository registration
+and `SetOffline` are removed. POM readers and `cache.Path` take a context. Custom
+origin registration returns a task context and callbacks receive that context.
+Standalone parser callers assemble their context with `settings.Assemble` and
+release resources after all workers finish; `RunTask` does this automatically.
+Custom callbacks remain responsible for observing cancellation and network policy.
+Invalid configuration aborts the CLI instead of retaining partial configuration.
+Report/UI/audit options remain CLI responsibilities; Maven dynamic-argument limits
+above still apply.
+
 Focused dependency and format tests:
 
 ```sh

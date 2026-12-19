@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
+
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
@@ -158,11 +159,14 @@ func ParseComposerJsonWithOrigin(json *ComposerJson) *model.DepGraph {
 	return root
 }
 
-var composerOrigin = func(name, version string) *ComposerPackage {
+func composerOrigin(ctx context.Context, name, version string) *ComposerPackage {
+	if custom, ok := ctx.Value(composerOriginKey{}).(func(context.Context, string, string) *ComposerPackage); ok {
+		return custom(ctx, name, version)
+	}
 
 	// 读取缓存
 	var origin *ComposerPackage
-	path := cache.Path("", name, version, model.Lan_Php)
+	path := cache.Path(ctx, "", name, version, model.Lan_Php)
 	cache.Load(path, func(reader io.Reader) {
 		origin = ReadComposerRepoJson(reader, name, version)
 	})
@@ -172,7 +176,7 @@ var composerOrigin = func(name, version string) *ComposerPackage {
 	}
 
 	// 从composer仓库下载
-	common.DownloadUrlFromRepos(context.Background(), common.HttpDownloadClient, fmt.Sprintf("%s.json", name), func(_ common.RepoConfig, r io.Reader) error {
+	common.DownloadUrlFromRepos(ctx, common.Client(ctx), fmt.Sprintf("%s.json", name), func(_ common.RepoConfig, r io.Reader) error {
 		data, err := io.ReadAll(r)
 		if err != nil {
 			return err
@@ -185,15 +189,26 @@ var composerOrigin = func(name, version string) *ComposerPackage {
 		reader.Seek(0, io.SeekStart)
 		cache.Save(path, reader)
 		return nil
-	}, defaultComposerRepo...)
+	}, composerOriginRepositories(ctx)...)
 
 	return origin
 }
 
-func RegisterComposerOrigin(origin func(name, version string) *ComposerPackage) {
-	if origin != nil {
-		composerOrigin = origin
+type composerOriginKey struct{}
+
+// RegisterComposerOrigin binds a custom metadata origin to the returned task context.
+func RegisterComposerOrigin(ctx context.Context, origin func(context.Context, string, string) *ComposerPackage) context.Context {
+	if origin == nil {
+		return ctx
 	}
+	return context.WithValue(ctx, composerOriginKey{}, origin)
+}
+
+func composerOriginRepositories(ctx context.Context) []common.RepoConfig {
+	if repos := common.Execution(ctx).Repo.Composer; len(repos) > 0 {
+		return repos
+	}
+	return DefaultRepositories()
 }
 
 func ReadComposerRepoJson(reader io.Reader, name, version string) *ComposerPackage {

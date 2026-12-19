@@ -12,25 +12,18 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 )
 
 const invalidMavenPOMError = "invalid Maven POM for %s:%s:%s"
 
-func init() {
-
-	// register default maven repository
-	java.RegisterMavenRepo(
-		common.RepoConfig{Url: "https://maven.aliyun.com/repository/public"},
-		common.RepoConfig{Url: "https://repo1.maven.org/maven2"},
-		// custom maven repostiory like nexus
-		common.RepoConfig{Url: "", Username: "", Password: ""},
-	)
+func configureOrigin(ctx context.Context) context.Context {
 
 	// register maven component repository origin
-	java.RegisterMavenOrigin(func(groupId, artifactId, version string) *java.Pom {
+	return java.RegisterMavenOrigin(ctx, func(ctx context.Context, groupId, artifactId, version string) *java.Pom {
 		var pom *java.Pom
-		java.DownloadPomFromRepo(context.Background(), java.PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) error {
-			pom = java.ReadPom(r)
+		java.DownloadPomFromRepo(ctx, java.PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}, func(r io.Reader) error {
+			pom = java.ReadPom(ctx, r)
 			if pom == nil {
 				return fmt.Errorf(invalidMavenPOMError, groupId, artifactId, version)
 			}
@@ -41,6 +34,13 @@ func init() {
 }
 
 func main() {
+	ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Optional: common.ExecutionOptions{Dynamic: common.DynamicOff}})
+	if err != nil {
+		logs.Error(err)
+		return
+	}
+	defer closeResources()
+	ctx = configureOrigin(ctx)
 
 	projectDir := "../../test/java/9"
 
@@ -52,7 +52,7 @@ func main() {
 		}
 		pomfile := model.NewFile(path, strings.TrimPrefix(path, projectDir))
 		pomfile.OpenReader(func(reader io.Reader) {
-			pom := java.ReadPom(reader)
+			pom := java.ReadPom(ctx, reader)
 			pom.File = pomfile
 			poms = append(poms, pom)
 		})
@@ -60,7 +60,7 @@ func main() {
 	})
 
 	// pure static parse pom
-	java.ParsePoms(context.TODO(), poms, nil, func(pom *java.Pom, root *model.DepGraph) {
+	java.ParsePoms(ctx, poms, nil, func(pom *java.Pom, root *model.DepGraph) {
 
 		logs.Infof("file %s dep track:", pom.File.Relpath())
 		root.ForEachNode(func(p, n *model.DepGraph) bool {

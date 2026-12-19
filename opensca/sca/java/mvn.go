@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
@@ -58,7 +57,7 @@ func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom
 		var p *Pom
 		if ok {
 			f.OpenReader(func(reader io.Reader) {
-				p = ReadPomAt(reader, f.Abspath())
+				p = ReadPomAt(ctx, reader, f.Abspath())
 				if p != nil {
 					p.File = f
 				}
@@ -67,7 +66,7 @@ func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom
 		if p != nil && matchesParent(p, dep) {
 			return p
 		}
-		if p = relativeParent(dep); p != nil {
+		if p = relativeParent(ctx, dep); p != nil {
 			return p
 		}
 		// 从组件仓库下载pom
@@ -478,22 +477,25 @@ func parsePom(ctx context.Context, pom *Pom, getpom getPomFunc) *model.DepGraph 
 	return root
 }
 
-var mavenOrigin = func(ctx context.Context, groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
+func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
+	if origin, ok := ctx.Value(mavenOriginKey{}).(MavenOrigin); ok {
+		return origin(ctx, groupId, artifactId, version)
+	}
 
 	var p *Pom
-	if p = loadFromM2(groupId, artifactId, version); p != nil {
+	if p = loadFromM2(ctx, groupId, artifactId, version); p != nil {
 		return p
 	}
 
-	path := cache.Path(groupId, artifactId, version, model.Lan_Java)
+	path := cache.Path(ctx, groupId, artifactId, version, model.Lan_Java)
 	cache.Load(path, func(reader io.Reader) {
-		p = ReadPom(reader)
+		p = ReadPom(ctx, reader)
 	})
 
 	if p != nil {
 		return p
 	}
-	if config.Conf().Offline {
+	if common.Execution(ctx).Offline {
 		return nil
 	}
 
@@ -503,7 +505,7 @@ var mavenOrigin = func(ctx context.Context, groupId, artifactId, version string,
 			return err
 		}
 		reader := bytes.NewReader(data)
-		p = ReadPom(reader)
+		p = ReadPom(ctx, reader)
 		if p == nil {
 			return fmt.Errorf(invalidMavenPOMError, groupId, artifactId, version)
 		}
@@ -515,14 +517,16 @@ var mavenOrigin = func(ctx context.Context, groupId, artifactId, version string,
 	return p
 }
 
-// RegisterMavenOrigin 注册maven数据源
-// origin: 获取数据源 gav=>pom
-func RegisterMavenOrigin(origin func(groupId, artifactId, version string) *Pom) {
-	if origin != nil {
-		mavenOrigin = func(_ context.Context, groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
-			return origin(groupId, artifactId, version)
-		}
+// MavenOrigin supplies task-local Maven metadata and observes task cancellation.
+type MavenOrigin func(context.Context, string, string, string) *Pom
+type mavenOriginKey struct{}
+
+// RegisterMavenOrigin binds a custom origin to the returned task context.
+func RegisterMavenOrigin(ctx context.Context, origin MavenOrigin) context.Context {
+	if origin == nil {
+		return ctx
 	}
+	return context.WithValue(ctx, mavenOriginKey{}, origin)
 }
 
 // DownloadPomFromRepo 从maven仓库下载pom
@@ -537,14 +541,14 @@ func DownloadPomFromRepo(ctx context.Context, dep PomDependency, do func(r io.Re
 
 	// 正式版本
 	pom := fmt.Sprintf("%s/%s/%s/%s-%s.pom", strings.ReplaceAll(dep.GroupId, ".", "/"), dep.ArtifactId, dep.Version, dep.ArtifactId, dep.Version)
-	common.DownloadUrlFromRepos(ctx, common.HttpDownloadClient, pom, func(_ common.RepoConfig, r io.Reader) error { return do(r) }, append(defaultMavenRepo, repos...)...)
+	common.DownloadUrlFromRepos(ctx, common.Client(ctx), pom, func(_ common.RepoConfig, r io.Reader) error { return do(r) }, append(append([]common.RepoConfig(nil), mavenRepositories(ctx)...), repos...)...)
 
 	// 快照版本
 	if !strings.HasSuffix(strings.ToLower(dep.Version), "-snapshot") {
 		return
 	}
 	snap := fmt.Sprintf("%s/%s/%s/maven-metadata.xml", strings.ReplaceAll(dep.GroupId, ".", "/"), dep.ArtifactId, dep.Version)
-	common.DownloadUrlFromRepos(ctx, common.HttpDownloadClient, snap, func(repo common.RepoConfig, r io.Reader) error {
+	common.DownloadUrlFromRepos(ctx, common.Client(ctx), snap, func(repo common.RepoConfig, r io.Reader) error {
 
 		metadata := struct {
 			LastTime     string `xml:"versioning>lastUpdated"`
@@ -566,14 +570,14 @@ func DownloadPomFromRepo(ctx context.Context, dep PomDependency, do func(r io.Re
 		for _, snap := range metadata.SnapVersions {
 			if snap.Time == metadata.LastTime {
 				snapom := fmt.Sprintf("%s/%s/%s/%s-%s.pom", strings.ReplaceAll(dep.GroupId, ".", "/"), dep.ArtifactId, snap.Version, dep.ArtifactId, snap.Version)
-				if common.DownloadUrlFromRepos(ctx, common.HttpDownloadClient, snapom, func(_ common.RepoConfig, r io.Reader) error { return do(r) }, repo) {
+				if common.DownloadUrlFromRepos(ctx, common.Client(ctx), snapom, func(_ common.RepoConfig, r io.Reader) error { return do(r) }, repo) {
 					return nil
 				}
 			}
 		}
 		return fmt.Errorf("%s", snapshotMissingPOMError)
 
-	}, append(defaultMavenRepo, repos...)...)
+	}, append(append([]common.RepoConfig(nil), mavenRepositories(ctx)...), repos...)...)
 
 }
 
@@ -583,21 +587,21 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if pom == nil || config.Conf().Offline {
+	if pom == nil || common.Execution(ctx).Offline {
 		return nil
 	}
 
-	mode := config.Conf().Optional.Dynamic
-	if mode == config.DynamicOff {
+	mode := common.Execution(ctx).Optional.Dynamic
+	if mode == common.DynamicOff {
 		return nil
 	}
-	if mode != "" && mode != config.DynamicAuto && mode != config.DynamicOn {
+	if mode != "" && mode != common.DynamicAuto && mode != common.DynamicOn {
 		model.AddDiagnostic(ctx, fmt.Sprintf("invalid dynamic mode %q; using static Maven parsing", mode))
 		return nil
 	}
 
 	var err error
-	mvn := strings.TrimSpace(config.Conf().Java.MavenCommand)
+	mvn := strings.TrimSpace(ConfigFrom(ctx).MavenCommand)
 	if mvn == "" {
 		mvn, err = exec.LookPath("mvn")
 	}
@@ -608,7 +612,7 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	}
 
 	args := []string{"dependency:tree"}
-	profiles := mavenProfileIDs(pom)
+	profiles := mavenProfileIDs(ctx, pom)
 	if len(profiles) > 0 {
 		args = append(args, "-P", strings.Join(profiles, ","))
 	}
@@ -626,7 +630,7 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 		return nil
 	}
 	profileSummary := "all declared profiles"
-	if len(config.Conf().Java.Profiles) > 0 {
+	if len(ConfigFrom(ctx).Profiles) > 0 {
 		profileSummary = "configured profiles"
 	} else if len(profiles) == 0 {
 		profileSummary = "no project profiles"
@@ -635,7 +639,7 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	return dep
 }
 
-func mavenProfileIDs(pom *Pom) []string {
+func mavenProfileIDs(ctx context.Context, pom *Pom) []string {
 	all := make([]string, 0, len(pom.Profiles))
 	seen := map[string]bool{}
 	for _, profile := range pom.Profiles {
@@ -646,7 +650,7 @@ func mavenProfileIDs(pom *Pom) []string {
 		}
 	}
 
-	configured := config.Conf().Java.Profiles
+	configured := ConfigFrom(ctx).Profiles
 	if len(configured) == 0 {
 		return all
 	}

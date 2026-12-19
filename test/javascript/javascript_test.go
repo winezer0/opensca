@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/opensca/v3/opensca/sca/javascript"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 	"github.com/winezer0/opensca/v3/test/tool"
 )
 
@@ -31,7 +32,7 @@ func Test_JavaScript(t *testing.T) {
 		),
 	)
 
-	tool.RunTaskCase(t, javascript.Sca{})([]tool.TaskCase{
+	tool.RunTaskCase(t, settings.Config{}, javascript.Sca{})([]tool.TaskCase{
 		// package.lock
 		{Path: "1", Result: std},
 		// package.lock v3

@@ -25,7 +25,7 @@ type WalkFileFunc func(parent *model.File, files []*model.File)
 // size: 检测文件大小
 func Walk(ctx context.Context, name, origin string, filter ExtractFileFilter, ignore ExtractFileFilter, do WalkFileFunc) (size int64, err error) {
 
-	delete, file, err := download(origin)
+	delete, file, err := download(ctx, origin)
 	if err != nil {
 		return
 	}

@@ -12,16 +12,17 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/javascript"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 )
 
 const invalidNpmMetadataError = "invalid npm metadata for %s"
 
-func init() {
+func configureOrigin(ctx context.Context) context.Context {
 
 	// register npm repository origin
-	javascript.RegisterNpmOrigin(func(name, version string) *javascript.PackageJson {
+	return javascript.RegisterNpmOrigin(ctx, func(ctx context.Context, name, version string) *javascript.PackageJson {
 		var pkgjson *javascript.PackageJson
-		common.DownloadUrlFromRepos(context.Background(), common.HttpDownloadClient, name, func(_ common.RepoConfig, r io.Reader) error {
+		common.DownloadUrlFromRepos(ctx, common.Client(ctx), name, func(_ common.RepoConfig, r io.Reader) error {
 			pkgjson = javascript.ReadNpmJson(r, version)
 			if pkgjson == nil {
 				return fmt.Errorf(invalidNpmMetadataError, name)
@@ -35,6 +36,13 @@ func init() {
 }
 
 func main() {
+	ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Optional: common.ExecutionOptions{Dynamic: common.DynamicOff}})
+	if err != nil {
+		logs.Error(err)
+		return
+	}
+	defer closeResources()
+	ctx = configureOrigin(ctx)
 
 	projectDir := "../../test/javascript/5"
 
@@ -50,7 +58,7 @@ func main() {
 		return nil
 	})
 
-	sca.Sca(context.TODO(), nil, files, func(file *model.File, root ...*model.DepGraph) {
+	sca.Sca(ctx, nil, files, func(file *model.File, root ...*model.DepGraph) {
 		for _, dep := range root {
 			dep.Build(false, sca.Language())
 			logs.Infof("file %s:\n%s", file.Relpath(), dep.Tree(false, false))

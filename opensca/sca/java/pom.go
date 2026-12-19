@@ -1,6 +1,7 @@
 package java
 
 import (
+	"context"
 	stdxml "encoding/xml"
 	"fmt"
 	"io"
@@ -133,11 +134,11 @@ func (pd PomDependency) Index4() string {
 }
 
 // ReadPom 读取pom信息
-func ReadPom(reader io.Reader) *Pom {
-	return ReadPomAt(reader, "")
+func ReadPom(ctx context.Context, reader io.Reader) *Pom {
+	return ReadPomAt(ctx, reader, "")
 }
 
-func ReadPomAt(reader io.Reader, filename string) *Pom {
+func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 
 	data, err := io.ReadAll(reader)
 	if err != nil {
@@ -161,7 +162,7 @@ func ReadPomAt(reader io.Reader, filename string) *Pom {
 	if stdxml.Unmarshal(data, &presence) == nil && presence.Parent != nil && presence.Parent.RelativePath == nil {
 		p.Parent.RelativePath = "../pom.xml"
 	}
-	p.applyProfiles()
+	p.applyProfiles(ctx)
 
 	trimSpace(&p.Parent)
 	trimSpace(&p.PomDependency)

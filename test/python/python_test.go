@@ -3,20 +3,15 @@ package python
 import (
 	"testing"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/opensca/model"
-
 	"github.com/winezer0/opensca/v3/opensca/sca/python"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 	"github.com/winezer0/opensca/v3/test/tool"
 )
 
 func Test_Python(t *testing.T) {
-	before := *config.Conf()
-	t.Cleanup(func() { *config.Conf() = before })
-	config.Conf().Offline = true
-	config.Conf().Optional.Dynamic = config.DynamicOff
 
-	tool.RunTaskCase(t, python.Sca{})([]tool.TaskCase{
+	tool.RunTaskCase(t, settings.Config{Offline: true}, python.Sca{})([]tool.TaskCase{
 		{Path: "2", VersionDirectory: tool.FixedVersionDirectory{"PyPI:elasticsearch": {"8.9.0", "9.0.0"}}, Result: tool.Dep("", "", tool.Dep("", "", tool.Dep("elasticsearch", "8.9.0"), tool.Dep("elasticsearch", "9.0.0")))},
 
 		// rquirements.txt

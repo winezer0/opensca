@@ -74,12 +74,10 @@ loop:
 }
 
 var defaultComposerRepo = []common.RepoConfig{
-	{Url: "http://repo.packagist.org/p2"},
+	{Url: "https://mirrors.aliyun.com/composer/p2"},
 }
 
-func RegisterComposerRepo(repos ...common.RepoConfig) {
-	newRepo := common.TrimRepo(repos...)
-	if len(newRepo) > 0 {
-		defaultComposerRepo = newRepo
-	}
+// DefaultRepositories returns a copy of the built-in metadata repository order.
+func DefaultRepositories() []common.RepoConfig {
+	return append([]common.RepoConfig(nil), defaultComposerRepo...)
 }

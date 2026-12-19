@@ -1,6 +1,7 @@
 package walk
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,9 +12,13 @@ import (
 	"time"
 
 	"github.com/jlaffaye/ftp"
+
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 )
+
+const offlineSourceError = "offline mode requires a local project path"
+const ftpProxyError = "FTP source does not support the configured HTTP/SOCKS proxy"
 
 // isHttp 是否为http/https协议
 func isHttp(url string) bool {
@@ -35,7 +40,13 @@ func isFile(url string) bool {
 // origin: 数据源
 // output: 文件下载路径
 // delete: 需要删除的临时文件或目录路径 为空代表不需要删除
-func download(origin string) (delete string, output string, err error) {
+func download(ctx context.Context, origin string) (delete string, output string, err error) {
+	if common.Execution(ctx).Offline && (isHttp(origin) || isFtp(origin)) {
+		return "", "", fmt.Errorf(offlineSourceError)
+	}
+	if isFtp(origin) && common.Execution(ctx).Optional.Proxy != "" {
+		return "", "", fmt.Errorf(ftpProxyError)
+	}
 	defer func() {
 		output = filepath.FromSlash(output)
 	}()
@@ -43,7 +54,7 @@ func download(origin string) (delete string, output string, err error) {
 		tempDir := common.MkdirTemp("download")
 		delete = tempDir
 		output = filepath.Join(tempDir, filepath.Base(origin))
-		err = downloadFromHttp(origin, output)
+		err = downloadFromHttp(ctx, origin, output)
 	} else if isFtp(origin) {
 		tempDir := common.MkdirTemp("download")
 		delete = tempDir
@@ -58,17 +69,18 @@ func download(origin string) (delete string, output string, err error) {
 }
 
 // downloadFromHttp 下载url并保存到目标文件 支持分片下载
-func downloadFromHttp(url, output string) error {
+func downloadFromHttp(ctx context.Context, url, output string) error {
 
 	// 获取head
-	req, err := http.NewRequest("HEAD", url, nil)
+	req, err := http.NewRequestWithContext(ctx, "HEAD", url, nil)
 	if err != nil {
 		return err
 	}
-	resp, err := common.HttpDownloadClient.Do(req)
+	resp, err := common.Client(ctx).Do(req)
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
 	if resp.StatusCode > 299 {
 		return fmt.Errorf("response code:%d url:%s", resp.StatusCode, url)
 	}
@@ -83,7 +95,11 @@ func downloadFromHttp(url, output string) error {
 	// 检测是否支持Accept-Ranges
 	if resp.Header.Get("Accept-Ranges") != "bytes" {
 		// 不支持分片则尝试直接下载
-		r, err := http.Get(url)
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return err
+		}
+		r, err := common.Client(ctx).Do(request)
 		if err != nil {
 			return err
 		} else {
@@ -104,7 +120,7 @@ func downloadFromHttp(url, output string) error {
 	buffer := 10 * 1024 * 1024
 
 	for offset < size {
-		r, err := http.NewRequest("GET", url, nil)
+		r, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 		if err != nil {
 			return err
 		}
@@ -113,7 +129,7 @@ func downloadFromHttp(url, output string) error {
 			next = size - 1
 		}
 		r.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, next))
-		resp, err := common.HttpDownloadClient.Do(r)
+		resp, err := common.Client(ctx).Do(r)
 		if err != nil {
 			return err
 		}

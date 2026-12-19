@@ -5,10 +5,9 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
-
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 	"github.com/winezer0/opensca/v3/test/tool"
 )
 
@@ -210,8 +209,7 @@ var cases = []tool.TaskCase{
 }
 
 func Test_JavaWithStatic(t *testing.T) {
-	java.RegisterMavenRepo(common.RepoConfig{Url: "https://maven.aliyun.com/repository/public"})
-	tool.RunTaskCase(t, java.Sca{NotUseMvn: true})(cases)
+	tool.RunTaskCase(t, settings.Config{Repo: common.Repositories{Maven: []common.RepoConfig{{Url: "https://maven.aliyun.com/repository/public"}}}}, java.Sca{NotUseMvn: true})(cases)
 }
 
 func Test_JavaWithMvn(t *testing.T) {
@@ -221,8 +219,5 @@ func Test_JavaWithMvn(t *testing.T) {
 	if _, err := exec.LookPath("mvn"); err != nil {
 		t.Fatal("live Maven test requested but mvn is unavailable:", err)
 	}
-	before := config.Conf().Optional.Dynamic
-	config.Conf().Optional.Dynamic = config.DynamicOn
-	t.Cleanup(func() { config.Conf().Optional.Dynamic = before })
-	tool.RunTaskCase(t, java.Sca{NotUseStatic: true})(cases)
+	tool.RunTaskCase(t, settings.Config{Optional: common.ExecutionOptions{Dynamic: common.DynamicOn}}, java.Sca{NotUseStatic: true})(cases)
 }

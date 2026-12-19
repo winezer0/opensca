@@ -20,7 +20,7 @@ func TestSettingsValidatesAndRoutes(t *testing.T) {
 	if err != nil || !settings.Offline {
 		t.Fatalf("settings=%#v err=%v", settings, err)
 	}
-	directory, err := settings.Directory()
+	directory, err := settings.Directory(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestSettingsValidatesAndRoutes(t *testing.T) {
 		t.Fatal("registry change reused analyzer cache")
 	}
 	for _, registries := range []map[string]string{{"npm": "file:///tmp/catalog"}, {"npm": "https://user:secret@example.invalid"}, {"npm": "https://example.invalid", "javascript": "https://other.invalid"}, {"unknown": "https://example.invalid"}} {
-		if _, err := (Settings{Registries: registries}).Directory(); err == nil {
+		if _, err := (Settings{Registries: registries}).Directory(nil); err == nil {
 			t.Errorf("accepted invalid registries")
 		}
 	}

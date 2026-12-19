@@ -204,12 +204,10 @@ func packageJsonFromLock(lock *PackageLock, file *model.File) *PackageJson {
 }
 
 var defaultNpmRepo = []common.RepoConfig{
-	{Url: "https://r.cnpmjs.org/"},
+	{Url: "https://registry.npmmirror.com"},
 }
 
-func RegisterNpmRepo(repos ...common.RepoConfig) {
-	newRepo := common.TrimRepo(repos...)
-	if len(newRepo) > 0 {
-		defaultNpmRepo = newRepo
-	}
+// DefaultRepositories returns a copy of the built-in metadata repository order.
+func DefaultRepositories() []common.RepoConfig {
+	return append([]common.RepoConfig(nil), defaultNpmRepo...)
 }

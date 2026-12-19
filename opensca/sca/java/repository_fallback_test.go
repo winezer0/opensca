@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/cache"
@@ -23,12 +22,10 @@ func TestStaticMavenRepositoryFallback(t *testing.T) {
 	const leaf = `<project><groupId>example</groupId><artifactId>leaf</artifactId><version>2</version></project>`
 	for _, failure := range []string{"server error", "invalid POM", "transport failure", "malformed repository URL", "all repositories unavailable"} {
 		t.Run(failure, func(t *testing.T) {
-			javaConfig(t)
-			restoreCache := cache.SetTaskCacheDir(t.TempDir())
-			defer restoreCache()
-			config.Conf().Offline = false
-			config.Conf().Optional.Dynamic = config.DynamicOff
-			config.Conf().Java.LocalRepository = t.TempDir()
+			cfg := javaConfig(t)
+			cfg.Offline = false
+			cfg.Optional.Dynamic = common.DynamicOff
+			cfg.Java.LocalRepository = t.TempDir()
 			var firstRequests, secondRequests atomic.Int32
 			first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				firstRequests.Add(1)
@@ -63,11 +60,9 @@ func TestStaticMavenRepositoryFallback(t *testing.T) {
 				}
 			}))
 			defer second.Close()
-			previous := append([]common.RepoConfig(nil), defaultMavenRepo...)
-			RegisterMavenRepo(common.RepoConfig{Url: firstURL}, common.RepoConfig{Url: second.URL})
-			defer RegisterMavenRepo(previous...)
-			pom := ReadPom(strings.NewReader(`<project><groupId>example</groupId><artifactId>application</artifactId><version>1</version><dependencies><dependency><groupId>example</groupId><artifactId>library</artifactId><version>1</version></dependency></dependencies></project>`))
-			ctx, diagnostics := model.WithDiagnostics(context.Background())
+			cfg.Repo.Maven = []common.RepoConfig{{Url: firstURL}, {Url: second.URL}}
+			pom := ReadPom(context.Background(), strings.NewReader(`<project><groupId>example</groupId><artifactId>application</artifactId><version>1</version><dependencies><dependency><groupId>example</groupId><artifactId>library</artifactId><version>1</version></dependency></dependencies></project>`))
+			ctx, diagnostics := model.WithDiagnostics(javaContext(t, cfg))
 			var root *model.DepGraph
 			ParsePoms(ctx, []*Pom{pom}, nil, func(_ *Pom, graph *model.DepGraph) { root = graph })
 			if root == nil || len(root.Children) != 1 || root.Children[0].Name != "library" || root.Children[0].Version != "1" {
@@ -97,21 +92,17 @@ func TestStaticMavenRepositoryFallback(t *testing.T) {
 }
 
 func TestStaticMavenCancellationStopsRepositoryFallback(t *testing.T) {
-	javaConfig(t)
-	restoreCache := cache.SetTaskCacheDir(t.TempDir())
-	defer restoreCache()
-	config.Conf().Offline = false
-	config.Conf().Java.LocalRepository = t.TempDir()
+	cfg := javaConfig(t)
+	cfg.Offline = false
+	cfg.Java.LocalRepository = t.TempDir()
 	started := make(chan struct{})
 	first := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done() }))
 	defer first.Close()
 	var fallbackRequests atomic.Int32
 	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fallbackRequests.Add(1); w.WriteHeader(http.StatusOK) }))
 	defer second.Close()
-	previous := append([]common.RepoConfig(nil), defaultMavenRepo...)
-	RegisterMavenRepo(common.RepoConfig{Url: first.URL}, common.RepoConfig{Url: second.URL})
-	defer RegisterMavenRepo(previous...)
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	cfg.Repo.Maven = []common.RepoConfig{{Url: first.URL}, {Url: second.URL}}
+	ctx, cancel := context.WithTimeout(javaContext(t, cfg), 3*time.Second)
 	defer cancel()
 	go func() {
 		select {
@@ -124,7 +115,7 @@ func TestStaticMavenCancellationStopsRepositoryFallback(t *testing.T) {
 	if pom != nil || ctx.Err() != context.Canceled || fallbackRequests.Load() != 0 {
 		t.Fatalf("canceled lookup: pom=%v context=%v fallback=%d", pom, ctx.Err(), fallbackRequests.Load())
 	}
-	cachePath := cache.Path("example", "library", "1", model.Lan_Java)
+	cachePath := cache.Path(ctx, "example", "library", "1", model.Lan_Java)
 	if _, err := os.Stat(cachePath); !os.IsNotExist(err) {
 		t.Fatalf("canceled download wrote metadata cache %s: %v", filepath.Base(cachePath), err)
 	}

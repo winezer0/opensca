@@ -1,53 +1,15 @@
 package cache
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"sync"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
-	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
-
-var (
-	cacheDir       string = ".opensca-cache"
-	cacheOnce             = sync.Once{}
-	taskCacheDirMu        = sync.RWMutex{}
-	taskCacheDir   string
-)
-
-// SetTaskCacheDir temporarily sets the cache directory used by OpenSCA.
-func SetTaskCacheDir(directory string) func() {
-	taskCacheDirMu.Lock()
-	previous := taskCacheDir
-	taskCacheDir = directory
-	taskCacheDirMu.Unlock()
-	return func() {
-		taskCacheDirMu.Lock()
-		taskCacheDir = previous
-		taskCacheDirMu.Unlock()
-	}
-}
-
-func initCache() {
-	cacheDir = config.Conf().CacheDir
-	if cacheDir == "" {
-		cacheDir = os.Getenv("OPENSCA_CACHE_DIR")
-	}
-	if cacheDir == "" {
-		if userCache, err := os.UserCacheDir(); err == nil {
-			cacheDir = filepath.Join(userCache, "opensca")
-		} else {
-			cacheDir = filepath.Join(os.TempDir(), "opensca-cache")
-		}
-	}
-	if err := os.MkdirAll(cacheDir, 0777); err != nil {
-		logs.Error(err)
-	}
-}
 
 func Save(path string, reader io.Reader) bool {
 	os.MkdirAll(filepath.Dir(path), 0777)
@@ -68,8 +30,11 @@ func Load(path string, do func(reader io.Reader)) bool {
 	return false
 }
 
-func Path(vendor, name, version string, language model.Language) string {
-	base := currentCacheDir()
+func Path(ctx context.Context, vendor, name, version string, language model.Language) string {
+	base := common.Execution(ctx).CacheDir
+	if base == "" {
+		base = DefaultDirectory()
+	}
 	var path string
 	switch language {
 	case model.Lan_Java:
@@ -84,13 +49,13 @@ func Path(vendor, name, version string, language model.Language) string {
 	return path
 }
 
-func currentCacheDir() string {
-	taskCacheDirMu.RLock()
-	base := taskCacheDir
-	taskCacheDirMu.RUnlock()
-	if base != "" {
+// DefaultDirectory resolves the metadata cache environment and platform default.
+func DefaultDirectory() string {
+	if base := os.Getenv("OPENSCA_CACHE_DIR"); base != "" {
 		return base
 	}
-	cacheOnce.Do(initCache)
-	return cacheDir
+	if base, err := os.UserCacheDir(); err == nil {
+		return filepath.Join(base, "opensca")
+	}
+	return filepath.Join(os.TempDir(), "opensca")
 }

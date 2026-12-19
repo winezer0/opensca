@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/opensca/v3/opensca/sca/php"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 	"github.com/winezer0/opensca/v3/test/tool"
 )
 
@@ -24,7 +25,7 @@ func Test_Php(t *testing.T) {
 		),
 	)
 
-	tool.RunTaskCase(t, php.Sca{})([]tool.TaskCase{
+	tool.RunTaskCase(t, settings.Config{}, php.Sca{})([]tool.TaskCase{
 
 		// composer.lock
 		{Path: "1", Result: std},

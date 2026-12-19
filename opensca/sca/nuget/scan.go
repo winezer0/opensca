@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
@@ -104,14 +104,14 @@ func scanNuget(ctx context.Context, files []*model.File, call model.ResCallback,
 			call(project, root)
 			continue
 		}
-		mode := config.Conf().Optional.Dynamic
+		mode := common.Execution(ctx).Optional.Dynamic
 		reason := ""
 		switch {
-		case config.Conf().Offline:
+		case common.Execution(ctx).Offline:
 			reason = "offline mode disables dotnet restore"
-		case mode == config.DynamicOff:
+		case mode == common.DynamicOff:
 			reason = "dynamic:off disables dotnet restore"
-		case mode != "" && mode != config.DynamicAuto && mode != config.DynamicOn:
+		case mode != "" && mode != common.DynamicAuto && mode != common.DynamicOn:
 			reason = fmt.Sprintf("invalid dynamic mode %q", mode)
 		default:
 			if err := restore(ctx, project.Abspath()); err != nil {

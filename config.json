@@ -47,8 +47,8 @@
     "dev": true,
 
     // 开启 TLS 验证
-    // use tls verify, default: false
-    "tls": false,
+    // use tls verify, default: true
+    "tls": true,
 
     // 全局http代理
     // global proxy for http requests, eg: http://127.0.0.1:7890
@@ -68,35 +68,11 @@
   },
 
   "repo": {
-
-    // maven repo
-    "maven": [
-      {
-        "url": "https://maven.aliyun.com/repository/public",
-        // 认证信息 没有可不填
-        // auth info, not required
-        "username": "",
-        "password": ""
-      },
-      {
-        "url": "https://repo.maven.apache.org/maven2/"
-      }
-    ],
-
-    // npm repo
-    "npm": [
-      {
-        "url": "https://registry.npmmirror.com"
-      }
-    ],
-
-    // composer repo
-    "composer": [
-      {
-        "url":"https://mirrors.aliyun.com/composer/p2"
-      }
-    ]
-
+    // Empty lists use the same built-in repository order in CLI and SDK.
+    // Custom entries support url, username, and password.
+    "maven": [],
+    "npm": [],
+    "composer": []
   },
 
   // 数据库源

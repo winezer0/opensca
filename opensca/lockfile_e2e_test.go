@@ -7,16 +7,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/cmd/detail"
 	"github.com/winezer0/opensca/v3/cmd/format"
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 )
 
 func TestLockfileFixesReachCycloneDXOutput(t *testing.T) {
-	previous := *config.Conf()
-	t.Cleanup(func() { *config.Conf() = previous })
-	config.Conf().Offline = true
 
 	project := t.TempDir()
 	fixtures := map[string]string{
@@ -43,7 +40,7 @@ func TestLockfileFixesReachCycloneDXOutput(t *testing.T) {
 		Name:       "lockfile-fixtures",
 		DataOrigin: project,
 		InputType:  "project",
-		CacheDir:   t.TempDir(),
+		Config:     settings.Config{Offline: true, CacheDir: t.TempDir()},
 	})
 	if result.Error != nil {
 		t.Fatalf("RunTask() error = %v (diagnostics: %v)", result.Error, result.Diagnostics)

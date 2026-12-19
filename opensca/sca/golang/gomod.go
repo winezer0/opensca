@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
@@ -200,7 +200,7 @@ func ParseGosum(file *model.File) *model.DepGraph {
 // GoModGraph 调用 go mod graph 解析依赖
 func GoModGraph(ctx context.Context, modfile *model.File) *model.DepGraph {
 
-	if !config.Conf().Optional.Dynamic.Enabled() {
+	if common.Execution(ctx).Offline || !common.Execution(ctx).Optional.Dynamic.Enabled() {
 		return nil
 	}
 

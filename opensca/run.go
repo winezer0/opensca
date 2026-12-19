@@ -9,15 +9,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/internal/versionaudit"
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/endpoint"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca"
-	"github.com/winezer0/opensca/v3/opensca/sca/cache"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
 	"github.com/winezer0/opensca/v3/opensca/sca/sbom"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 	"github.com/winezer0/opensca/v3/opensca/walk"
 )
 
@@ -43,8 +43,8 @@ type TaskArg struct {
 	IgnoreFileFilter walk.ExtractFileFilter
 	// ResCallFunc receives each parser result.
 	ResCallFunc model.ResCallback
-	// CacheDir is the task-scoped metadata cache directory.
-	CacheDir string
+	// Config contains the task-local scan configuration.
+	Config settings.Config
 	// VersionDirectory optionally supplies a configured published-version catalog.
 	VersionDirectory VersionDirectory
 }
@@ -83,8 +83,16 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 		result.Arg = arg
 		return result
 	}
-	restoreCacheDir := cache.SetTaskCacheDir(arg.CacheDir)
-	defer restoreCacheDir()
+	taskCtx, closeResources, err := settings.Assemble(ctx, arg.Config)
+	if err != nil {
+		result.Error = err
+		result.End = time.Now()
+		result.Arg = arg
+		return result
+	}
+	defer closeResources()
+	ctx = taskCtx
+	arg.Config = settings.From(ctx)
 	ctx, diagnostics := model.WithDiagnostics(ctx)
 	var resultMu sync.Mutex
 	var directory versionaudit.Directory
@@ -92,14 +100,14 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 		directory = versionDirectoryAdapter{source: arg.VersionDirectory}
 	}
 	if directory == nil {
-		settings := config.Conf().VersionAudit
-		settings.Offline = settings.Offline || config.Conf().Offline
-		settings, err := settings.Environment()
+		auditSettings := settings.From(ctx).VersionAudit
+		auditSettings, err := auditSettings.Environment()
 		if err != nil {
 			result.Error = err
 			return
 		}
-		directory, err = settings.Directory()
+		auditSettings.Offline = auditSettings.Offline || settings.From(ctx).Offline
+		directory, err = auditSettings.Directory(common.Client(ctx))
 		if err != nil {
 			result.Error = err
 			return

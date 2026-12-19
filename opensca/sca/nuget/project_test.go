@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
@@ -157,7 +157,7 @@ func TestAssetsVersionsFrameworkAliasesAndRID(t *testing.T) {
 }
 
 func TestNugetIncrementalRestoreValidatesUnchangedAssets(t *testing.T) {
-	nugetTestConfig(t, false, config.DynamicAuto)
+	baseCtx := nugetTestConfig(t, false, common.DynamicAuto)
 	dir := t.TempDir()
 	project := writeProjectTestFile(t, dir, "App.csproj", `<Project Sdk="Microsoft.NET.Sdk" />`)
 	asset := writeProjectTestFile(t, dir, "obj/project.assets.json", testAssets)
@@ -165,7 +165,7 @@ func TestNugetIncrementalRestoreValidatesUnchangedAssets(t *testing.T) {
 	if err := os.Chtimes(asset.Abspath(), old, old); err != nil {
 		t.Fatal(err)
 	}
-	ctx, issues := model.WithDiagnostics(context.Background())
+	ctx, issues := model.WithDiagnostics(baseCtx)
 	calls, roots := 0, 0
 	scanNuget(ctx, []*model.File{project}, func(_ *model.File, graphs ...*model.DepGraph) { roots += len(graphs) }, func(context.Context, string) error { calls++; return nil })
 	if calls != 1 || roots != 1 || len(issues.List()) != 0 {
@@ -193,17 +193,22 @@ func writeProjectTestFile(t *testing.T, dir, name, contents string) *model.File 
 	return model.NewFile(filename, name)
 }
 
-func nugetTestConfig(t *testing.T, offline bool, mode config.DynamicMode) {
+func nugetTestConfig(t *testing.T, offline bool, mode common.DynamicMode) context.Context {
 	t.Helper()
-	previous := *config.Conf()
-	t.Cleanup(func() { *config.Conf() = previous })
-	config.Conf().Offline, config.Conf().Optional.Dynamic = offline, mode
+	client, err := common.NewHTTPClient("", true, offline)
+	ctx := common.WithRuntime(context.Background(), common.TaskRuntime{Offline: offline, Optional: common.ExecutionOptions{Dynamic: mode}, HTTPClient: client})
+	closeResources := client.CloseIdleConnections
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeResources)
+	return ctx
 }
 
 func TestNugetAutoRestoreAndReuseAssets(t *testing.T) {
-	for _, mode := range []config.DynamicMode{"", config.DynamicAuto, config.DynamicOn} {
+	for _, mode := range []common.DynamicMode{"", common.DynamicAuto, common.DynamicOn} {
 		t.Run(string(mode), func(t *testing.T) {
-			nugetTestConfig(t, false, mode)
+			baseCtx := nugetTestConfig(t, false, mode)
 			dir := t.TempDir()
 			project := writeProjectTestFile(t, dir, "App.csproj", `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include="Wrapper" Version="[1.0.0,2.0.0)" /></ItemGroup></Project>`)
 			calls := 0
@@ -216,7 +221,7 @@ func TestNugetAutoRestoreAndReuseAssets(t *testing.T) {
 				return nil
 			}
 			for i := 0; i < 2; i++ {
-				ctx, issues := model.WithDiagnostics(context.Background())
+				ctx, issues := model.WithDiagnostics(baseCtx)
 				var roots []*model.DepGraph
 				scanNuget(ctx, []*model.File{project}, func(_ *model.File, graphs ...*model.DepGraph) { roots = append(roots, graphs...) }, restore)
 				if len(issues.List()) != 0 || len(roots) != 1 {
@@ -234,21 +239,21 @@ func TestNugetFallbackNeverInventsResolvedVersions(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		offline    bool
-		mode       config.DynamicMode
+		mode       common.DynamicMode
 		restoreErr error
 		wantCalls  int
 	}{
-		{"offline", true, config.DynamicAuto, nil, 0},
-		{"off", false, config.DynamicOff, nil, 0},
-		{"missing-sdk", false, config.DynamicAuto, errors.New("dotnet SDK unavailable"), 1},
-		{"restore-failure", false, config.DynamicOn, errors.New("dotnet restore failed"), 1},
-		{"empty-restore", false, config.DynamicAuto, nil, 1},
+		{"offline", true, common.DynamicAuto, nil, 0},
+		{"off", false, common.DynamicOff, nil, 0},
+		{"missing-sdk", false, common.DynamicAuto, errors.New("dotnet SDK unavailable"), 1},
+		{"restore-failure", false, common.DynamicOn, errors.New("dotnet restore failed"), 1},
+		{"empty-restore", false, common.DynamicAuto, nil, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			nugetTestConfig(t, tc.offline, tc.mode)
+			baseCtx := nugetTestConfig(t, tc.offline, tc.mode)
 			dir := t.TempDir()
 			project := writeProjectTestFile(t, dir, "App.csproj", `<Project><PropertyGroup><V>3.0.0</V></PropertyGroup><ItemGroup><PackageReference Include="Minimum" Version="1.0.0" /><PackageReference Include="Range"><Version>[1.0.0,2.0.0)</Version></PackageReference><PackageReference Include="Pinned"><Version>[$(V)]</Version></PackageReference></ItemGroup></Project>`)
-			ctx, issues := model.WithDiagnostics(context.Background())
+			ctx, issues := model.WithDiagnostics(baseCtx)
 			calls := 0
 			var root *model.DepGraph
 			scanNuget(ctx, []*model.File{project}, func(_ *model.File, graphs ...*model.DepGraph) { root = graphs[0] }, func(context.Context, string) error { calls++; return tc.restoreErr })
@@ -269,13 +274,13 @@ func TestNugetFallbackNeverInventsResolvedVersions(t *testing.T) {
 }
 
 func TestNugetExistingAssetsOfflineAndStaleProps(t *testing.T) {
-	nugetTestConfig(t, true, config.DynamicOff)
+	baseCtx := nugetTestConfig(t, true, common.DynamicOff)
 	dir := t.TempDir()
 	project := writeProjectTestFile(t, dir, "App.csproj", `<Project Sdk="Microsoft.NET.Sdk" />`)
 	props := writeProjectTestFile(t, dir, "Directory.Packages.props", `<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup></Project>`)
 	assets := writeProjectTestFile(t, dir, "obj/project.assets.json", testAssets)
 	scan := func(wantIssues int) {
-		ctx, issues := model.WithDiagnostics(context.Background())
+		ctx, issues := model.WithDiagnostics(baseCtx)
 		count := 0
 		scanNuget(ctx, []*model.File{project, assets}, func(_ *model.File, graphs ...*model.DepGraph) { count += len(graphs) }, func(context.Context, string) error { t.Fatal("offline scan ran dotnet"); return nil })
 		if count != 1 || len(issues.List()) != wantIssues {
@@ -291,12 +296,12 @@ func TestNugetExistingAssetsOfflineAndStaleProps(t *testing.T) {
 }
 
 func TestNugetSolutionAndCentralFallback(t *testing.T) {
-	nugetTestConfig(t, true, config.DynamicOff)
+	baseCtx := nugetTestConfig(t, true, common.DynamicOff)
 	dir := t.TempDir()
 	writeProjectTestFile(t, dir, "Directory.Packages.props", `<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup><ItemGroup><PackageVersion Include="Pinned" Version="[2.0.0]" /></ItemGroup></Project>`)
 	writeProjectTestFile(t, dir, "child/Child.csproj", `<Project><ItemGroup><PackageReference Include="Pinned" /></ItemGroup></Project>`)
 	solution := writeProjectTestFile(t, dir, "App.sln", "Project(\"{GUID}\") = \"Child\", \"child\\Child.csproj\", \"{ID}\"\nEndProject\n")
-	ctx, issues := model.WithDiagnostics(context.Background())
+	ctx, issues := model.WithDiagnostics(baseCtx)
 	var roots []*model.DepGraph
 	scanNuget(ctx, []*model.File{solution}, func(_ *model.File, graphs ...*model.DepGraph) { roots = append(roots, graphs...) }, nil)
 	if len(roots) != 1 || len(roots[0].Children) != 1 || roots[0].Children[0].Version != "2.0.0" || len(issues.List()) != 1 {

@@ -1,18 +1,18 @@
 package java
 
 import (
+	"context"
 	"encoding/xml"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
-func localRepository() (string, error) {
-	cfg := config.Conf().Java
+func localRepository(ctx context.Context) (string, error) {
+	cfg := ConfigFrom(ctx)
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -47,37 +47,37 @@ func localRepository() (string, error) {
 	return filepath.Abs(path)
 }
 
-func readPomFile(path string) *Pom {
+func readPomFile(ctx context.Context, path string) *Pom {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil
 	}
 	defer f.Close()
-	p := ReadPomAt(f, path)
+	p := ReadPomAt(ctx, f, path)
 	if p != nil {
 		p.File = model.NewFile(path, path)
 	}
 	return p
 }
 
-func loadFromM2(group, artifact, version string) *Pom {
+func loadFromM2(ctx context.Context, group, artifact, version string) *Pom {
 	for _, part := range []string{group, artifact, version} {
 		if part == "" || part == "." || part == ".." || strings.ContainsAny(part, "/\\:$") {
 			return nil
 		}
 	}
-	repo, err := localRepository()
+	repo, err := localRepository(ctx)
 	if err != nil {
 		return nil
 	}
-	p := readPomFile(filepath.Join(repo, filepath.FromSlash(strings.ReplaceAll(group, ".", "/")), artifact, version, artifact+"-"+version+".pom"))
+	p := readPomFile(ctx, filepath.Join(repo, filepath.FromSlash(strings.ReplaceAll(group, ".", "/")), artifact, version, artifact+"-"+version+".pom"))
 	if p != nil && p.GAV() == (PomDependency{GroupId: group, ArtifactId: artifact, Version: version}).GAV() {
 		return p
 	}
 	return nil
 }
 
-func relativeParent(dep PomDependency) *Pom {
+func relativeParent(ctx context.Context, dep PomDependency) *Pom {
 	if dep.Define == nil || dep.RelativePath == "" || dep.Define.File.Abspath() == "" {
 		return nil
 	}
@@ -85,7 +85,7 @@ func relativeParent(dep PomDependency) *Pom {
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
 		path = filepath.Join(path, "pom.xml")
 	}
-	p := readPomFile(path)
+	p := readPomFile(ctx, path)
 	if p == nil {
 		return nil
 	}

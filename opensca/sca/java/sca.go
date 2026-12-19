@@ -32,7 +32,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 				continue
 			}
 			file.OpenReader(func(reader io.Reader) {
-				p := ReadPom(reader)
+				p := ReadPom(ctx, reader)
 				if p == nil {
 					model.AddDiagnostic(ctx, "invalid archived POM: "+file.Relpath())
 					return
@@ -58,7 +58,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 	for _, file := range files {
 		if filter.JavaPom(file.Relpath()) {
 			file.OpenReader(func(reader io.Reader) {
-				pom := ReadPomAt(reader, file.Abspath())
+				pom := ReadPomAt(ctx, reader, file.Abspath())
 				if pom == nil {
 					model.AddDiagnostic(ctx, "invalid POM: "+file.Relpath())
 					return
@@ -93,12 +93,17 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 
 var defaultMavenRepo = []common.RepoConfig{
 	{Url: "https://maven.aliyun.com/repository/public"},
-	{Url: "https://repo1.maven.org/maven2"},
+	{Url: "https://repo.maven.apache.org/maven2"},
 }
 
-func RegisterMavenRepo(repos ...common.RepoConfig) {
-	newRepo := common.TrimRepo(repos...)
-	if len(newRepo) > 0 {
-		defaultMavenRepo = newRepo
+func mavenRepositories(ctx context.Context) []common.RepoConfig {
+	if repos := common.Execution(ctx).Repo.Maven; len(repos) > 0 {
+		return repos
 	}
+	return DefaultRepositories()
+}
+
+// DefaultRepositories returns a copy of the built-in metadata repository order.
+func DefaultRepositories() []common.RepoConfig {
+	return append([]common.RepoConfig(nil), defaultMavenRepo...)
 }

@@ -3,31 +3,46 @@ package common
 import (
 	"crypto/tls"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"time"
 )
 
-type offlineTransport struct{ base http.RoundTripper }
+type offlineTransport struct{}
+
+const offlineRequestError = "offline mode blocks network request: %s"
+const invalidProxyError = "proxy requires an http, https, socks5, or socks5h URL with a host"
 
 func (t offlineTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	return nil, fmt.Errorf("offline mode blocks network request: %s", r.URL.Host)
+	return nil, fmt.Errorf(offlineRequestError, r.URL.Host)
 }
 
-// SetOffline wraps every HTTP path used by the CLI before starting workers.
-func SetOffline(enabled bool) {
-	for _, client := range []*http.Client{HttpDownloadClient, HttpSaasClient, http.DefaultClient} {
-		if enabled {
-			if _, ok := client.Transport.(offlineTransport); !ok {
-				base := client.Transport
-				if base == nil {
-					base = http.DefaultTransport
-				}
-				client.Transport = offlineTransport{base}
-			}
-		} else if t, ok := client.Transport.(offlineTransport); ok {
-			client.Transport = t.base
+// NewHTTPClient creates an independently owned client without changing globals.
+// An empty proxy disables proxy routing; offline blocks requests before dialing.
+func NewHTTPClient(proxy string, verifyTLS, offline bool) (*http.Client, error) {
+	transport := &http.Transport{
+		DialContext:  (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		MaxIdleConns: 50, MaxConnsPerHost: 50, MaxIdleConnsPerHost: 50,
+		IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second,
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: !verifyTLS},
+	}
+	if proxy != "" {
+		u, err := url.Parse(proxy)
+		if err != nil || u.Host == "" {
+			return nil, fmt.Errorf(invalidProxyError)
+		}
+		switch u.Scheme {
+		case "http", "https", "socks5", "socks5h":
+			transport.Proxy = http.ProxyURL(u)
+		default:
+			return nil, fmt.Errorf(invalidProxyError)
 		}
 	}
+	if offline {
+		return &http.Client{Transport: offlineTransport{}}, nil
+	}
+	return &http.Client{Transport: transport}, nil
 }
 
 var HttpDownloadClient = &http.Client{

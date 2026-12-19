@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
@@ -116,7 +116,7 @@ type gradleDep struct {
 
 func GradleTree(ctx context.Context, dir *model.File) []*model.DepGraph {
 
-	if !config.Conf().Optional.Dynamic.Enabled() {
+	if common.Execution(ctx).Offline || !common.Execution(ctx).Optional.Dynamic.Enabled() {
 		return nil
 	}
 

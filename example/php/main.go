@@ -12,16 +12,17 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/php"
+	"github.com/winezer0/opensca/v3/opensca/settings"
 )
 
 const invalidComposerMetadataError = "invalid Composer metadata for %s"
 
-func init() {
+func configureOrigin(ctx context.Context) context.Context {
 
 	// register composer repository origin
-	php.RegisterComposerOrigin(func(name, version string) *php.ComposerPackage {
+	return php.RegisterComposerOrigin(ctx, func(ctx context.Context, name, version string) *php.ComposerPackage {
 		var composer *php.ComposerPackage
-		common.DownloadUrlFromRepos(context.Background(), common.HttpDownloadClient, fmt.Sprintf("%s.json", name), func(_ common.RepoConfig, r io.Reader) error {
+		common.DownloadUrlFromRepos(ctx, common.Client(ctx), fmt.Sprintf("%s.json", name), func(_ common.RepoConfig, r io.Reader) error {
 			composer = php.ReadComposerRepoJson(r, name, version)
 			if composer == nil {
 				return fmt.Errorf(invalidComposerMetadataError, name)
@@ -35,6 +36,13 @@ func init() {
 }
 
 func main() {
+	ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Optional: common.ExecutionOptions{Dynamic: common.DynamicOff}})
+	if err != nil {
+		logs.Error(err)
+		return
+	}
+	defer closeResources()
+	ctx = configureOrigin(ctx)
 
 	projectDir := "../../test/php/2"
 
@@ -50,7 +58,7 @@ func main() {
 		return nil
 	})
 
-	sca.Sca(context.TODO(), nil, files, func(file *model.File, root ...*model.DepGraph) {
+	sca.Sca(ctx, nil, files, func(file *model.File, root ...*model.DepGraph) {
 		for _, dep := range root {
 			dep.Build(false, sca.Language())
 			logs.Infof("file %s:\n%s", file.Relpath(), dep.Tree(false, false))

@@ -2,18 +2,15 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"flag"
 	"fmt"
-	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"time"
-
-	_ "embed"
 
 	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/cmd/detail"
@@ -24,9 +21,6 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
-	"github.com/winezer0/opensca/v3/opensca/sca/java"
-	"github.com/winezer0/opensca/v3/opensca/sca/javascript"
-	"github.com/winezer0/opensca/v3/opensca/sca/php"
 )
 
 var version = "3.1.6"
@@ -56,24 +50,21 @@ func run() int {
 	fmt.Println("Current version:", version)
 
 	// 处理参数
-	args()
+	if err := args(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return scanExitFailure
+	}
 
 	// 初始化HttpClient
-	initHttpClient()
-	common.SetOffline(config.Conf().Offline)
-	defer common.SetOffline(false)
-	if config.Conf().Offline {
-		config.Conf().Optional.Dynamic = config.DynamicOff
-		if strings.Contains(config.Conf().Path, "://") && !strings.HasPrefix(config.Conf().Path, "file://") {
-			fmt.Fprintln(os.Stderr, "offline mode requires a local project path")
-			return 2
-		}
+	if err := initHttpClient(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return scanExitFailure
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
 	// 检测参数
-	arg := &opensca.TaskArg{DataOrigin: config.Conf().Path, InputType: config.Conf().InputType}
+	arg := &opensca.TaskArg{DataOrigin: config.Conf().Path, InputType: config.Conf().InputType, Config: config.Conf().ScanConfig()}
 
 	// 是否跳过压缩包检测
 	if config.Conf().Optional.DirOnly {
@@ -178,7 +169,7 @@ func reportHasComponents(report format.Report) bool {
 	return hasComponents
 }
 
-func args() {
+func args() error {
 
 	v := false
 	login := false
@@ -211,7 +202,11 @@ func args() {
 		os.Exit(0)
 	}
 
-	cfgf = config.LoadConfig(cfgf)
+	var err error
+	cfgf, err = config.LoadConfig(cfgf)
+	if err != nil {
+		return err
+	}
 	flag.Parse()
 
 	cfg.Origin.Url = strings.TrimRight(cfg.Origin.Url, "/")
@@ -235,34 +230,18 @@ func args() {
 		}
 	}
 
-	java.RegisterMavenRepo(config.Conf().Repo.Maven...)
-	javascript.RegisterNpmRepo(config.Conf().Repo.Npm...)
-	php.RegisterComposerRepo(config.Conf().Repo.Composer...)
+	return nil
 }
 
-func initHttpClient() {
-
-	// tls
-	tlsConfig := func(c *http.Client) {
-		c.Transport.(*http.Transport).TLSClientConfig.InsecureSkipVerify = !config.Conf().Optional.TLSVerify
+// initHttpClient configures CLI-only audit/report traffic using the same HTTP policy.
+func initHttpClient() error {
+	cfg := config.Conf()
+	client, err := common.NewHTTPClient(cfg.Optional.Proxy, cfg.Optional.VerifyTLS(), cfg.Offline)
+	if err != nil {
+		return err
 	}
-	common.SetHttpDownloadClient(tlsConfig)
-	common.SetHttpSaasClient(tlsConfig)
-
-	// proxy
-	if config.Conf().Optional.Proxy != "" {
-		proxyUrl := config.Conf().Optional.Proxy
-		if proxy, err := url.Parse(proxyUrl); err == nil {
-			proxyConfig := func(c *http.Client) {
-				c.Transport.(*http.Transport).Proxy = http.ProxyURL(proxy)
-			}
-			common.SetHttpDownloadClient(proxyConfig)
-			common.SetHttpSaasClient(proxyConfig)
-			logs.Infof("use proxy %s", proxyUrl)
-		} else {
-			logs.Warnf("parse proxy %s error: %s", proxyUrl, err)
-		}
-	}
+	common.HttpSaasClient = client
+	return nil
 }
 
 func startProgressBar(arg *opensca.TaskArg) (stop func()) {
@@ -357,7 +336,7 @@ func taskReport(r opensca.TaskResult) format.Report {
 
 	// 查询组件详情(漏洞/许可证)
 	var err error
-	if !config.Conf().DependenciesOnly {
+	if !config.Conf().DependenciesOnly && !config.Conf().Offline {
 		err = detail.SearchDetail(report.DepDetailGraph)
 	}
 	if err != nil {
@@ -396,5 +375,7 @@ func taskReport(r opensca.TaskResult) format.Report {
 var defaultConfig []byte
 
 func init() {
-	config.RegisterDefaultConfig(defaultConfig)
+	if err := config.RegisterDefaultConfig(defaultConfig); err != nil {
+		panic(err)
+	}
 }
