@@ -24,7 +24,8 @@ type Repositories struct {
 // VerifyTLS defaults to certificate verification when tls is omitted.
 func (o ExecutionOptions) VerifyTLS() bool { return o.TLSVerify == nil || *o.TLSVerify }
 
-// DynamicMode controls external build tools; its zero value is auto.
+// DynamicMode controls external build tools independently of built-in networking.
+// Its zero value disables builds; auto explicitly enables Maven/NuGet attempts.
 type DynamicMode string
 
 const (

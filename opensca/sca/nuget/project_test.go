@@ -206,7 +206,7 @@ func nugetTestConfig(t *testing.T, offline bool, mode common.DynamicMode) contex
 }
 
 func TestNugetAutoRestoreAndReuseAssets(t *testing.T) {
-	for _, mode := range []common.DynamicMode{"", common.DynamicAuto, common.DynamicOn} {
+	for _, mode := range []common.DynamicMode{common.DynamicAuto, common.DynamicOn} {
 		t.Run(string(mode), func(t *testing.T) {
 			baseCtx := nugetTestConfig(t, false, mode)
 			dir := t.TempDir()
@@ -243,7 +243,8 @@ func TestNugetFallbackNeverInventsResolvedVersions(t *testing.T) {
 		restoreErr error
 		wantCalls  int
 	}{
-		{"offline", true, common.DynamicAuto, nil, 0},
+		{"offline explicit build", true, common.DynamicAuto, nil, 1},
+		{"default", false, "", nil, 0},
 		{"off", false, common.DynamicOff, nil, 0},
 		{"missing-sdk", false, common.DynamicAuto, errors.New("dotnet SDK unavailable"), 1},
 		{"restore-failure", false, common.DynamicOn, errors.New("dotnet restore failed"), 1},

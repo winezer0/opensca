@@ -200,7 +200,7 @@ func ParseGosum(file *model.File) *model.DepGraph {
 // GoModGraph 调用 go mod graph 解析依赖
 func GoModGraph(ctx context.Context, modfile *model.File) *model.DepGraph {
 
-	if common.Execution(ctx).Offline || !common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Optional.Dynamic.Enabled() {
 		return nil
 	}
 

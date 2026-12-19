@@ -23,11 +23,11 @@
 
 | 标记 | 功能 | 原版行为 | 本版变化与使用方式 |
 | --- | --- | --- | --- |
-| 【新增】 | 离线模式 | 缺少统一的离线控制 | `-offline` 禁用网络访问和动态构建；只接受本地输入，使用本地仓库与已有缓存 |
+| 【新增】 | 离线模式 | 缺少统一的离线控制 | `-offline` 禁用内置网络请求；只接受本地输入，使用本地仓库与已有缓存，构建由独立参数控制 |
 | 【变更】 | 仅依赖分析 | 原参数较长 | 使用 `-deps-only` 跳过漏洞查询和 SaaS 报告上传，可免 token 导出依赖报告；配置键为 `deps_only`；需要完全离线时再加 `-offline` |
 | 【新增】 | pnpm | 无锁文件解析器 | 直接解析 `pnpm-lock.yaml` 的 5、6、9 版布局，处理 workspace、optional dependencies 和 peer 上下文，无需运行 pnpm |
 | 【新增】 | NuGet / .NET | 无对应生态解析器 | 支持 `packages.config`、C#/F#/VB 项目、解决方案及 `project.assets.json`；优先使用有效 assets，必要时可调用 `dotnet restore` |
-| 【修改】 | 动态解析 | 布尔开关 | `optional.dynamic` 改为 `auto` / `on` / `off`，兼容旧 `true` / `false`；默认 `auto` 可尝试 Maven、NuGet，其他动态解析器仍需 `on` |
+| 【修改】 | 动态解析 | 布尔开关 | `optional.dynamic` 支持 `auto` / `on` / `off`，兼容旧 `true` / `false`；默认 `off`，显式 `auto` 可尝试 Maven、NuGet，其他动态解析器需 `on` |
 | 【新增】 | Maven 本地配置 | 缺少本地仓库选择 | 增加 `-maven-repo`、`-maven-settings`、`-maven-command`、`-profiles`、`-java-version`；缓存目录支持 `-cache-dir` |
 | 【修复】 | Maven 静态解析 | 父 POM、本地解析及 profile 激活存在缺漏 | 补充本地仓库解析、父 POM 路径和版本处理、profile 条件判断；无法完整解析时保留诊断，见下方限制 |
 | 【修复】 | npm 锁文件 | 单独输入锁文件可能无结果，嵌套依赖图可能丢失 | 支持无 `package.json` 的 `package-lock.json` v1/v2/v3，保留嵌套多版本、workspace 及开发/运行时依赖关系 |
@@ -96,7 +96,7 @@ go build -o opensca.exe .
 
 本地仓库选择顺序：`-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → 指定或用户默认 `settings.xml` 中的 `localRepository` → `~/.m2/repository`。离线扫描前需准备父 POM、BOM 和依赖元数据；缺失时应检查诊断。
 
-若希望尝试动态 Maven 解析，去掉 `-offline`，保持 `optional.dynamic: "auto"` 或设为 `"on"`；自定义命令可用 `-maven-command /path/to/mvn`。动态路径的 profile 行为见[限制](#迁移说明与限制)。
+若希望尝试动态 Maven 解析，使用 `-dynamic auto` 或 `-dynamic on`；自定义命令可用 `-maven-command /path/to/mvn`。`-offline` 仅限制引擎内置请求，外部 Maven 沿用自身网络配置。动态路径的 profile 行为见[限制](#迁移说明与限制)。
 
 ### 3. npm 与 pnpm 锁文件【新增 / 修复】
 
@@ -118,7 +118,7 @@ dotnet restore ./dotnet-project/App.csproj
 ./opensca -path ./dotnet-project/packages.config -offline -deps-only -out packages.cdx.json
 ```
 
-扫描项目时优先读取有效的 `project.assets.json`。缺失、过期或不可用时，非离线的 `auto` / `on` 模式会尝试 `dotnet restore`；失败或被禁用则回退到静态 PackageReference 清单并标记不完整。静态清单不能代替恢复后的完整传递依赖图；`packages.config` 本身仅提供扁平包清单。
+扫描项目时优先读取有效的 `project.assets.json`。缺失、过期或不可用时，显式 `auto` / `on` 模式会尝试 `dotnet restore`，不受引擎内置网络开关影响；失败或被禁用则回退到静态 PackageReference 清单并标记不完整。静态清单不能代替恢复后的完整传递依赖图；`packages.config` 本身仅提供扁平包清单。
 
 ### 5. 对接 OSV【修改】
 
@@ -165,7 +165,8 @@ osv-scanner scan source --lockfile bom.cdx.json --format json --output-file osv-
 | `-path PATH` | 原有 | 输入目录、清单或 SBOM 路径 |
 | `-out FILE[,FILE...]` | 原有 | 按文件后缀输出一个或多个报告 |
 | `-config FILE` | 原有 | 加载配置；命令行指定的同名项优先 |
-| `-offline` | 【新增】 | 禁用网络和动态构建，仅接受本地输入 |
+| `-offline` | 【新增】 | 禁用内置网络请求，仅接受本地输入；不限制外部工具联网 |
+| `-dynamic off\|auto\|on` | 【新增】 | 独立控制外部构建，默认 `off` |
 | `-deps-only` | 【变更】 | 跳过漏洞查询与 SaaS 上传 |
 | `-input-type auto\|project\|sbom` | 【新增】 | 默认自动识别，目录默认排除 SBOM |
 | `-include-project` | 【新增】 | 将工程模块也加入 CycloneDX `components` |
@@ -178,7 +179,7 @@ osv-scanner scan source --lockfile bom.cdx.json --format json --output-file osv-
 | `-token TOKEN` / `-proj ID` | 原有 | 云平台 token 与项目 ID |
 | `-log FILE` / `-version` / `-help` | 原有 | 日志、版本、完整参数列表 |
 
-`origin` 和 `optional` 下的选项通过**配置文件**设置，当前 CLI 不提供 `-origin.*`、`-optional.*` 或 `-dynamic` 参数。仅依赖模式使用 `-deps-only` 或配置键 `deps_only`；旧名称 `-dependencies-only` / `dependencies_only` 已停用。示例保存为 `config.offline.json` 后使用 `-config config.offline.json`：
+`origin` 和 `optional` 下的选项通过**配置文件**设置，构建模式也可由 `-dynamic` 覆盖；当前 CLI 不提供 `-origin.*`、`-optional.*` 参数。仅依赖模式使用 `-deps-only` 或配置键 `deps_only`；旧名称 `-dependencies-only` / `dependencies_only` 已停用。示例保存为 `config.offline.json` 后使用 `-config config.offline.json`：
 
 ```json
 {
@@ -203,7 +204,7 @@ osv-scanner scan source --lockfile bom.cdx.json --format json --output-file osv-
 }
 ```
 
-`auto` 是默认模式，Maven 可用时尝试动态解析，NuGet 缺少可用 assets 时尝试 restore；`on` 启用动态解析器；`off` 仅静态解析。`-offline` 始终禁用动态构建。`java.properties` 为静态 Maven 属性与 profile 判断提供用户属性。Windows 配置路径请用 `/` 或 JSON 转义的 `\\`。
+默认 `off`，不运行外部构建。显式 `auto` 在 Maven 可用时尝试动态解析，在 NuGet 缺少可用 assets 时尝试 restore；`on` 启用动态解析器。联网与构建独立：`-offline -dynamic on` 允许外部构建，但禁止引擎内置网络请求；外部工具沿用自身网络配置。`java.properties` 为静态 Maven 属性与 profile 判断提供用户属性。Windows 配置路径请用 `/` 或 JSON 转义的 `\\`。
 
 ## 输出与诊断
 
@@ -261,11 +262,11 @@ Maven SNAPSHOT 按仓库顺序尝试普通 POM 文件名，再读取该仓库的
 
 静态 Maven 构图将模块内的版本选择与引用关系分开：按最近、同层先声明的顺序选择版本，保留各父节点的有效依赖边。相同排除项、开发范围和仓库路径共享展开；不同上下文分别处理，循环边被拒绝并产生诊断。既有 provided/optional/test 策略保持不变。CLI 沿用树形 JSON，首次出现共享节点时展开子图，后续出现保留组件引用；CycloneDX/SPDX 按组件身份保留边并去重。组件统计按身份计数，间接漏洞按组件图可达性计数，不按树形展示次数累加。大型项目可显式设置 `java.jdk` 为实际 JDK 版本，避免重复环境探测；目前仍未将自动探测优化为任务内只执行一次。
 
-包路径为 `github.com/winezer0/opensca/v3/opensca`、其下的 `settings` 和 `common`。`dynamic=off` 禁止外部构建命令，允许下载传递依赖元数据；`offline=true` 同时禁止内置网络请求和动态构建。未指定 `tls` 时默认验证证书，显式关闭使用 `ExecutionOptions.TLSVerify` 的 `*bool` 值。空仓库列表使用解析器提供的默认顺序，CLI 和 SDK 一致；代理失效不会自动直连。
+包路径为 `github.com/winezer0/opensca/v3/opensca`、其下的 `settings` 和 `common`。默认联网、关闭构建。`dynamic=off` 禁止外部构建命令；`offline=true` 仅禁止内置网络请求，不改写构建模式。外部工具沿用自身网络配置。未指定 `tls` 时默认验证证书，显式关闭使用 `ExecutionOptions.TLSVerify` 的 `*bool` 值。空仓库列表使用解析器提供的默认顺序，CLI 和 SDK 一致；代理失效不会自动直连。
 
 原接口直接调整：`TaskArg.CacheDir` 移至 `TaskArg.Config.CacheDir`，SDK 不再读取 CLI 全局配置。全局仓库注册及 `SetOffline` 已删除；`ReadPom`、`ReadPomAt`、`cache.Path` 接收上下文。自定义数据源注册返回任务上下文，回调也接收上下文。直接调用解析器时先用 `settings.Assemble` 装配，在全部工作结束后释放资源；`RunTask` 自动完成这些工作。自定义回调须遵守传入的上下文和网络策略。
 
-CLI 可使用 `-dynamic off` 禁止外部构建并保留元数据联网；参数在配置文件加载后再次应用，优先于文件中的 `optional.dynamic`。也接受 `auto` 和 `on`，非法值中止运行。`-offline` 继续同时禁止内置网络和构建。不指定 `-dynamic` 时保留原配置行为；本参数不改变 SDK 默认构建模式。
+CLI 可使用 `-dynamic off` 禁止外部构建并保留元数据联网；参数在配置文件加载后再次应用，优先于文件中的 `optional.dynamic`。也接受 `auto` 和 `on`，非法值中止运行。不指定时使用文件配置，文件也省略时默认 `off`，SDK 相同。此版本改变旧行为：`-offline` 不再强制关闭显式启用的构建；需要同时禁用时使用 `-offline -dynamic off`。
 
 配置加载失败会中止 CLI，不再继续使用部分解析的配置。报告、UI 和漏洞查询配置仍由 CLI 管理；此处统一的是依赖扫描配置，Maven 动态参数的限制仍见上文。代理控制内置 HTTP 请求；允许外部构建时，构建工具的网络设置仍由其自身管理。
 

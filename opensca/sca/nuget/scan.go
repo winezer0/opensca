@@ -107,9 +107,7 @@ func scanNuget(ctx context.Context, files []*model.File, call model.ResCallback,
 		mode := common.Execution(ctx).Optional.Dynamic
 		reason := ""
 		switch {
-		case common.Execution(ctx).Offline:
-			reason = "offline mode disables dotnet restore"
-		case mode == common.DynamicOff:
+		case mode == "" || mode == common.DynamicOff:
 			reason = "dynamic:off disables dotnet restore"
 		case mode != "" && mode != common.DynamicAuto && mode != common.DynamicOn:
 			reason = fmt.Sprintf("invalid dynamic mode %q", mode)

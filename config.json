@@ -55,8 +55,8 @@
     "proxy": "",
 
     // 允许动态命令
-    // auto runs Maven when installed; legacy true/false values remain supported.
-    "dynamic": "auto"
+    // Builds are disabled by default; explicit auto/on enables external tools.
+    "dynamic": "off"
 
   },
 

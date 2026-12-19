@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -30,34 +31,43 @@ func TestAssembleSnapshotsConfiguration(t *testing.T) {
 	if got.Java.Profiles[0] != "one" || got.Java.Properties["key"] != "one" || got.Repo.Maven[0].Url != "https://one.example" || !got.Optional.VerifyTLS() {
 		t.Fatalf("caller mutations reached task snapshot: %+v", got)
 	}
-	if got.Optional.Dynamic != common.DynamicAuto || got.CacheDir == "" {
+	if got.Optional.Dynamic != common.DynamicOff || got.Offline || got.CacheDir == "" {
 		t.Fatalf("defaults not resolved: %+v", got)
 	}
 }
 
 func TestTaskNetworkPoliciesAreIsolated(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	defer server.Close()
+	t.Cleanup(server.Close)
 	baseClient, baseTransport := http.DefaultClient, http.DefaultTransport
-	for _, offline := range []bool{true, false, true, false} {
-		ctx, closeResources, err := Assemble(context.Background(), Config{Offline: offline, Optional: common.ExecutionOptions{Dynamic: common.DynamicOn}})
-		if err != nil {
-			t.Fatal(err)
+	t.Cleanup(func() {
+		if http.DefaultClient != baseClient || http.DefaultTransport != baseTransport {
+			t.Error("task changed default HTTP resources")
 		}
-		response, err := common.Client(ctx).Get(server.URL)
-		if response != nil {
-			response.Body.Close()
+	})
+	for _, offline := range []bool{true, false} {
+		for _, mode := range []common.DynamicMode{common.DynamicOff, common.DynamicOn} {
+			t.Run(fmt.Sprintf("offline=%t/build=%s", offline, mode), func(t *testing.T) {
+				t.Parallel()
+				ctx, closeResources, err := Assemble(context.Background(), Config{Offline: offline, Optional: common.ExecutionOptions{Dynamic: mode}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer closeResources()
+				response, err := common.Client(ctx).Get(server.URL)
+				if response != nil {
+					if err := response.Body.Close(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if (err != nil) != offline {
+					t.Fatalf("offline=%v: error=%v", offline, err)
+				}
+				if From(ctx).Optional.Dynamic != mode {
+					t.Fatal("network policy changed explicit build policy")
+				}
+			})
 		}
-		closeResources()
-		if (err != nil) != offline {
-			t.Fatalf("offline=%v: error=%v", offline, err)
-		}
-		if offline && From(ctx).Optional.Dynamic != common.DynamicOff {
-			t.Fatal("offline permitted builds")
-		}
-	}
-	if http.DefaultClient != baseClient || http.DefaultTransport != baseTransport {
-		t.Fatal("task changed default HTTP resources")
 	}
 }
 

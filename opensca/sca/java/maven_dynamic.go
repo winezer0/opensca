@@ -21,12 +21,12 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if pom == nil || common.Execution(ctx).Offline {
+	if pom == nil {
 		return nil
 	}
 
 	mode := common.Execution(ctx).Optional.Dynamic
-	if mode == common.DynamicOff {
+	if mode == "" || mode == common.DynamicOff {
 		return nil
 	}
 	if mode != "" && mode != common.DynamicAuto && mode != common.DynamicOn {

@@ -16,6 +16,7 @@ import (
 
 // Config is the configuration shared by CLI and SDK dependency scans.
 type Config struct {
+	// Offline disables built-in networking, independently of external build tools.
 	Offline      bool                    `json:"offline"`
 	CacheDir     string                  `json:"cache_dir"`
 	Java         java.Config             `json:"java"`
@@ -34,13 +35,10 @@ func Assemble(ctx context.Context, cfg Config) (context.Context, func(), error) 
 		ctx = context.Background()
 	}
 	if cfg.Optional.Dynamic == "" {
-		cfg.Optional.Dynamic = common.DynamicAuto
+		cfg.Optional.Dynamic = common.DynamicOff
 	}
 	if err := cfg.Optional.Dynamic.Validate(); err != nil {
 		return ctx, nil, err
-	}
-	if cfg.Offline {
-		cfg.Optional.Dynamic = common.DynamicOff
 	}
 	ctx = java.WithConfig(ctx, cfg.Java)
 	cfg.Java = java.ConfigFrom(ctx)

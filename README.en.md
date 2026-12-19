@@ -23,11 +23,11 @@ This README describes the current implementation in this repository. **[Added], 
 
 | Status | Feature | Upstream behavior | Current behavior and usage |
 | --- | --- | --- | --- |
-| [Added] | Offline mode | No unified offline control | `-offline` disables network access and dynamic builds; accepts local input and uses local repositories and existing caches |
+| [Added] | Offline mode | No unified offline control | `-offline` disables built-in networking; accepts local input and uses local repositories and caches, independently of build settings |
 | [Changed] | Dependency-only mode | Resolution tied to vulnerability lookup | `-deps-only` skips vulnerability lookup and SaaS report upload; exports dependencies without a token. Add `-offline` to disable networking as well |
 | [Added] | pnpm | No lockfile parser | Reads `pnpm-lock.yaml` layouts 5, 6, and 9, including workspaces, optional dependencies, and peer contexts, without running pnpm |
 | [Added] | NuGet / .NET | No parser for this ecosystem | Reads `packages.config`, C#/F#/VB projects, solutions, and `project.assets.json`; prefers usable assets and can run `dotnet restore` when needed |
-| [Changed] | Dynamic resolution | Boolean switch | `optional.dynamic` now accepts `auto` / `on` / `off`, with legacy `true` / `false` support. Default `auto` can attempt Maven and NuGet; other dynamic parsers require `on` |
+| [Changed] | Dynamic resolution | Boolean switch | `optional.dynamic` accepts `auto` / `on` / `off`, with legacy `true` / `false` support. Default is `off`; explicit `auto` can attempt Maven and NuGet; other dynamic parsers require `on` |
 | [Added] | Local Maven configuration | No local repository selection | Adds `-maven-repo`, `-maven-settings`, `-maven-command`, `-profiles`, and `-java-version`; caches can use `-cache-dir` |
 | [Fixed] | Static Maven parsing | Gaps in parent POM, local resolution, and profile activation | Improves local repository resolution, parent paths and versions, and profile conditions; reports incomplete resolution. See limitations below |
 | [Fixed] | npm lockfiles | Standalone lockfiles could produce no dependencies; nested graphs could lose edges | Supports standalone `package-lock.json` v1/v2/v3, nested versions, workspaces, and development/runtime relationships |
@@ -96,7 +96,7 @@ Examples below use `./opensca`; use `.\opensca.exe` on Windows. Dependency-only 
 
 Local repository precedence: `-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → `localRepository` in the selected or default user `settings.xml` → `~/.m2/repository`. Prepare parent POMs, BOMs, and dependency metadata before an offline scan; inspect diagnostics when anything is missing.
 
-To attempt dynamic Maven resolution, omit `-offline` and keep `optional.dynamic: "auto"` or set it to `"on"`. Select a custom executable with `-maven-command /path/to/mvn`. See [limitations](#migration-and-limitations) for dynamic profile behavior.
+To attempt dynamic Maven resolution, use `-dynamic auto` or `-dynamic on`. Select a custom executable with `-maven-command /path/to/mvn`. `-offline` only restricts built-in requests; external Maven uses its own network configuration. See [limitations](#migration-and-limitations) for dynamic profile behavior.
 
 ### 3. npm and pnpm lockfiles [Added / Fixed]
 
@@ -118,7 +118,7 @@ dotnet restore ./dotnet-project/App.csproj
 ./opensca -path ./dotnet-project/packages.config -offline -deps-only -out packages.cdx.json
 ```
 
-Project scans prefer usable `project.assets.json`. When assets are missing, stale, or invalid, non-offline `auto` / `on` modes attempt `dotnet restore`. Failure or disabled restore falls back to a static PackageReference inventory with an incomplete-resolution diagnostic. A static inventory does not replace a restored transitive graph; `packages.config` itself is a flat package inventory.
+Project scans prefer usable `project.assets.json`. When assets are missing, stale, or invalid, explicit `auto` / `on` modes attempt `dotnet restore`, independently of the built-in network policy. Failure or disabled restore falls back to a static PackageReference inventory with an incomplete-resolution diagnostic. A static inventory does not replace a restored transitive graph; `packages.config` itself is a flat package inventory.
 
 ### 5. OSV integration [Changed]
 
@@ -165,7 +165,8 @@ JSON / MySQL / SQLite vulnerability sources and cloud configuration remain avail
 | `-path PATH` | Inherited | Input directory, manifest, or SBOM |
 | `-out FILE[,FILE...]` | Inherited | One or more reports, selected by suffix |
 | `-config FILE` | Inherited | Load configuration; explicitly supplied CLI values take precedence |
-| `-offline` | [Added] | Disable networking and dynamic builds; local input only |
+| `-offline` | [Added] | Disable built-in networking; local input only; external tool networking is separate |
+| `-dynamic off\|auto\|on` | [Added] | Independently control external builds; default `off` |
 | `-deps-only` | [Changed] | Skip vulnerability lookup and SaaS upload |
 | `-input-type auto\|project\|sbom` | [Added] | Automatic detection by default; directory scans exclude SBOMs |
 | `-include-project` | [Added] | Add project modules to CycloneDX `components` |
@@ -178,7 +179,7 @@ JSON / MySQL / SQLite vulnerability sources and cloud configuration remain avail
 | `-token TOKEN` / `-proj ID` | Inherited | Cloud token and project ID |
 | `-log FILE` / `-version` / `-help` | Inherited | Log path, version, and full option list |
 
-Set `origin` and `optional` settings in a **configuration file**. The current CLI does not provide `-origin.*`, `-optional.*`, or `-dynamic` options. Dependency-only mode uses `-deps-only` or the `deps_only` config key. The former `-dependencies-only` and `dependencies_only` names are no longer accepted. Save this example as `config.offline.json` and use `-config config.offline.json`:
+Set `origin` and `optional` settings in a **configuration file**; `-dynamic` can override the build mode. The current CLI does not provide `-origin.*` or `-optional.*` options. Dependency-only mode uses `-deps-only` or the `deps_only` config key. The former `-dependencies-only` and `dependencies_only` names are no longer accepted. Save this example as `config.offline.json` and use `-config config.offline.json`:
 
 ```json
 {
@@ -203,7 +204,7 @@ Set `origin` and `optional` settings in a **configuration file**. The current CL
 }
 ```
 
-`auto` is the default: try Maven when available, and NuGet restore when usable assets are missing. `on` enables dynamic parsers; `off` uses static parsing only. `-offline` always disables dynamic builds. `java.properties` supplies user properties for static Maven resolution and profile activation. Use `/` or JSON-escaped `\\` in Windows paths.
+The default is `off`, which disables external builds. Explicit `auto` tries Maven when available and NuGet restore when usable assets are missing; `on` enables dynamic parsers. Networking and builds are independent: `-offline -dynamic on` permits external tools while blocking built-in network requests. External tools use their own network settings. `java.properties` supplies user properties for static Maven resolution and profile activation. Use `/` or JSON-escaped `\\` in Windows paths.
 
 ## Output and diagnostics
 
@@ -240,7 +241,8 @@ Starting in `v3.1.6`, exit codes are not based on vulnerability counts. Versions
 The remediation branch passes task-local scan configuration through
 `opensca.TaskArg.Config` (`opensca/settings.Config`). CLI and SDK share resource
 assembly: `optional.dynamic=off` disables builds while allowing metadata downloads;
-`offline=true` disables built-in network requests and builds. TLS verification is
+`offline=true` disables only built-in network requests without changing build mode.
+Defaults allow networking and disable builds. External tools use their own network settings. TLS verification is
 enabled by default; explicit TLS opt-out uses `common.ExecutionOptions.TLSVerify`
 as a `*bool`. Empty repository lists use the same parser-owned defaults. A failed
 proxy never enables direct fallback.
@@ -300,8 +302,9 @@ Custom callbacks remain responsible for observing cancellation and network polic
 The CLI accepts `-dynamic off` to prohibit external builds while allowing metadata
 networking. This flag is reapplied after loading the configuration and overrides
 `optional.dynamic`; `auto` and `on` are also accepted, and invalid values stop the
-CLI. `-offline` still disables both built-in networking and builds. Omitting the
-flag preserves existing configuration behavior and does not change SDK defaults.
+CLI. Omitting the flag uses the file configuration; if that also omits the mode,
+builds default to off, as in the SDK. This changes previous behavior: `-offline`
+no longer disables explicitly enabled builds. Use `-offline -dynamic off` to disable both.
 Invalid configuration aborts the CLI instead of retaining partial configuration.
 Report/UI/audit options remain CLI responsibilities; Maven dynamic-argument limits
 above still apply.

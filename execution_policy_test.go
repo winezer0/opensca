@@ -1,0 +1,198 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/winezer0/opensca/v3/opensca"
+	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/sca/golang"
+	"github.com/winezer0/opensca/v3/opensca/sca/groovy"
+	"github.com/winezer0/opensca/v3/opensca/sca/java"
+	"github.com/winezer0/opensca/v3/opensca/sca/python"
+	"github.com/winezer0/opensca/v3/opensca/settings"
+)
+
+// policyTools runs fixed, local programs instead of Maven/Go/Gradle/pipenv.
+// No project-provided build code or external repository is executed by these tests.
+func policyTools(t *testing.T) string {
+	t.Helper()
+	const source = `package main
+import("fmt";"os";"path/filepath";"strings")
+func main(){
+ name:=strings.TrimSuffix(filepath.Base(os.Args[0]),".exe")
+ f,err:=os.OpenFile(os.Getenv("OPENSCA_TEST_BUILD_LOG"),os.O_CREATE|os.O_APPEND|os.O_WRONLY,0600);if err!=nil{panic(err)}
+ if _,err=fmt.Fprintln(f,name);err!=nil{panic(err)};if err=f.Close();err!=nil{panic(err)}
+ switch name{
+ case "mvn":fmt.Print("[INFO] --- dependency:3.0:tree (default-cli) @ app ---\n[INFO] fixture:app:jar:1\n[INFO] +- fixture:leaf:jar:3:compile\n")
+ case "go":fmt.Print("fixture/app fixture/leaf@v3.0.0\n")
+ case "gradle":fmt.Print("openscaDepStart[{\"groupId\":\"fixture\",\"artifactId\":\"leaf\",\"version\":\"3\"}]openscaDepEnd")
+ case "pipenv":if len(os.Args)>1&&os.Args[1]=="graph"{fmt.Println("leaf==3")}
+ }
+}`
+	dir := t.TempDir()
+	path := filepath.Join(dir, "main.go")
+	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(dir, "stub")
+	command := exec.Command("go", "build", "-o", binary, path)
+	command.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("build controlled tool: %v %s", err, output)
+	}
+	data, err := os.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"mvn", "go", "gradle", "python", "pipenv"} {
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return dir
+}
+
+func TestParserBuildPolicyIndependentOfNetwork(t *testing.T) {
+	policyTools(t)
+	for _, offline := range []bool{false, true} {
+		for _, mode := range []common.DynamicMode{"", common.DynamicOff, common.DynamicOn} {
+			t.Run(fmt.Sprintf("offline=%t/build=%s", offline, mode), func(t *testing.T) {
+				root := t.TempDir()
+				ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Offline: offline, CacheDir: t.TempDir(), Optional: common.ExecutionOptions{Dynamic: mode}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer closeResources()
+				write := func(name, content string) *model.File {
+					path := filepath.Join(root, name)
+					if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+						t.Fatal(err)
+					}
+					return model.NewFile(path, name)
+				}
+				pomFile := write("pom.xml", `<project><groupId>fixture</groupId><artifactId>app</artifactId><version>1</version></project>`)
+				pom := &java.Pom{File: pomFile}
+				pom.GroupId, pom.ArtifactId, pom.Version = "fixture", "app", "1"
+				mod := write("go.mod", "module fixture/app\n\ngo 1.22\n")
+				requirements := write("requirements.txt", "leaf==3\n")
+				parsers := []struct {
+					name string
+					run  func(context.Context) bool
+				}{
+					{"maven", func(ctx context.Context) bool { return java.MvnTree(ctx, pom) != nil }},
+					{"go", func(ctx context.Context) bool { return golang.GoModGraph(ctx, mod) != nil }},
+					{"gradle", func(ctx context.Context) bool { return len(groovy.GradleTree(ctx, model.NewFile(root, "."))) > 0 }},
+					{"python", func(ctx context.Context) bool { return python.ParsePythonWithEnv(ctx, requirements) != nil }},
+				}
+				for _, parser := range parsers {
+					t.Run(parser.name, func(t *testing.T) {
+						log := filepath.Join(t.TempDir(), "build.log")
+						t.Setenv("OPENSCA_TEST_BUILD_LOG", log)
+						want := mode == common.DynamicOn
+						if got := parser.run(ctx); got != want {
+							t.Fatalf("resolved=%t, want=%t", got, want)
+						}
+						_, err := os.Stat(log)
+						if want && err != nil || !want && !os.IsNotExist(err) {
+							t.Fatalf("external command evidence: %v; want execution=%t", err, want)
+						}
+						canceled, cancel := context.WithCancel(ctx)
+						cancel()
+						if parser.run(canceled) {
+							t.Fatal("canceled build produced a graph")
+						}
+					})
+				}
+			})
+		}
+	}
+}
+
+func TestMavenSDKCLIIndependentExecutionPolicy(t *testing.T) {
+	tools := policyTools(t)
+	t.Setenv("SCA_VERSION_DIRECTORY_OFFLINE", "true")
+	for _, offline := range []bool{false, true} {
+		for _, mode := range []common.DynamicMode{common.DynamicOff, common.DynamicOn, common.DynamicAuto} {
+			t.Run(fmt.Sprintf("offline=%t/build=%s", offline, mode), func(t *testing.T) {
+				root := t.TempDir()
+				project := `<project><groupId>fixture</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>fixture</groupId><artifactId>leaf</artifactId><version>2</version></dependency></dependencies></project>`
+				if err := os.WriteFile(filepath.Join(root, "pom.xml"), []byte(project), 0600); err != nil {
+					t.Fatal(err)
+				}
+				cfg := settings.Config{Offline: offline, CacheDir: t.TempDir(), Optional: common.ExecutionOptions{Dynamic: mode}}
+				cfg.Java.LocalRepository = t.TempDir()
+				maven := "mvn"
+				if runtime.GOOS == "windows" {
+					maven += ".exe"
+				}
+				cfg.Java.MavenCommand = filepath.Join(tools, maven)
+				path := filepath.Join(cfg.Java.LocalRepository, "fixture", "leaf", "2", "leaf-2.pom")
+				if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(`<project><groupId>fixture</groupId><artifactId>leaf</artifactId><version>2</version></project>`), 0600); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("OPENSCA_TEST_BUILD_LOG", filepath.Join(t.TempDir(), "build.log"))
+				result := opensca.RunTask(context.Background(), &opensca.TaskArg{DataOrigin: root, InputType: "project", Config: cfg})
+				if result.Error != nil || len(result.Diagnostics) != 0 {
+					t.Fatalf("SDK error=%v diagnostics=%v", result.Error, result.Diagnostics)
+				}
+				want := "2"
+				if mode != common.DynamicOff {
+					want = "3"
+				}
+				found := false
+				for _, graph := range result.Deps {
+					graph.ForEachNode(func(_, node *model.DepGraph) bool {
+						if node.Name == "leaf" && node.Version == want {
+							found = true
+						}
+						return true
+					})
+				}
+				if !found {
+					t.Fatalf("SDK did not select leaf@%s", want)
+				}
+				t.Run("built CLI", func(t *testing.T) {
+					binary := os.Getenv("OPENSCA_TEST_CLI_BINARY")
+					if binary == "" {
+						t.Skip("set OPENSCA_TEST_CLI_BINARY to the reviewed CLI")
+					}
+					body, err := json.Marshal(cfg)
+					if err != nil {
+						t.Fatal(err)
+					}
+					configPath, report := filepath.Join(t.TempDir(), "config.json"), filepath.Join(t.TempDir(), "inventory.cdx.json")
+					if err := os.WriteFile(configPath, body, 0600); err != nil {
+						t.Fatal(err)
+					}
+					command := exec.Command(binary, "-config", configPath, "-path", root, "-out", report, "-log", filepath.Join(t.TempDir(), "cli.log"), "-deps-only", fmt.Sprintf("-offline=%t", offline), "-dynamic", string(mode))
+					if output, err := command.CombinedOutput(); err != nil {
+						t.Fatalf("CLI: %v %s", err, output)
+					}
+					data, err := os.ReadFile(report)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !strings.Contains(string(data), "pkg:maven/fixture/leaf@"+want) {
+						t.Fatalf("CLI did not select leaf@%s: %s", want, data)
+					}
+				})
+			})
+		}
+	}
+}

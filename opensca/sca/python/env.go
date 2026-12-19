@@ -18,7 +18,7 @@ import (
 
 // ParsePythonWithEnv 借助pipenv解析python依赖
 func ParsePythonWithEnv(ctx context.Context, file *model.File) *model.DepGraph {
-	if common.Execution(ctx).Offline || !common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Optional.Dynamic.Enabled() {
 		return nil
 	}
 
@@ -126,7 +126,7 @@ func pipenvGraph(ctx context.Context, dir string) *model.DepGraph {
 }
 
 func runCmd(ctx context.Context, dir string, cmd string, args ...string) ([]byte, bool) {
-	if common.Execution(ctx).Offline || !common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Optional.Dynamic.Enabled() {
 		return nil, false
 	}
 	c := exec.CommandContext(ctx, cmd, args...)

@@ -116,7 +116,7 @@ type gradleDep struct {
 
 func GradleTree(ctx context.Context, dir *model.File) []*model.DepGraph {
 
-	if common.Execution(ctx).Offline || !common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Optional.Dynamic.Enabled() {
 		return nil
 	}
 

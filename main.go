@@ -185,7 +185,7 @@ func args() error {
 	flag.StringVar(&cfg.LogFile, "log", cfg.LogFile, "-log ./my_opensca_log.txt")
 	flag.StringVar(&cfg.Origin.Token, "token", "", "web token, example: -token xxxx")
 	flag.StringVar(&proj, "proj", proj, "saas project id, example: -proj xxxx")
-	flag.BoolVar(&cfg.Offline, "offline", cfg.Offline, "disable all network access and dynamic builds")
+	flag.BoolVar(&cfg.Offline, "offline", cfg.Offline, "disable built-in networking; external build tools use their own network settings")
 	flag.Func("dynamic", "external build mode: auto, on, or off; independent of metadata networking", func(value string) error {
 		mode := common.DynamicMode(value)
 		if err := mode.Validate(); err != nil {
