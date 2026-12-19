@@ -1,5 +1,11 @@
 # Implementation notes
 
+## Prepare v3.1.8 release from the accepted remediation branch (2026-12-19)
+
+- Remote release/tag inspection confirms v3.1.7 is the latest published version; v3.1.8 is the next patch. Release the accepted remediation branch without merging or moving main. Preserve all existing release platforms and CGO_ENABLED=0 packaging; add common/settings/walk tests to the existing release test job so the task-local HTTP policy and source-download boundaries are checked before publishing. Set the source default version to 3.1.8; the workflow still injects the actual tag through ldflags.
+- The SDK task configuration interface changed during this user-approved remediation. Release notes must explicitly describe TaskArg.Config migration, moving TaskArg.CacheDir to Config.CacheDir, removal of java.fetch_remote_poms in favor of built-in Offline=false, default builds off, independent build/network controls, standard environment proxy behavior, contextual graph fixes, diagnostics/deadlines, private POM chains and SNAPSHOT handling. No old-protocol compatibility wrapper is supplied. The three existing Maven profile-activation limitations remain; do not label those inputs fully covered.
+- Release preparation does not update TanSpec's committed module requirement until the new tagged module is downloadable. Its formal pin and downloaded-release-binary acceptance are required separately. Never reuse private real-scan configs or logs as public release attachments.
+
 ## Committed proxy fix: Gateway/Rider cold-cache rescan (2026-12-19)
 
 - Rescanned unmodified C:/Users/windows/Downloads/hk-media-gateway and C:/Users/windows/Downloads/hk-rc-intel-rider-master with OpenSCA 3ce40f6 and the TanSpec integration branch at bb930fc6. Fresh CGO-disabled Windows/amd64 CLI was built in the engine worktree; the SDK acceptance harness was built under TanSpec with its existing external temporary modfile replacing the engine with that same worktree. No committed go.mod/go.sum replacement or production source change was required.

@@ -23,7 +23,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
 )
 
-var version = "3.1.6"
+var version = "3.1.8"
 
 const (
 	scanExitComplete = 0
