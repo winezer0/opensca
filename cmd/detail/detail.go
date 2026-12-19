@@ -53,24 +53,6 @@ func ID() string {
 	return fmt.Sprint(res)
 }
 
-func NewDepDetailGraph(dep *model.DepGraph) *DepDetailGraph {
-	detail := &DepDetailGraph{ID: ID()}
-	detail.Update(dep)
-	dep.Expand = detail
-	dep.ForEachNode(func(p, n *model.DepGraph) bool {
-		if p == nil || p.Expand == nil {
-			return true
-		}
-		parent := p.Expand.(*DepDetailGraph)
-		child := &DepDetailGraph{ID: ID(), Parent: parent}
-		child.Update(n)
-		n.Expand = child
-		parent.Children = append(parent.Children, child)
-		return true
-	})
-	return detail
-}
-
 func (d *DepDetailGraph) Update(dep *model.DepGraph) {
 	d.PackageURL = dep.PackageURL
 	d.PackageType = dep.PackageType
@@ -306,28 +288,7 @@ func SearchDetail(detailRoot *DepDetailGraph) (err error) {
 
 	// 统计关联/间接漏洞
 	logs.Info("calculate indirect vuln")
-	var deps []*DepDetailGraph
-	detailRoot.ForEach(func(n *DepDetailGraph) bool {
-		deps = append(deps, n)
-		return true
-	})
-	indirect := map[string]map[string]struct{}{}
-	for i := len(deps) - 1; i >= 0; i-- {
-		dep := deps[i]
-		// 记录当前依赖的关联漏洞
-		m := map[string]struct{}{}
-		for _, v := range dep.Vulnerabilities {
-			m[v.Id] = struct{}{}
-		}
-		for _, c := range dep.Children {
-			for id := range indirect[c.ID] {
-				m[id] = struct{}{}
-			}
-			delete(indirect, c.ID)
-		}
-		dep.IndirectVulnerabilities = len(m)
-		indirect[dep.ID] = m
-	}
+	calculateIndirectVulnerabilities(detailRoot)
 
 	return
 }

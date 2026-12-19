@@ -14,6 +14,8 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
+const directDependencyProperty = "tanspec:direct"
+
 // ComponentRef is stable across scans, including components without a PURL.
 func ComponentRef(n *detail.DepDetailGraph) string {
 	if p := n.Purl(); p != "" {
@@ -33,6 +35,12 @@ func CycloneDXBOM(dep *detail.DepDetailGraph) *cyclonedx.BOM {
 		return bom
 	}
 	rootRef := ComponentRef(dep)
+	direct, directKnown := map[string]bool{}, map[string]bool{}
+	for _, n := range dependencyGraphNodes(dep) {
+		ref := ComponentRef(n)
+		direct[ref] = direct[ref] || n.Direct
+		directKnown[ref] = directKnown[ref] || n.DirectKnown
+	}
 	rootName := dep.Name
 	if rootName == "" {
 		rootName = "scanned-project"
@@ -64,8 +72,8 @@ func CycloneDXBOM(dep *detail.DepDetailGraph) *cyclonedx.BOM {
 			component := cyclonedx.Component{BOMRef: ref, Type: typ, Group: n.Vendor, Name: n.Name[strings.LastIndex(n.Name, "/")+1:], Version: n.Version, PackageURL: purl}
 			properties := []cyclonedx.Property{{Name: "tanspec:version-source", Value: n.VersionSource}, {Name: "tanspec:declared-version", Value: n.DeclaredVersion}}
 			component.Properties = &properties
-			if n.DirectKnown {
-				properties = append(properties, cyclonedx.Property{Name: "tanspec:direct", Value: strconv.FormatBool(n.Direct)})
+			if directKnown[ref] {
+				properties = append(properties, cyclonedx.Property{Name: directDependencyProperty, Value: strconv.FormatBool(direct[ref])})
 			}
 			components = append(components, component)
 		}

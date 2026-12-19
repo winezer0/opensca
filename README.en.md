@@ -280,6 +280,16 @@ only `localRepository` from `java.settings`, not the full Maven servers/mirrors/
 or encrypted-password model. Configure required endpoints directly in `repo.maven`.
 Offline mode only uses local repositories and cache.
 
+Static Maven parsing separates module-wide nearest/first version mediation from
+dependency edges. Equal exclusion/development/repository contexts share expansion;
+different contexts remain independent. Cyclic edges are rejected with diagnostics.
+Existing provided/optional/test policies remain unchanged. CLI JSON keeps its tree
+shape: shared descendants expand on their first occurrence and later occurrences
+retain component references. CycloneDX/SPDX preserve component edges without duplicate
+packages; component counts and indirect vulnerability reachability use identity rather
+than display occurrences. Large projects may explicitly set `java.jdk` to their actual
+JDK version to avoid repeated probes; automatic probing is not yet cached per task.
+
 This directly changes the existing API without compatibility adapters:
 `TaskArg.CacheDir` moves to `TaskArg.Config.CacheDir`; global repository registration
 and `SetOffline` are removed. POM readers and `cache.Path` take a context. Custom

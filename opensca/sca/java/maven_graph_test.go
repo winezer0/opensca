@@ -1,0 +1,160 @@
+package java
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/winezer0/opensca/v3/opensca/model"
+)
+
+func TestMavenRepeatedDependencyEdges(t *testing.T) {
+	const app = `<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>a</artifactId><version>1</version></dependency><dependency><groupId>g</groupId><artifactId>b</artifactId><version>1</version></dependency></dependencies></project>`
+	for _, scenario := range []string{"diamond", "conflict", "exclusion", "classifier", "cycle"} {
+		t.Run(scenario, func(t *testing.T) {
+			child := func(version, extra string) string {
+				return `<dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId><version>` + version + `</version>` + extra + `</dependency></dependencies>`
+			}
+			routes := map[string]string{
+				"a:1": child("1", ""), "b:1": child("1", ""),
+				"c:1": `<dependencies><dependency><groupId>g</groupId><artifactId>d</artifactId><version>1</version></dependency></dependencies>`,
+				"c:2": "", "d:1": "",
+			}
+			want := []string{"a:1->c:1", "app:1->a:1", "app:1->b:1", "b:1->c:1", "c:1->d:1"}
+			if scenario == "conflict" {
+				routes["b:1"] = child("2", "")
+			}
+			if scenario == "exclusion" {
+				routes["a:1"] = child("1", `<exclusions><exclusion><groupId>g</groupId><artifactId>d</artifactId></exclusion></exclusions>`)
+			}
+			if scenario == "classifier" {
+				routes["b:1"] = child("1", `<classifier>tests</classifier>`)
+				want = []string{"a:1->c:1", "app:1->a:1", "app:1->b:1", "b:1->c:1:tests", "c:1->d:1", "c:1:tests->d:1"}
+			}
+			if scenario == "cycle" {
+				routes["d:1"] = `<dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId><version>1</version></dependency></dependencies>`
+			}
+			getpom := func(dep PomDependency, _ ...[]string) *Pom {
+				body, ok := routes[dep.ArtifactId+":"+dep.Version]
+				if !ok {
+					t.Errorf("unexpected POM %s", dep.GAV())
+					return nil
+				}
+				return ReadPom(context.Background(), strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>%s</artifactId><version>%s</version>%s</project>`, dep.ArtifactId, dep.Version, body)))
+			}
+			ctx, diagnostics := model.WithDiagnostics(context.Background())
+			root := parsePom(ctx, ReadPom(ctx, strings.NewReader(app)), getpom)
+			got := mavenTestEdges(root)
+			sort.Strings(want)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("edges=%v want=%v", got, want)
+			}
+			if (len(diagnostics.List()) > 0) != (scenario == "cycle") {
+				t.Fatalf("diagnostics=%v", diagnostics.List())
+			}
+			if scenario == "diamond" && root.Children[0].Children[0] != root.Children[1].Children[0] {
+				t.Fatal("identical expansion contexts did not share a node")
+			}
+			if scenario == "exclusion" {
+				a, b := root.Children[0].Children[0], root.Children[1].Children[0]
+				if a == b || len(a.Children) != 0 || len(b.Children) != 1 {
+					t.Fatalf("path exclusions contaminated the other branch")
+				}
+			}
+			root.Build(false, model.Lan_Java)
+			if got := mavenTestEdges(root); !reflect.DeepEqual(got, want) {
+				t.Fatalf("Build lost edges: %v", got)
+			}
+		})
+	}
+}
+
+func mavenTestEdges(root *model.DepGraph) []string {
+	key := func(n *model.DepGraph) string {
+		k := n.Name + ":" + n.Version
+		if n.Classifier != "" {
+			k += ":" + n.Classifier
+		}
+		return k
+	}
+	set := map[string]bool{}
+	root.ForEachNode(func(_ *model.DepGraph, n *model.DepGraph) bool {
+		for _, c := range n.Children {
+			set[key(n)+"->"+key(c)] = true
+		}
+		return true
+	})
+	var edges []string
+	for edge := range set {
+		edges = append(edges, edge)
+	}
+	sort.Strings(edges)
+	return edges
+}
+
+func TestMavenSharedLayersExpandOnce(t *testing.T) {
+	const levels = 8
+	dependencies := func(level int) string {
+		if level == levels {
+			return ""
+		}
+		return fmt.Sprintf(`<dependencies><dependency><groupId>g</groupId><artifactId>a%d</artifactId><version>1</version></dependency><dependency><groupId>g</groupId><artifactId>b%d</artifactId><version>1</version></dependency></dependencies>`, level, level)
+	}
+	calls := 0
+	getpom := func(dep PomDependency, _ ...[]string) *Pom {
+		calls++
+		var level int
+		if _, err := fmt.Sscanf(dep.ArtifactId[1:], "%d", &level); err != nil {
+			t.Fatal(err)
+		}
+		return ReadPom(context.Background(), strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>%s</artifactId><version>1</version>%s</project>`, dep.ArtifactId, dependencies(level+1))))
+	}
+	app := ReadPom(context.Background(), strings.NewReader(`<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version>`+dependencies(0)+`</project>`))
+	root := parsePom(context.Background(), app, getpom)
+	if calls != 2*levels || len(mavenTestEdges(root)) != 2+4*(levels-1) {
+		t.Fatalf("shared layers: reads=%d edges=%d", calls, len(mavenTestEdges(root)))
+	}
+}
+
+func TestMavenDirectVersionWinsAndDevelopmentPathsStaySeparate(t *testing.T) {
+	const app = `<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>dev</artifactId><version>1</version><scope>test</scope></dependency><dependency><groupId>g</groupId><artifactId>runtime</artifactId><version>1</version></dependency><dependency><groupId>g</groupId><artifactId>c</artifactId><version>2</version></dependency></dependencies></project>`
+	getpom := func(dep PomDependency, _ ...[]string) *Pom {
+		children := ""
+		if dep.ArtifactId == "dev" || dep.ArtifactId == "runtime" {
+			children = `<dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId><version>1</version></dependency></dependencies>`
+		}
+		return ReadPom(context.Background(), strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>%s</artifactId><version>%s</version>%s</project>`, dep.ArtifactId, dep.Version, children)))
+	}
+	root := parsePom(context.Background(), ReadPom(context.Background(), strings.NewReader(app)), getpom)
+	root.Build(false, model.Lan_Java)
+	if root.Children[0].Children[0].Version != "2" || !root.Children[0].Children[0].Develop || !root.Children[1].Children[0].Direct || root.Children[1].Children[0].Develop {
+		t.Fatal("nearest/direct mediation or development context lost")
+	}
+	root.RemoveDevelop()
+	want := []string{"app:1->c:2", "app:1->runtime:1", "runtime:1->c:2"}
+	if got := mavenTestEdges(root); !reflect.DeepEqual(got, want) {
+		t.Fatalf("runtime graph after dev filtering=%v", got)
+	}
+}
+
+func TestMavenMissingVersionDoesNotBorrowAnotherPathsVersion(t *testing.T) {
+	const app = `<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>a</artifactId><version>1</version></dependency><dependency><groupId>g</groupId><artifactId>c</artifactId><version>2</version></dependency></dependencies></project>`
+	getpom := func(dep PomDependency, _ ...[]string) *Pom {
+		children := ""
+		if dep.ArtifactId == "a" {
+			children = `<dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId></dependency></dependencies>`
+		}
+		return ReadPom(context.Background(), strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>%s</artifactId><version>%s</version>%s</project>`, dep.ArtifactId, dep.Version, children)))
+	}
+	ctx, diagnostics := model.WithDiagnostics(context.Background())
+	root := parsePom(ctx, ReadPom(ctx, strings.NewReader(app)), getpom)
+	if got := mavenTestEdges(root); !reflect.DeepEqual(got, []string{"app:1->a:1", "app:1->c:2"}) {
+		t.Fatalf("fabricated edge for invalid declaration: %v", got)
+	}
+	if !reflect.DeepEqual(diagnostics.List(), []string{"unresolved Maven dependency: g:c:"}) {
+		t.Fatalf("missing-version diagnostic lost: %v", diagnostics.List())
+	}
+}

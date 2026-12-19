@@ -20,6 +20,7 @@ func Statis(report Report) (string, string) {
 	}
 	// 记录统计过的漏洞
 	vulSet := map[string]bool{}
+	componentRisk := map[string]int{}
 
 	report.DepDetailGraph.ForEach(func(n *detail.DepDetailGraph) bool {
 
@@ -43,13 +44,18 @@ func Statis(report Report) (string, string) {
 			}
 		}
 
+		if old, ok := componentRisk[n.Key()]; !ok || risk < old {
+			componentRisk[n.Key()] = risk
+		}
+
+		return true
+	})
+	for _, risk := range componentRisk {
 		if risk > 0 {
 			depStatic[risk]++
 		}
 		depStatic[0]++
-
-		return true
-	})
+	}
 	if vulStatic[0] != 0 {
 		return fmt.Sprintf("Components:%d C:%d H:%d M:%d L:%d",
 				depStatic[0], depStatic[1], depStatic[2], depStatic[3], depStatic[4]),

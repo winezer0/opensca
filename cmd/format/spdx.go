@@ -38,17 +38,23 @@ func spdxDoc(report Report) *model.SpdxDocument {
 
 	packageIDs := map[*detail.DepDetailGraph]string{}
 	usedIDs := map[string]bool{}
+	componentIDs := map[string]string{}
 	described := map[string]bool{}
 	for _, n := range dependencyGraphNodes(root) {
 		if n == nil || (n != root && n.Name == "") {
 			continue
 		}
 
-		id := strings.TrimPrefix(strings.TrimSpace(n.ID), "SPDXRef-")
-		if id == "" || usedIDs[id] {
-			id = detail.ID()
+		id := componentIDs[n.Key()]
+		newPackage := id == ""
+		if newPackage {
+			id = strings.TrimPrefix(strings.TrimSpace(n.ID), "SPDXRef-")
+			if id == "" || usedIDs[id] {
+				id = detail.ID()
+			}
+			usedIDs[id] = true
+			componentIDs[n.Key()] = id
 		}
-		usedIDs[id] = true
 		packageIDs[n] = id
 
 		name := n.Name
@@ -66,6 +72,9 @@ func spdxDoc(report Report) *model.SpdxDocument {
 				described[ref] = true
 			}
 		}
+		if !newPackage {
+			continue
+		}
 
 		lics := make([]string, 0, len(n.Licenses))
 		for _, lic := range n.Licenses {
@@ -74,10 +83,13 @@ func spdxDoc(report Report) *model.SpdxDocument {
 		doc.AddPackage(id, n.Vendor, name, n.Version, model.Language(n.Language), lics)
 	}
 
+	seenRelations := map[[2]string]bool{}
 	for _, edge := range dependencyGraphEdges(root) {
 		parentID, parentOK := packageIDs[edge.Parent]
 		childID, childOK := packageIDs[edge.Child]
-		if parentOK && childOK {
+		key := [2]string{parentID, childID}
+		if parentOK && childOK && !seenRelations[key] {
+			seenRelations[key] = true
 			doc.AddRelation(parentID, childID)
 		}
 	}

@@ -143,8 +143,11 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 		libraryVersion            string
 		uniqueSnapshot            bool
 		manifestRepository        bool
+		sharedDirectLeaf          bool
+		wantEdges                 int
 	}{
 		{name: "network enabled with builds off", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2},
+		{name: "shared direct and transitive dependency keeps both edges", repos: []common.RepoConfig{trustedRepo}, sharedDirectLeaf: true, wantRepository: 2, wantEdges: 3},
 		{name: "manifest private repository reaches parent and transitive POMs", repos: []common.RepoConfig{{Url: failed.URL}}, manifestRepository: true, wantRepository: 3,
 			libraryPOM: `<project><parent><groupId>fixture</groupId><artifactId>parent</artifactId><version>1</version><relativePath/></parent><artifactId>library</artifactId><version>1</version><dependencies><dependency><groupId>fixture</groupId><artifactId>leaf</artifactId><version>${leaf.version}</version></dependency></dependencies></project>`},
 		{name: "plain SNAPSHOT expands transitive dependencies", repos: []common.RepoConfig{trustedRepo}, libraryVersion: "1-SNAPSHOT", wantRepository: 2},
@@ -175,6 +178,9 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 				libraryPOM = test.libraryPOM
 			}
 			projectPOM := parityProjectPOM
+			if test.sharedDirectLeaf {
+				projectPOM = strings.Replace(projectPOM, "</dependencies>", "<dependency><groupId>fixture</groupId><artifactId>leaf</artifactId><version>2</version></dependency></dependencies>", 1)
+			}
 			if test.manifestRepository {
 				projectPOM = strings.Replace(projectPOM, "</project>", "<repositories><repository><url>"+manifestServer.URL+"</url></repository></repositories></project>", 1)
 			}
@@ -279,7 +285,11 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 			if test.wantNodes != 0 {
 				wantNodes = test.wantNodes
 			}
-			if got := parityGraph(sdkGraph); len(got) != 2*wantNodes-1 {
+			wantEdges := wantNodes - 1
+			if test.wantEdges != 0 {
+				wantEdges = test.wantEdges
+			}
+			if got := parityGraph(sdkGraph); len(got) != wantNodes+wantEdges {
 				t.Fatalf("incomplete graph: %v", got)
 			}
 		})
