@@ -31,7 +31,7 @@ The configuration file uses JSON syntax and supports the following top-level fie
   - `progress`: `Boolean` show the progress bar. Default: `true`.
   - `dev`: `Boolean` keep development dependencies. Default: `true`.
   - `tls`: `Boolean` enable TLS certificate verification. Default: `false`.
-  - `proxy`: `String` HTTP proxy address. Default: empty.
+  - `proxy`: `String` explicit HTTP, HTTPS, SOCKS5 or SOCKS5H proxy address. A nonempty value takes precedence over environment proxies. Empty means no override: built-in HTTP requests use the standard `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` behavior. CLI and SDK use the same client policy; SDK tasks do not modify the process environment. `offline` blocks built-in requests regardless of proxy settings.
   - `ignore`: `Array<String>` path rules ignored during scanning. Default: empty. OpenSCA only reads these rules from the current configuration file and does not automatically load the project's `.gitignore`. The syntax is compatible with common `.gitignore` rules, including directory matches, wildcards, and `!` negation.
 - `repo`: `Object` component repository settings for Maven, npm, and Composer.
 - `origin`: `Object` vulnerability database settings.

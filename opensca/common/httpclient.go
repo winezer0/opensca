@@ -19,9 +19,11 @@ func (t offlineTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // NewHTTPClient creates an independently owned client without changing globals.
-// An empty proxy disables proxy routing; offline blocks requests before dialing.
+// A nonempty proxy overrides the standard environment routing. An empty proxy
+// leaves that routing unchanged; offline blocks requests before dialing.
 func NewHTTPClient(proxy string, verifyTLS, offline bool) (*http.Client, error) {
 	transport := &http.Transport{
+		Proxy:        http.ProxyFromEnvironment,
 		DialContext:  (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		MaxIdleConns: 50, MaxConnsPerHost: 50, MaxIdleConnsPerHost: 50,
 		IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second,

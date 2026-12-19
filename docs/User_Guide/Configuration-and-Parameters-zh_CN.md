@@ -35,7 +35,7 @@
   - `progress`: `Boolean` 是否显示进度条, 默认为 `true`
   - `dev`: `Boolean` 是否保留开发组件, 默认为 `true`
   - `tls`: `Boolean` 开启 TLS 证书验证, 默认为 `false`
-  - `proxy`: `String` 代理地址, 默认为空
+  - `proxy`: `String` 显式 HTTP、HTTPS、SOCKS5 或 SOCKS5H 代理地址，非空时优先于环境代理。空值表示不覆盖，内置 HTTP 请求保留标准 `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` 行为。CLI 与 SDK 使用相同客户端策略，SDK 任务不修改进程环境；`offline` 仍会禁止内置网络请求。
   - `ignore`: `Array<String>` 扫描时忽略的路径规则, 默认为空。仅读取当前配置文件中的规则, 不会自动读取项目 `.gitignore`; 规则语法兼容常用 `.gitignore` 写法, 包括目录匹配、通配符和 `!` 反选
 - `repo`: `Object` 组件仓库配置
   - `maven`: `Array` maven 镜像/私服仓库配置
