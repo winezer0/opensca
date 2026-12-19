@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/cmd/detail"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
@@ -17,9 +16,6 @@ func component(name string) *detail.DepDetailGraph {
 }
 
 func TestCycloneDXProjectAndAnonymousNodes(t *testing.T) {
-	before := config.Conf().IncludeProject
-	t.Cleanup(func() { config.Conf().IncludeProject = before })
-	config.Conf().IncludeProject = false
 	root, module, lib := component("root"), component("module"), component("lib")
 	root.Project = true
 	module.Project = true
@@ -59,19 +55,14 @@ func TestCycloneDXProjectAndAnonymousNodes(t *testing.T) {
 		}
 	}
 	for _, c := range *bom.Components {
-		if c.Name == "module" && c.PackageURL != "" {
-			t.Fatal("project unexpectedly matchable")
+		if c.Name == "module" && c.PackageURL == "" {
+			t.Fatal("project identity lost")
 		}
 		if c.Name == "lib" && c.PackageURL == "" {
 			t.Fatal("external dependency PURL lost")
 		}
 	}
-	config.Conf().IncludeProject = true
-	for _, c := range *CycloneDXBOM(root).Components {
-		if c.Name == "module" && c.PackageURL == "" {
-			t.Fatal("include-project ignored")
-		}
-	}
+
 }
 
 func TestCycloneDXAnonymousRootKeepsDirectDependency(t *testing.T) {
@@ -80,24 +71,10 @@ func TestCycloneDXAnonymousRootKeepsDirectDependency(t *testing.T) {
 	root.Children = []*detail.DepDetailGraph{direct}
 
 	bom := CycloneDXBOM(root)
-	if bom.Metadata == nil || bom.Metadata.Component == nil {
-		t.Fatal("anonymous project root missing metadata component")
+	if bom.Metadata != nil || len(*bom.Components) != 1 || (*bom.Components)[0].PackageURL != direct.Purl() {
+		t.Fatal("anonymous container changed the direct dependency inventory")
 	}
-	if bom.Metadata.Component.Name != "scanned-project" {
-		t.Fatalf("anonymous project name = %q, want scanned-project", bom.Metadata.Component.Name)
-	}
-	found := false
-	for _, dependency := range *bom.Dependencies {
-		if dependency.Ref != bom.Metadata.Component.BOMRef {
-			continue
-		}
-		for _, child := range *dependency.Dependencies {
-			found = found || child == ComponentRef(direct)
-		}
-	}
-	if !found {
-		t.Fatal("anonymous project root lost its direct dependency")
-	}
+
 }
 
 func TestCycloneDXPreservesKnownDirectness(t *testing.T) {
@@ -130,7 +107,7 @@ func TestCycloneDXPreservesKnownDirectness(t *testing.T) {
 			continue
 		}
 		for _, property := range *component.Properties {
-			if property.Name == "tanspec:direct" {
+			if property.Name == model.CycloneDXDirectProperty {
 				properties[component.Name] = property.Value
 			}
 		}

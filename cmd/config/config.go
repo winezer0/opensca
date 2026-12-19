@@ -25,7 +25,6 @@ type Config struct {
 	CacheDir         string              `json:"cache_dir"`
 	Java             java.Config         `json:"java"`
 	DependenciesOnly bool                `json:"deps_only"`
-	IncludeProject   bool                `json:"include_project"`
 	Optional         OptionalConfig      `json:"optional"`
 	Repo             common.Repositories `json:"repo"`
 	Origin           OriginConfig        `json:"origin"`

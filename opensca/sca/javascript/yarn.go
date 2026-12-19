@@ -79,7 +79,7 @@ func ParseYarnLock(file *model.File) map[string]*YarnLock {
 // ParsePackageJsonWithYarnLock 借助yarn.lock文件解析pacakge.json
 func ParsePackageJsonWithYarnLock(pkgjson *PackageJson, yarnlock map[string]*YarnLock) *model.DepGraph {
 
-	root := &model.DepGraph{Name: pkgjson.Name, Version: pkgjson.Version, Path: pkgjson.File.Relpath()}
+	root := &model.DepGraph{Name: pkgjson.Name, Version: pkgjson.Version, Path: pkgjson.File.Relpath(), Project: true}
 
 	_dep := _depSet().LoadOrStore
 

@@ -250,6 +250,9 @@ func TestYarnLockfileWithManifestIsNotOrphan(t *testing.T) {
 	if len(graphs) != 1 || len(diagnostics.List()) != 0 {
 		t.Fatalf("graphs=%d diagnostics=%v, want a graph without orphan diagnostics", len(graphs), diagnostics.List())
 	}
+	if !graphs[0].Project || graphs[0].Name != "demo" || graphs[0].Version != "1.0.0" {
+		t.Fatalf("manifest project role or identity lost: %+v", graphs[0])
+	}
 }
 
 func TestEmptyLockfile(t *testing.T) {

@@ -32,7 +32,7 @@ This README describes the current implementation in this repository. **[Added], 
 | [Fixed] | Static Maven parsing | Gaps in parent POM, local resolution, and profile activation | Improves local repository resolution, parent paths and versions, and profile conditions; reports incomplete resolution. See limitations below |
 | [Fixed] | npm lockfiles | Standalone lockfiles could produce no dependencies; nested graphs could lose edges | Supports standalone `package-lock.json` v1/v2/v3, nested versions, workspaces, and development/runtime relationships |
 | [Fixed] | Go module selection and classification | Historical `go.sum` versions mixed into current dependencies, vendor manifests scanned again, and indirectness was lost | Static resolution prefers `vendor/modules.txt`, then `go.mod`, with `go.sum` only as fallback; parses `// indirect` and preserves classification through `replace`, while fixing single-line statements and `+incompatible` versions |
-| [Fixed] | CycloneDX | Duplicate components, inconsistent references or edges, and no explicit direct-dependency marker | Stable references, deduplicated components, and dependency relationships; known directness is exported as the `tanspec:direct` property; project nodes stay out of `components` unless `-include-project` is set |
+| [Fixed] | CycloneDX | Anonymous containers confused with real modules; module identities lost | Real modules retain PURLs and dependency edges; `opensca:project` marks project modules and `opensca:direct` preserves known directness. Anonymous containers are omitted. |
 | [Fixed] | SPDX / PURL | Invalid document fields, references, dependency relationships, or package identities | Repairs SPDX JSON and tag-value documents, exports `DEPENDS_ON` relationships, and centralizes PURL generation; diagnoses unknown ecosystems and unresolved versions |
 | [Changed] | SBOM input | Directory scans could count existing SBOMs again | Directory scans exclude SBOMs by default; individual files can be detected automatically or imported explicitly with `-input-type sbom` |
 | [Added] | Completeness diagnostics | Fallbacks, skips, and unresolved dependencies were less visible | Reports diagnostics and distinguishes success, failure, and incomplete results; an exported SBOM does not establish completeness or absence of vulnerabilities |
@@ -169,7 +169,6 @@ JSON / MySQL / SQLite vulnerability sources and cloud configuration remain avail
 | `-dynamic off\|auto\|on` | [Added] | Independently control external builds; default `off` |
 | `-deps-only` | [Changed] | Skip vulnerability lookup and SaaS upload |
 | `-input-type auto\|project\|sbom` | [Added] | Automatic detection by default; directory scans exclude SBOMs |
-| `-include-project` | [Added] | Add project modules to CycloneDX `components` |
 | `-maven-repo PATH` | [Added] | Maven local repository |
 | `-maven-settings FILE` | [Added] | Maven settings read by static resolution |
 | `-maven-command PATH` | [Added] | Maven executable for dynamic resolution |
@@ -319,3 +318,7 @@ go test . -run '^(TestOSVCompatibility|TestPackageLockSBOMOSV)$' -count=1
 Without `OSV_SCANNER`, the second command skips external consumer checks while still testing local dependency and output assertions. See the [compatibility notes (Chinese)](OSV兼容输出与测试说明.md) and [NuGet restore test](nuget_restore_test.go) for external OSV checks and live NuGet restore validation.
 
 Report issues in [this repository](https://github.com/winezer0/opensca/issues), including the version, command, input manifest, and diagnostics, after removing credentials. We acknowledge the upstream project and its contributors. This project retains the [Apache-2.0](LICENSE) license.
+
+### CycloneDX v3.1.9 contract
+
+Anonymous scan containers are omitted. Real project modules retain PURLs and carry `opensca:project=true`. A named root project occupies `metadata.component`; other modules occupy `components`, preserving module and dependency edges. Application type alone does not imply project ownership. Known directness and version evidence use `opensca:direct`, `opensca:declared-version`, and `opensca:version-source`. The `-include-project` / `include_project` option and `tanspec:*` output are removed. Consumers decide audit scope from explicit roles, without destroying identities. This export contract change has no legacy compatibility layer.

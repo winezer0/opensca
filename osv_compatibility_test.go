@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 // Dependency resolution always runs; external OSV consumer checks are opt-in.
@@ -406,8 +408,9 @@ snapshots:
 		var exported struct {
 			Components []struct {
 				Name, Type string
-				Ref        string `json:"bom-ref"`
-				PURL       string `json:"purl"`
+				Ref        string                         `json:"bom-ref"`
+				PURL       string                         `json:"purl"`
+				Properties []struct{ Name, Value string } `json:"properties"`
 			} `json:"components"`
 			Dependencies []struct {
 				Ref       string
@@ -425,8 +428,12 @@ snapshots:
 			}
 			if c.Name == "app" && c.Type == "application" {
 				appRef = c.Ref
-				if c.PURL != "" {
-					t.Fatalf("local workspace received a registry PURL: %s", data)
+				project := false
+				for _, property := range c.Properties {
+					project = project || property.Name == model.CycloneDXProjectProperty && property.Value == "true"
+				}
+				if c.PURL != "pkg:npm/%40local/app@1.0.0" || !project {
+					t.Fatalf("local workspace identity or explicit project role lost: %s", data)
 				}
 			}
 		}

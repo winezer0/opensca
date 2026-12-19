@@ -58,6 +58,7 @@ func TestSharedGraphExportsAndStatistics(t *testing.T) {
 
 func TestSharedComponentKeepsAnyDirectEvidence(t *testing.T) {
 	root := component("root")
+	root.Project = true
 	first, second := component("shared"), component("shared")
 	first.DirectKnown = true
 	second.DirectKnown, second.Direct = true, true
@@ -67,7 +68,7 @@ func TestSharedComponentKeepsAnyDirectEvidence(t *testing.T) {
 		t.Fatal("shared component duplicated")
 	}
 	for _, property := range *(*bom.Components)[0].Properties {
-		if property.Name == directDependencyProperty && property.Value == "true" {
+		if property.Name == model.CycloneDXDirectProperty && property.Value == "true" {
 			return
 		}
 	}

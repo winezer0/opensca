@@ -23,7 +23,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
 )
 
-var version = "3.1.8"
+var version = "3.1.9"
 
 const (
 	scanExitComplete = 0
@@ -202,7 +202,6 @@ func args() error {
 	flag.StringVar(&profiles, "profiles", "", "comma-separated Maven profiles; prefix ! to disable")
 	flag.StringVar(&cfg.Java.JDK, "java-version", cfg.Java.JDK, "JDK version used for profile activation")
 	flag.BoolVar(&cfg.DependenciesOnly, "deps-only", cfg.DependenciesOnly, "resolve dependencies and export reports without vulnerability lookup")
-	flag.BoolVar(&cfg.IncludeProject, "include-project", cfg.IncludeProject, "include project module PURLs in CycloneDX components")
 	// flag.StringVar(&cfg.Optional.Proxy, "proxy", "", "set global proxy for http requests, eg: http://127.0.0.1:7890")
 	flag.Parse()
 

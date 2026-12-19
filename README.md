@@ -32,7 +32,7 @@
 | 【修复】 | Maven 静态解析 | 父 POM、本地解析及 profile 激活存在缺漏 | 补充本地仓库解析、父 POM 路径和版本处理、profile 条件判断；无法完整解析时保留诊断，见下方限制 |
 | 【修复】 | npm 锁文件 | 单独输入锁文件可能无结果，嵌套依赖图可能丢失 | 支持无 `package.json` 的 `package-lock.json` v1/v2/v3，保留嵌套多版本、workspace 及开发/运行时依赖关系 |
 | 【修复】 | Go 依赖选择与分类 | 将 `go.sum` 的历史版本混入当前依赖，重复扫描 vendor 内清单，未保留间接依赖标记 | 静态解析优先 `vendor/modules.txt`，其次 `go.mod`，`go.sum` 仅兜底；解析 `// indirect` 并在 `replace` 后保留分类，修复单行语句及 `+incompatible` 版本处理 |
-| 【修复】 | CycloneDX | 组件重复、引用与依赖边不一致，未导出明确的直接依赖标记 | 稳定引用、组件和边去重并保留依赖关系；已知直接性通过 `tanspec:direct` 属性导出；工程节点默认不列入 `components`，可用 `-include-project` 加入 |
+| 【修复】 | CycloneDX | 匿名容器与真实模块混淆、模块身份丢失 | 真实模块保留 PURL 与依赖边；`opensca:project` 标记工程模块，`opensca:direct` 保留已知直接性；省略匿名容器 |
 | 【修复】 | SPDX / PURL | 文档字段、包引用、依赖关系或包身份可能不被消费者接受 | 修复 SPDX JSON 与 tag-value 文档，导出 `DEPENDS_ON` 关系并统一 PURL 生成；无法确定生态或具体版本时报告诊断 |
 | 【修改】 | SBOM 输入 | 扫描目录可能把已有 SBOM 再算一次 | 默认目录扫描排除 SBOM；单文件输入可自动识别，也可用 `-input-type sbom` 显式导入 |
 | 【新增】 | 完整性诊断 | 降级、跳过和未解析依赖不够直观 | 报告记录诊断，CLI 区分成功、失败和不完整；不能把“输出了 SBOM”视为“完整解析或无漏洞” |
@@ -169,7 +169,6 @@ osv-scanner scan source --lockfile bom.cdx.json --format json --output-file osv-
 | `-dynamic off\|auto\|on` | 【新增】 | 独立控制外部构建，默认 `off` |
 | `-deps-only` | 【变更】 | 跳过漏洞查询与 SaaS 上传 |
 | `-input-type auto\|project\|sbom` | 【新增】 | 默认自动识别，目录默认排除 SBOM |
-| `-include-project` | 【新增】 | 将工程模块也加入 CycloneDX `components` |
 | `-maven-repo PATH` | 【新增】 | Maven 本地仓库 |
 | `-maven-settings FILE` | 【新增】 | 静态解析读取的 Maven settings 文件 |
 | `-maven-command PATH` | 【新增】 | 动态解析使用的 Maven 可执行文件 |
@@ -280,3 +279,7 @@ go test . -run '^(TestOSVCompatibility|TestPackageLockSBOMOSV)$' -count=1
 第二条命令未设置 `OSV_SCANNER` 时会跳过外部消费者检查，仍验证本地依赖与输出断言；外部 OSV 检查和实际 NuGet restore 验证方式见[兼容性测试说明](OSV兼容输出与测试说明.md)及 [NuGet restore 测试](nuget_restore_test.go)。
 
 问题反馈请到[本仓库 Issues](https://github.com/winezer0/opensca/issues)，附版本、命令、输入清单和诊断信息，提交前移除凭据。原项目及贡献者的工作在此致谢；本项目沿用 [Apache-2.0](LICENSE) 许可证。
+
+### CycloneDX v3.1.9 契约
+
+匿名扫描容器不导出为项目；真实模块始终保留 PURL，并通过 `opensca:project=true` 标识。命名根工程放在 `metadata.component`，其余模块放在 `components`，保留真实模块边。应用类型本身不代表工程模块。直接性与版本证据使用 `opensca:direct`、`opensca:declared-version`、`opensca:version-source`。删除 `-include-project` / `include_project`，不再输出 `tanspec:*`。消费方按模块角色确定审计范围，不删除身份信息。本次变更不增加旧协议兼容层。

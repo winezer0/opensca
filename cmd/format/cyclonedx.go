@@ -9,12 +9,9 @@ import (
 	"strings"
 
 	"github.com/CycloneDX/cyclonedx-go"
-	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/cmd/detail"
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
-
-const directDependencyProperty = "tanspec:direct"
 
 // ComponentRef is stable across scans, including components without a PURL.
 func ComponentRef(n *detail.DepDetailGraph) string {
@@ -36,16 +33,17 @@ func CycloneDXBOM(dep *detail.DepDetailGraph) *cyclonedx.BOM {
 	}
 	rootRef := ComponentRef(dep)
 	direct, directKnown := map[string]bool{}, map[string]bool{}
+	projects := map[string]bool{}
 	for _, n := range dependencyGraphNodes(dep) {
 		ref := ComponentRef(n)
 		direct[ref] = direct[ref] || n.Direct
 		directKnown[ref] = directKnown[ref] || n.DirectKnown
+		projects[ref] = projects[ref] || n.Project
 	}
-	rootName := dep.Name
-	if rootName == "" {
-		rootName = "scanned-project"
+	if dep.Name != "" && dep.Project {
+		root := cycloneDXComponent(dep, direct, directKnown, true)
+		bom.Metadata = &cyclonedx.Metadata{Component: &root}
 	}
-	bom.Metadata = &cyclonedx.Metadata{Component: &cyclonedx.Component{BOMRef: rootRef, Type: cyclonedx.ComponentTypeApplication, Name: rootName, Version: dep.Version, PackageURL: dep.Purl()}}
 	visited := map[*detail.DepDetailGraph]bool{}
 	dep.ForEach(func(n *detail.DepDetailGraph) bool {
 		if visited[n] {
@@ -56,26 +54,10 @@ func CycloneDXBOM(dep *detail.DepDetailGraph) *cyclonedx.BOM {
 		if (n == dep || n.Name != "") && edges[ref] == nil {
 			edges[ref] = map[string]bool{}
 		}
-		if n != dep && ref != rootRef && !seen[ref] && n.Name != "" {
+		isMetadata := bom.Metadata != nil && ref == rootRef
+		if !isMetadata && !seen[ref] && n.Name != "" {
 			seen[ref] = true
-			typ := cyclonedx.ComponentTypeLibrary
-			if n.Project {
-				typ = cyclonedx.ComponentTypeApplication
-			}
-			purl := n.Purl()
-			if purl == "" && n.Version == "" && !n.Project {
-				purl = model.VersionlessPurl(n.Vendor, n.Name, model.Language(n.Language))
-			}
-			if n.Project && !config.Conf().IncludeProject {
-				purl = ""
-			}
-			component := cyclonedx.Component{BOMRef: ref, Type: typ, Group: n.Vendor, Name: n.Name[strings.LastIndex(n.Name, "/")+1:], Version: n.Version, PackageURL: purl}
-			properties := []cyclonedx.Property{{Name: "tanspec:version-source", Value: n.VersionSource}, {Name: "tanspec:declared-version", Value: n.DeclaredVersion}}
-			component.Properties = &properties
-			if directKnown[ref] {
-				properties = append(properties, cyclonedx.Property{Name: directDependencyProperty, Value: strconv.FormatBool(direct[ref])})
-			}
-			components = append(components, component)
+			components = append(components, cycloneDXComponent(n, direct, directKnown, projects[ref]))
 		}
 		return true
 	})
@@ -89,7 +71,10 @@ func CycloneDXBOM(dep *detail.DepDetailGraph) *cyclonedx.BOM {
 		}
 		edges[parentRef][childRef] = true
 	}
-	valid := map[string]bool{rootRef: true}
+	valid := map[string]bool{}
+	if bom.Metadata != nil {
+		valid[rootRef] = true
+	}
 	for _, c := range components {
 		valid[c.BOMRef] = true
 	}
@@ -114,6 +99,29 @@ func CycloneDXBOM(dep *detail.DepDetailGraph) *cyclonedx.BOM {
 	sort.Slice(components, func(i, j int) bool { return components[i].BOMRef < components[j].BOMRef })
 	bom.Components, bom.Dependencies = &components, &dependencies
 	return bom
+}
+
+func cycloneDXComponent(n *detail.DepDetailGraph, direct, known map[string]bool, project bool) cyclonedx.Component {
+	typ := cyclonedx.ComponentTypeLibrary
+	if project {
+		typ = cyclonedx.ComponentTypeApplication
+	}
+	purl := n.Purl()
+	if purl == "" && n.Version == "" {
+		purl = model.VersionlessPurl(n.Vendor, n.Name, model.Language(n.Language))
+	}
+	properties := []cyclonedx.Property{
+		{Name: model.CycloneDXVersionSourceProperty, Value: n.VersionSource},
+		{Name: model.CycloneDXDeclaredVersionProperty, Value: n.DeclaredVersion},
+	}
+	if project {
+		properties = append(properties, cyclonedx.Property{Name: model.CycloneDXProjectProperty, Value: strconv.FormatBool(true)})
+	}
+	ref := ComponentRef(n)
+	if known[ref] {
+		properties = append(properties, cyclonedx.Property{Name: model.CycloneDXDirectProperty, Value: strconv.FormatBool(direct[ref])})
+	}
+	return cyclonedx.Component{BOMRef: ref, Type: typ, Group: n.Vendor, Name: n.Name[strings.LastIndex(n.Name, "/")+1:], Version: n.Version, PackageURL: purl, Properties: &properties}
 }
 
 func cyclonedxbom(dep *detail.DepDetailGraph) *cyclonedx.BOM { return CycloneDXBOM(dep) }
