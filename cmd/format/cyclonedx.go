@@ -132,9 +132,6 @@ func reportBOM(report Report) *cyclonedx.BOM {
 	for _, issue := range report.TaskInfo.Diagnostics {
 		props = append(props, cyclonedx.Property{Name: "opensca:diagnostic", Value: issue})
 	}
-	for _, issue := range report.DepDetailGraph.Issues {
-		props = append(props, cyclonedx.Property{Name: "opensca:diagnostic", Value: issue})
-	}
 	if report.TaskInfo.ErrorString != "" {
 		props = append(props, cyclonedx.Property{Name: "opensca:error", Value: report.TaskInfo.ErrorString})
 	}

@@ -50,6 +50,8 @@ type TaskArg struct {
 }
 
 type TaskResult struct {
+	// Diagnostics contains sorted, unique task and graph-node issues.
+	// A nonempty list means coverage may be incomplete even if Error is nil.
 	Diagnostics []string
 	// Arg contains the normalized task arguments.
 	Arg *TaskArg
@@ -94,6 +96,22 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 	ctx = taskCtx
 	arg.Config = settings.From(ctx)
 	ctx, diagnostics := model.WithDiagnostics(ctx)
+	if arg.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(arg.Timeout)*time.Second)
+		defer cancel()
+	}
+	// Finalize before releasing the task context; cleanup cancellation is not a
+	// scan failure. Install this before catalog setup so early errors also finish.
+	defer func() {
+		diagnostics.AddGraphs(result.Deps...)
+		result.Diagnostics = diagnostics.List()
+		if ctx.Err() != nil {
+			result.Error = ctx.Err()
+		}
+		result.End = time.Now()
+		result.Arg = arg
+	}()
 	var resultMu sync.Mutex
 	var directory versionaudit.Directory
 	if arg.VersionDirectory != nil {
@@ -113,29 +131,12 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 			return
 		}
 	}
-	defer func() {
-		result.Diagnostics = diagnostics.List()
-		if ctx.Err() != nil {
-			result.Error = ctx.Err()
-		}
-		result.End = time.Now()
-		result.Arg = arg
-	}()
-
 	if arg.ExtractFileFilter == nil {
 		arg.ExtractFileFilter = filter.CompressFile
 	}
 
 	if arg.Name == "" {
 		arg.Name = filepath.Base(arg.DataOrigin)
-	}
-
-	if arg.Timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(arg.Timeout)*time.Second)
-		if cancel != nil {
-			defer cancel()
-		}
 	}
 
 	if len(arg.Sca) == 0 {

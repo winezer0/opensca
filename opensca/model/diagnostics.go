@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -18,11 +19,38 @@ func WithDiagnostics(ctx context.Context) (context.Context, *Diagnostics) {
 }
 func AddDiagnostic(ctx context.Context, issue string) {
 	if d, ok := ctx.Value(diagnosticsKey{}).(*Diagnostics); ok {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		d.issues[issue] = true
+		d.add(issue)
 	}
 }
+
+// AddGraphs includes node issues in the task diagnostics without changing graphs.
+// Shared nodes and cycles are visited once; List returns sorted, unique issues.
+// Call after graph producers have stopped mutating the supplied graphs.
+func (d *Diagnostics) AddGraphs(roots ...*DepGraph) {
+	visited := make(map[*DepGraph]bool)
+	for _, root := range roots {
+		root.ForEachNode(func(_, node *DepGraph) bool {
+			if node == nil || visited[node] {
+				return false
+			}
+			visited[node] = true
+			d.add(node.Issues...)
+			return true
+		})
+	}
+}
+
+func (d *Diagnostics) add(issues ...string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, issue := range issues {
+		if strings.TrimSpace(issue) != "" {
+			d.issues[issue] = true
+		}
+	}
+}
+
+// List returns an independent, sorted snapshot of the nonempty task diagnostics.
 func (d *Diagnostics) List() []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()

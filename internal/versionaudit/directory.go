@@ -18,6 +18,7 @@ import (
 )
 
 const maxDirectoryBytes = 16 << 20
+const directoryRequestTimeout = 10 * time.Second
 
 // CachedDirectory reads reusable metadata before making a bounded registry
 // request. Offline prevents HTTP requests but still permits cached metadata.
@@ -52,7 +53,7 @@ func (d *CachedDirectory) Versions(ctx context.Context, pkg Package) ([]string, 
 	}
 	client := d.Client
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = &http.Client{}
 	}
 	data, err := readDirectory(ctx, client, endpoint)
 	if err != nil {
@@ -280,6 +281,9 @@ func decodeDirectory(kind string, data []byte) ([]string, error) {
 
 // readDirectory enforces the same transport limits for catalogs and discovery.
 func readDirectory(ctx context.Context, client *http.Client, endpoint string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, directoryRequestTimeout)
+	defer cancel()
+
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("invalid registry request")

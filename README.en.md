@@ -245,6 +245,17 @@ enabled by default; explicit TLS opt-out uses `common.ExecutionOptions.TLSVerify
 as a `*bool`. Empty repository lists use the same parser-owned defaults. A failed
 proxy never enables direct fallback.
 
+Each repository metadata attempt has a 30-second deadline; each published-version
+directory request has a 10-second deadline, including response headers and body
+reads. Attempt expiry permits repository fallback; task cancellation or expiry
+stops further attempts. These deadlines do not cap source archive downloads and
+do not mutate caller-owned HTTP clients.
+
+`TaskResult.Diagnostics` contains sorted, unique task and graph-node issues.
+Nonempty diagnostics indicate potentially incomplete coverage even when `Error`
+is nil. CLI and embedded callers consume this field directly. Node `Issues`
+remain available as evidence and must not be aggregated a second time.
+
 This directly changes the existing API without compatibility adapters:
 `TaskArg.CacheDir` moves to `TaskArg.Config.CacheDir`; global repository registration
 and `SetOffline` are removed. POM readers and `cache.Path` take a context. Custom

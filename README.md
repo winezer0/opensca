@@ -249,6 +249,10 @@ result := opensca.RunTask(ctx, &opensca.TaskArg{
 })
 ```
 
+仓库元数据每次尝试最多 30 秒，版本目录每次请求最多 10 秒，均包含等待响应头和读取响应体。单次仓库超时可继续回退；任务取消或整体超时则停止后续尝试。这些期限不限制源码归档下载的总时长，也不会修改调用方的 HTTP 客户端。
+
+`TaskResult.Diagnostics` 统一包含任务诊断与节点问题，排序、去重后返回；即使 `Error == nil`，有诊断也表示解析覆盖可能不完整。CLI 和嵌入式调用方直接消费此字段，节点 `Issues` 仍保留用于定位原因，无需再次汇总。
+
 包路径为 `github.com/winezer0/opensca/v3/opensca`、其下的 `settings` 和 `common`。`dynamic=off` 禁止外部构建命令，允许下载传递依赖元数据；`offline=true` 同时禁止内置网络请求和动态构建。未指定 `tls` 时默认验证证书，显式关闭使用 `ExecutionOptions.TLSVerify` 的 `*bool` 值。空仓库列表使用解析器提供的默认顺序，CLI 和 SDK 一致；代理失效不会自动直连。
 
 原接口直接调整：`TaskArg.CacheDir` 移至 `TaskArg.Config.CacheDir`，SDK 不再读取 CLI 全局配置。全局仓库注册及 `SetOffline` 已删除；`ReadPom`、`ReadPomAt`、`cache.Path` 接收上下文。自定义数据源注册返回任务上下文，回调也接收上下文。直接调用解析器时先用 `settings.Assemble` 装配，在全部工作结束后释放资源；`RunTask` 自动完成这些工作。自定义回调须遵守传入的上下文和网络策略。

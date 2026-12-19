@@ -309,9 +309,6 @@ func taskReport(r opensca.TaskResult) format.Report {
 	}
 	report.DepDetailGraph = detail.NewDepDetailGraph(root)
 	report.ForEach(func(n *detail.DepDetailGraph) bool {
-		for _, issue := range n.Issues {
-			report.TaskInfo.Diagnostics = append(report.TaskInfo.Diagnostics, issue)
-		}
 		if n.Name != "" && !n.Project && n.Purl() == "" {
 			// Keep identity warnings separate from parser coverage diagnostics.
 			logs.Warn("component has no valid PURL: " + n.Name + "@" + n.Version)

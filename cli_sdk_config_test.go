@@ -23,7 +23,6 @@ import (
 	"github.com/winezer0/opensca/v3/cmd/detail"
 	"github.com/winezer0/opensca/v3/opensca"
 	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
 	"github.com/winezer0/opensca/v3/opensca/settings"
 )
@@ -72,10 +71,11 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 	t.Setenv("SCA_VERSION_DIRECTORY_OFFLINE", "true")
 
 	var repositoryCalls, rejectedAuth, proxyCalls atomic.Int32
+	libraryPOM := parityLibraryPOM
 	servePOM := func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/fixture/library/1/library-1.pom":
-			fmt.Fprint(w, parityLibraryPOM)
+			fmt.Fprint(w, libraryPOM)
 		case "/fixture/leaf/2/leaf-2.pom":
 			fmt.Fprint(w, parityLeafPOM)
 		default:
@@ -118,8 +118,11 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 		wantRepository, wantProxy int32
 		mode                      common.DynamicMode
 		wantNodes                 int
+		libraryPOM                string
 	}{
 		{name: "network enabled with builds off", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2},
+		{name: "node issues are task diagnostics", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2, wantPartial: true, wantNodes: 3,
+			libraryPOM: strings.Replace(parityLibraryPOM, "</project>", `<profiles><profile><id>external-file</id><activation><file><exists>marker</exists></file></activation></profile></profiles></project>`, 1)},
 		{name: "HTTP error fallback", repos: []common.RepoConfig{{Url: failed.URL}, trustedRepo}, wantRepository: 2},
 		{name: "invalid POM fallback", repos: []common.RepoConfig{{Url: invalid.URL}, trustedRepo}, wantRepository: 2},
 		{name: "malformed URL fallback", repos: []common.RepoConfig{{Url: "http://[bad"}, trustedRepo}, wantRepository: 2},
@@ -137,6 +140,10 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 		{name: "offline overrides enabled builds", repos: []common.RepoConfig{trustedRepo}, mode: common.DynamicOn, offline: true, wantPartial: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			libraryPOM = parityLibraryPOM
+			if test.libraryPOM != "" {
+				libraryPOM = test.libraryPOM
+			}
 			project := t.TempDir()
 			if err := os.WriteFile(filepath.Join(project, "pom.xml"), []byte(parityProjectPOM), 0600); err != nil {
 				t.Fatal(err)
@@ -169,7 +176,6 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 			checkRequests()
 			sdkGraph := detail.NewDepDetailGraph(result.Deps[0])
 			sdkDiagnostics := append([]string(nil), result.Diagnostics...)
-			result.Deps[0].ForEachNode(func(_, n *model.DepGraph) bool { sdkDiagnostics = append(sdkDiagnostics, n.Issues...); return true })
 			if (len(sdkDiagnostics) > 0) != test.wantPartial {
 				t.Fatalf("SDK diagnostics=%v", sdkDiagnostics)
 			}
@@ -225,8 +231,6 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 			if got, want := parityGraph(&cliGraph), parityGraph(sdkGraph); !reflect.DeepEqual(got, want) {
 				t.Fatalf("CLI=%v\nSDK=%v", got, want)
 			}
-			sort.Strings(sdkDiagnostics)
-			sort.Strings(report.TaskInfo.Diagnostics)
 			if strings.Join(sdkDiagnostics, "\n") != strings.Join(report.TaskInfo.Diagnostics, "\n") {
 				t.Fatalf("CLI diagnostics=%v SDK=%v", report.TaskInfo.Diagnostics, sdkDiagnostics)
 			}

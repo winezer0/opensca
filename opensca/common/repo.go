@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/winezer0/opensca/v3/opensca/logs"
 )
@@ -29,6 +30,8 @@ func TrimRepo(repos ...RepoConfig) []RepoConfig {
 // DownloadUrlFromRepos tries repositories in order until consume accepts a response.
 // HTTP, URL, transport and consumer errors permit fallback. Cancellation stops
 // further attempts. The response body is closed before the next repository is tried.
+// Each attempt has a 30-second deadline covering headers and body consumption;
+// attempt expiry permits fallback, while parent cancellation stops the sequence.
 // Nil ctx uses Background; nil client uses HttpDownloadClient. No client is mutated.
 func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repos ...RepoConfig) bool {
 	if ctx == nil {
@@ -56,8 +59,12 @@ func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string
 }
 
 const repositoryStatusError = "repository returned HTTP %d: %s"
+const repositoryAttemptTimeout = 30 * time.Second
 
 func consumeRepository(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) error {
+	ctx, cancel := context.WithTimeout(ctx, repositoryAttemptTimeout)
+	defer cancel()
+
 	address := fmt.Sprintf("%s/%s", strings.TrimRight(repo.Url, "/"), strings.TrimLeft(route, "/"))
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
@@ -84,7 +91,9 @@ func consumeRepository(ctx context.Context, client *http.Client, route string, c
 		return err
 	}
 	if consume != nil {
-		return consume(repo, response.Body)
+		if err := consume(repo, response.Body); err != nil {
+			return err
+		}
 	}
-	return nil
+	return ctx.Err()
 }

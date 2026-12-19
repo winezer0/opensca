@@ -176,6 +176,20 @@ func TestCycloneDXMissingPURLDiagnostic(t *testing.T) {
 	}
 }
 
+func TestCycloneDXUsesTaskDiagnosticsWithoutReaggregatingNodes(t *testing.T) {
+	root := component("root")
+	root.Project = true
+	root.Issues = []string{"profile issue"}
+	bom := reportBOM(Report{DepDetailGraph: root, TaskInfo: TaskInfo{Diagnostics: []string{"profile issue"}}})
+	if bom.Properties == nil || len(*bom.Properties) != 1 {
+		t.Fatalf("diagnostics duplicated or lost: %v", bom.Properties)
+	}
+	property := (*bom.Properties)[0]
+	if property.Name != "opensca:diagnostic" || property.Value != "profile issue" {
+		t.Fatalf("unexpected diagnostic: %+v", property)
+	}
+}
+
 func TestCycloneDXGraphIdentity(t *testing.T) {
 	root, a, b, c1, c2 := component("root"), component("a"), component("b"), component("c"), component("c")
 	root.Project = true
