@@ -22,6 +22,10 @@ type configKey struct{}
 func WithConfig(ctx context.Context, cfg Config) context.Context {
 	cfg.Profiles = slices.Clone(cfg.Profiles)
 	cfg.Properties = maps.Clone(cfg.Properties)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithValue(ctx, javaEnvironmentKey{}, &javaEnvironment{probe: probeJavaVersion})
 	return context.WithValue(ctx, configKey{}, cfg)
 }
 

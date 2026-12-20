@@ -199,3 +199,9 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 - Reproduced forced activation of all profiles in Maven builds and omission of statically unknown OS conditions. Build mode now forwards only explicitly configured profile requests, including disables; Maven retains native implicit activation.
 - Static unknown JDK/OS/file conditions conservatively include the profile with diagnostics, as requested; known false conditions and explicit disables still exclude it. Inactive profile modules no longer reappear as standalone scan roots; independent projects and active shared modules remain. Both static and build entry paths select the same reactor candidates.
 - Java, settings and SDK package tests and Java vet passed. Added profile/default/disable/shared/independent module and unknown-AND-false regressions. Actual project Maven builds have not been run.
+
+
+## Task-local JDK discovery (2026-12-20)
+
+- Removed repeated java -version execution from individual Profile evaluations. WithConfig now owns a synchronized lazy environment snapshot; explicit JDK takes precedence, then JAVA_VERSION, then a bounded local command probe. Successful and failed probes are shared only within the task. New scan configurations get fresh state.
+- Java/settings/SDK package tests and Java vet passed. Concurrent probe-count, unavailable-JDK and nested-task isolation regressions passed; no race suite was requested or run.

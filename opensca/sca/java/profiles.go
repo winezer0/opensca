@@ -3,13 +3,11 @@ package java
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 )
 
 type Activation struct {
@@ -84,19 +82,7 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 func (p *Pom) matchesActivation(ctx context.Context, a Activation) bool {
 	conditions := []bool{}
 	if a.JDK != "" {
-		v := ConfigFrom(ctx).JDK
-		if v == "" {
-			v = os.Getenv("JAVA_VERSION")
-		}
-		if v == "" {
-			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			out, _ := exec.CommandContext(ctx, "java", "-version").CombinedOutput()
-			cancel()
-			match := regexp.MustCompile(`version "([^"]+)"`).FindSubmatch(out)
-			if len(match) == 2 {
-				v = string(match[1])
-			}
-		}
+		v := configuredJavaVersion(ctx)
 		if v == "" {
 			conditions = append(conditions, p.unknownActivation("profile JDK activation requires java.jdk or a local JDK"))
 		} else {
