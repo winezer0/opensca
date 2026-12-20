@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -43,5 +44,20 @@ func TestDependencyTreeExpandsSharedReferencesWithoutMutatingReport(t *testing.T
 	other := DepTree(report)
 	if other.GetRoot() == tree.GetRoot() || other.GetRoot().GetChildren()[0].GetChildren()[0].GetText() != lazyDependencyLabel {
 		t.Fatal("views share expansion state")
+	}
+}
+
+func TestDependencyTreeReportsDisplayLimitWithoutTruncatingReport(t *testing.T) {
+	root := &detail.DepDetailGraph{}
+	root.Name = "root"
+	for i := 0; i <= maxDependencyTreeOccurrences; i++ {
+		child := &detail.DepDetailGraph{}
+		child.Name = fmt.Sprint(i)
+		root.Children = append(root.Children, child)
+	}
+	tree := DepTree(format.Report{DepDetailGraph: root})
+	children := tree.GetRoot().GetChildren()
+	if len(children) != maxDependencyTreeOccurrences || children[len(children)-1].GetText() != limitedDependencyLabel || len(root.Children) != maxDependencyTreeOccurrences+1 {
+		t.Fatal("display limit was silent or changed the dependency report")
 	}
 }
