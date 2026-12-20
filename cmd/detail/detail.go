@@ -128,7 +128,7 @@ func (d *DepDetailGraph) RemoveDev() {
 	})
 }
 
-func (dep *DepDetailGraph) Purl() string {
+func (dep *Dep) Purl() string {
 	if dep.PackageURL != "" {
 		return model.CanonicalPurl(dep.PackageURL)
 	}
@@ -344,6 +344,9 @@ func (o *BaseOrigin) SearchVuln(deps []Dep) (vulns [][]*Vuln) {
 	vulns = make([][]*Vuln, len(deps))
 	for i, dep := range deps {
 		vulns[i] = []*Vuln{}
+		if dep.Version == "" || dep.Purl() == "" {
+			continue
+		}
 		for _, lanKey := range vulnLanguageKey(model.Language(dep.Language)) {
 			if vs, ok := o.data[lanKey][strings.ToLower(dep.Name)]; ok {
 				curVer := newVersion(dep.Version)

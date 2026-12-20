@@ -2,6 +2,22 @@ package model
 
 import "testing"
 
+func TestVersionlessQualifiedIdentity(t *testing.T) {
+	for _, classifier := range []string{"linux-x86_64", "osx-aarch_64"} {
+		want := "pkg:maven/g/a?classifier=" + classifier + "&type=test-jar"
+		if got := QualifiedPurl("g", "a", "", Lan_Java, "test-jar", classifier); got != want {
+			t.Fatalf("qualified identity = %q, want %q", got, want)
+		}
+		if got := CanonicalPurl(want); got != want {
+			t.Fatalf("canonical identity = %q", got)
+		}
+		vendor, name, version, language := ParsePurl(want)
+		if vendor != "g" || name != "a" || version != "" || language != Lan_Java {
+			t.Fatalf("parsed identity = %q %q %q %q", vendor, name, version, language)
+		}
+	}
+}
+
 func TestPurlIdentity(t *testing.T) {
 	for _, tc := range []struct {
 		vendor, name, version string

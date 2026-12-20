@@ -107,9 +107,6 @@ func cycloneDXComponent(n *detail.DepDetailGraph, direct, known map[string]bool,
 		typ = cyclonedx.ComponentTypeApplication
 	}
 	purl := n.Purl()
-	if purl == "" && n.Version == "" {
-		purl = model.VersionlessPurl(n.Vendor, n.Name, model.Language(n.Language))
-	}
 	properties := []cyclonedx.Property{
 		{Name: model.CycloneDXVersionSourceProperty, Value: n.VersionSource},
 		{Name: model.CycloneDXDeclaredVersionProperty, Value: n.DeclaredVersion},

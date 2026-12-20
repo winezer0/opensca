@@ -48,7 +48,7 @@ func Purl(vendor, name, version string, language Language) string {
 // QualifiedPurl never invents an ecosystem or an unresolved version.
 func QualifiedPurl(vendor, name, version string, language Language, typ, classifier string) string {
 	pkg := purlMap[language]
-	if pkg == "" || name == "" || version == "" || strings.ContainsAny(version, "${}[](),*^~<>= ") {
+	if pkg == "" || name == "" || strings.ContainsAny(version, "${}[](),*^~<>= ") {
 		return ""
 	}
 	if language != Lan_Java && vendor == "" {
@@ -70,10 +70,11 @@ func QualifiedPurl(vendor, name, version string, language Language, typ, classif
 	return CanonicalPurl(p.ToString())
 }
 
-// CanonicalPurl validates a complete identity and requires a concrete version.
+// CanonicalPurl validates an inventory identity, including versionless packages.
+// A valid identity alone does not qualify a package for version matching.
 func CanonicalPurl(raw string) string {
 	p, err := packageurl.FromString(raw)
-	if err != nil || p.Type == "" || p.Name == "" || p.Version == "" || strings.ContainsAny(p.Version, "${}[](),*^~<>= ") {
+	if err != nil || p.Type == "" || p.Name == "" || strings.ContainsAny(p.Version, "${}[](),*^~<>= ") {
 		return ""
 	}
 	if p.Type == "maven" && p.Namespace == "" {
@@ -102,14 +103,5 @@ func ParsePurl(purl string) (vendor, name, version string, language Language) {
 
 // VersionlessPurl retains a package identity that cannot enter version matching.
 func VersionlessPurl(vendor, name string, language Language) string {
-	typ := purlMap[language]
-	if typ == "" || name == "" || language == Lan_Java && vendor == "" {
-		return ""
-	}
-	if vendor == "" {
-		if i := strings.LastIndex(name, "/"); i >= 0 {
-			vendor, name = name[:i], name[i+1:]
-		}
-	}
-	return packageurl.NewPackageURL(typ, vendor, name, "", nil, "").ToString()
+	return QualifiedPurl(vendor, name, "", language, "", "")
 }
