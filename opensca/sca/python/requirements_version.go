@@ -62,7 +62,7 @@ func parseRequirementDeclaration(line string) (requirementDeclaration, bool) {
 	return requirementDeclaration{name: match[1], version: selectRequirementVersion(specifiers), constraint: specifiers}, true
 }
 
-// selectRequirementVersion chooses exact, maximum inclusive lower, then minimum inclusive upper.
+// selectRequirementVersion returns an exact declaration, never an interval boundary.
 func selectRequirementVersion(specifiers string) string {
 	specifiers = strings.TrimSpace(specifiers)
 	if specifiers == "" {
@@ -113,12 +113,6 @@ func selectRequirementVersion(specifiers string) string {
 			return ""
 		}
 		return exact.String()
-	}
-	if lower != nil {
-		return lower.String()
-	}
-	if upper != nil {
-		return upper.String()
 	}
 	return ""
 }

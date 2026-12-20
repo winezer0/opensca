@@ -9,8 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/opensca/v3/internal/versionaudit"
-	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/endpoint"
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
@@ -45,7 +43,7 @@ type TaskArg struct {
 	ResCallFunc model.ResCallback
 	// Config contains the task-local scan configuration.
 	Config settings.Config
-	// VersionDirectory optionally supplies a configured published-version catalog.
+	// VersionDirectory supplies a catalog only when AuditCandidates is explicitly called.
 	VersionDirectory VersionDirectory
 }
 
@@ -113,24 +111,6 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 		result.Arg = arg
 	}()
 	var resultMu sync.Mutex
-	var directory versionaudit.Directory
-	if arg.VersionDirectory != nil {
-		directory = versionDirectoryAdapter{source: arg.VersionDirectory}
-	}
-	if directory == nil {
-		auditSettings := settings.From(ctx).VersionAudit
-		auditSettings, err := auditSettings.Environment()
-		if err != nil {
-			result.Error = err
-			return
-		}
-		auditSettings.Offline = auditSettings.Offline || settings.From(ctx).Offline
-		directory, err = auditSettings.Directory(common.Client(ctx))
-		if err != nil {
-			result.Error = err
-			return
-		}
-	}
 	if arg.ExtractFileFilter == nil {
 		arg.ExtractFileFilter = filter.CompressFile
 	}
@@ -210,7 +190,7 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 					dep.ForEachNode(func(p, n *model.DepGraph) bool { count++; return true })
 					logs.Infof("file:%s deps:%d language:%s", file.Relpath(), count, sca.Language())
 					dep.Build(false, sca.Language())
-					for _, resolved := range endpoint.Expand(ctx, dep, directory) {
+					for _, resolved := range []*model.DepGraph{endpoint.Facts(dep)} {
 						resultMu.Lock()
 						result.Deps = append(result.Deps, resolved)
 						resultMu.Unlock()

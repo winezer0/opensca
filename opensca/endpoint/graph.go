@@ -61,6 +61,9 @@ func candidates(ctx context.Context, n *model.DepGraph, directory versionaudit.D
 	if n.Language == model.Lan_Java && (n.VersionSource == model.VersionSourceResolved || n.VersionSource == model.VersionSourceUnresolved) {
 		return []*model.DepGraph{base}
 	}
+	if model.IsConcreteVersion(n.Version) && n.Version != "" {
+		return []*model.DepGraph{base}
+	}
 	declaration := n.DeclaredVersion
 	if declaration == "" && versionaudit.IsConstraint(n.Version) {
 		declaration = n.Version
