@@ -43,7 +43,7 @@ func (s Settings) Environment() (Settings, error) {
 		if err != nil {
 			return s, err
 		}
-		s.CacheDir = filepath.Join(base, "tanspec", "version-directory")
+		s.CacheDir = filepath.Join(base, "opensca", "version-directory")
 	}
 	return s, nil
 }
