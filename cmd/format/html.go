@@ -35,9 +35,16 @@ func Html(report Report, out string) {
 		Vuln:      map[int]int{},
 	}
 	vulnMap := map[string]int{}
+	componentsSeen := map[string]bool{}
 
 	// 遍历所有组件
 	report.DepDetailGraph.ForEach(func(n *detail.DepDetailGraph) bool {
+		if n.Name != "" {
+			if componentsSeen[n.Key()] {
+				return true
+			}
+			componentsSeen[n.Key()] = true
+		}
 
 		// 组件风险
 		secid := 5
