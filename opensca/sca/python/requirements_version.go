@@ -72,6 +72,8 @@ func selectRequirementVersion(specifiers string) string {
 		specifiers = strings.TrimSpace(specifiers[1 : len(specifiers)-1])
 	}
 	var exact, lower, upper *pep440.Version
+	var arbitrary *pep440.Version
+	var normalized []string
 	for _, part := range strings.Split(specifiers, ",") {
 		match := requirementSpecifierPattern.FindStringSubmatch(strings.TrimSpace(part))
 		if match == nil {
@@ -84,6 +86,13 @@ func selectRequirementVersion(specifiers string) string {
 		value, err := pep440.Parse(rawVersion)
 		if err != nil {
 			return ""
+		}
+		normalized = append(normalized, strings.ToLower(match[1]+strings.Trim(match[2], "'\"")))
+		if match[1] == "===" {
+			if arbitrary != nil && !strings.EqualFold(arbitrary.String(), value.String()) {
+				return ""
+			}
+			arbitrary = &value
 		}
 		switch match[1] {
 		case "==", "===":
@@ -108,8 +117,11 @@ func selectRequirementVersion(specifiers string) string {
 	if lower != nil && upper != nil && lower.GreaterThan(*upper) {
 		return ""
 	}
+	if arbitrary != nil {
+		exact = arbitrary
+	}
 	if exact != nil {
-		spec, err := pep440.NewSpecifiers(specifiers)
+		spec, err := pep440.NewSpecifiers(strings.Join(normalized, ","))
 		if err != nil || !spec.Check(*exact) {
 			return ""
 		}

@@ -81,9 +81,14 @@ func (d *DepDetailGraph) ForEach(do func(n *DepDetailGraph) bool) {
 		return
 	}
 	q := []*DepDetailGraph{d}
+	visited := make(map[*DepDetailGraph]bool)
 	for len(q) > 0 {
 		n := q[0]
 		q = q[1:]
+		if n == nil || visited[n] {
+			continue
+		}
+		visited[n] = true
 		if do(n) {
 			q = append(q, n.Children...)
 		}

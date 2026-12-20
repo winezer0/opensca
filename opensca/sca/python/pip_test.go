@@ -27,7 +27,7 @@ func TestRequirementsManifestEntryPoints(t *testing.T) {
 			for _, child := range graph.Children {
 				actual[child.Name] = child.Version
 			}
-			want := map[string]string{"package": "1.10", "unknown": ""}
+			want := map[string]string{"package": "", "unknown": ""}
 			if !reflect.DeepEqual(actual, want) {
 				t.Fatalf("manifest components = %#v, want %#v", actual, want)
 			}
@@ -60,7 +60,7 @@ func TestRequirementManifestsKeepDistinctSelectedVersions(t *testing.T) {
 		}
 		components[model.Purl("", graph.Children[0].Name, graph.Children[0].Version, model.Lan_Python)] = true
 	}
-	want := map[string]bool{"pkg:pypi/aiohttp@3.14.4": true, "pkg:pypi/aiohttp@3.8.0": true}
+	want := map[string]bool{"pkg:pypi/aiohttp@3.14.4": true, "pkg:pypi/aiohttp": true}
 	if !reflect.DeepEqual(components, want) {
 		t.Fatalf("manifest PURLs = %#v, want %#v", components, want)
 	}

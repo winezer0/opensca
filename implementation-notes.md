@@ -283,3 +283,12 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 - RunTask clones caller arguments and parser selection before normalization. Standalone logger configuration/callback access is synchronized. Temporary objects use OS temporary storage and caller cleanup, without process-start age-based deletion.
 - Moved the existing catalog policy into opensca/versionaudit, making Settings in the public SDK constructible without importing an internal package. No second policy implementation or shared cross-engine library was introduced. CI paths follow the move.
 - Current source compiles and vet succeeds; tests were intentionally not executed. UI interaction, concurrent stress/race and live project consumption have not been revalidated this round.
+
+
+## 2026-12-21: v3.1.12 acceptance corrections
+
+- User authorized targeted tests, four-path consumption acceptance, merge/cleanup and release; selected v3.1.12 (MurphySec v3.22.4).
+- Initial Python tests exposed stale interval-boundary expectations and a real exact-specifier bug. Normalize case for the PEP 440 matcher and honor the spelling required by arbitrary equality; ==1.0,===1.0.0 selects 1.0.0 in either order. Conflicting strict/excluded pins remain unresolved; a range does not become an installed version.
+- New graph ownership/shared-cycle and context-sink concurrency tests passed. A terminal-tree regression reproduced nontermination in DepDetailGraph.ForEach on a real pointer cycle; the shared iterator now visits each pointer once while preserving distinct reference objects. UI interaction checks verify shared-reference expansion, visible cycle stopping, independent view state and immutable reports.
+- Targeted parser/settings/common/walk/endpoint tests passed; root CLI and RunTask tests passed. The first UI test run timed out before the shared iterator fix; the fixed UI/detail/format/logs/endpoint suite passed. Release workflow now includes UI and context logger tests.
+- Network snapshot consumption acceptance is tracked separately; no release has been created at this point.

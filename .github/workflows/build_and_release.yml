@@ -63,7 +63,7 @@ jobs:
         run: go mod download
 
       - name: Test local version audit, parsers and SBOM output
-        run: go test -mod=readonly ./opensca/versionaudit ./opensca/common ./opensca/settings ./opensca/walk ./opensca/endpoint ./opensca/sca/... ./cmd/format ./cmd/detail ./cmd/config ./opensca .
+        run: go test -mod=readonly ./opensca/versionaudit ./opensca/common ./opensca/settings ./opensca/walk ./opensca/endpoint ./opensca/logs ./opensca/sca/... ./cmd/format ./cmd/detail ./cmd/config ./cmd/ui ./opensca .
 
   build:
     needs: [resolve-version, test]
