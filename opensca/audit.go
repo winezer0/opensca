@@ -3,7 +3,7 @@ package opensca
 import (
 	"context"
 
-	"github.com/winezer0/opensca/v3/internal/versionaudit"
+	"github.com/winezer0/opensca/v3/opensca/versionaudit"
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/endpoint"
 	"github.com/winezer0/opensca/v3/opensca/model"
