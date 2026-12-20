@@ -81,7 +81,7 @@ func spdxDoc(report Report) *model.SpdxDocument {
 		for _, lic := range n.Licenses {
 			lics = append(lics, lic.ShortName)
 		}
-		doc.AddPackage(id, model.DepGraph{Vendor: n.Vendor, Name: name, Version: n.Version, Language: model.Language(n.Language), PackageURL: n.Purl(), Licenses: lics})
+		doc.AddPackage(id, model.DepGraph{Vendor: n.Vendor, Name: name, Version: n.Version, DeclaredVersion: n.DeclaredVersion, VersionSource: n.VersionSource, Language: model.Language(n.Language), PackageURL: n.Purl(), Licenses: lics})
 	}
 
 	seenRelations := map[[2]string]bool{}

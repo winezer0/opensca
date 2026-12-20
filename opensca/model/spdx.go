@@ -3,6 +3,7 @@ package model
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/url"
@@ -30,6 +31,7 @@ type SpdxPackage struct {
 	Name     string `json:"name" xml:"name"`
 	Version  string `json:"versionInfo,omitempty" xml:"versionInfo,omitempty"`
 	Supplier string `json:"supplier,omitempty" xml:"supplier,omitempty"`
+	Comment  string `json:"comment,omitempty" xml:"comment,omitempty"`
 	// omitempty：purl 生成不出来的包（例如语言未知）不能写成空
 	// referenceLocator，那是一条非法 externalRef，严格校验器会直接拒绝。
 	ExternalRefs []ExternalRef `json:"externalRefs,omitempty" xml:"externalRefs,omitempty"`
@@ -85,6 +87,16 @@ func (doc *SpdxDocument) AddPackage(id string, component DepGraph) {
 		Version:          assert(component.Version),
 		LicenseConcluded: assert(strings.Join(component.Licenses, " OR ")),
 	}
+	if component.DeclaredVersion != "" || component.VersionSource != "" {
+		// String-only provenance cannot fail JSON encoding.
+		provenance := struct {
+			DeclaredVersion string `json:"declared_version,omitempty"`
+			VersionSource   string `json:"version_source,omitempty"`
+		}{component.DeclaredVersion, component.VersionSource}
+		if data, err := json.Marshal(provenance); err == nil {
+			pkg.Comment = string(data)
+		}
+	}
 	// 空 purl 不写 externalRef：purl 是 SBOM 消费者识别包的唯一依据，
 	// 写成 referenceLocator:"" 会让整份文档变成非法 SPDX。
 	purl := CanonicalPurl(component.PackageURL)
@@ -139,6 +151,9 @@ Creator: {{ . }}
 PackageName: {{ .Name }}
 SPDXID: {{ .SPDXID }}
 PackageVersion: {{ .Version }}
+{{- if .Comment }}
+PackageComment: {{ .Comment }}
+{{- end }}
 {{- if .Supplier }}
 PackageSupplier: {{ .Supplier }}
 {{- end }}

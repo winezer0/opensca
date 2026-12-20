@@ -279,7 +279,7 @@ func replacePomDependency(old, new *PomDependency, indirect bool) (replaced *Pom
 }
 
 // parsePom 解析单个pom 返回该pom的依赖图
-func parsePom(ctx context.Context, pom *Pom, getpom getPomFunc) *model.DepGraph {
+func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced map[string]string) (*model.DepGraph, map[string][]mavenRequirement) {
 
 	// 补全nil值
 	if pom.Properties == nil {
@@ -303,7 +303,7 @@ func parsePom(ctx context.Context, pom *Pom, getpom getPomFunc) *model.DepGraph 
 	root.Expand = pom
 
 	// 解析子依赖构建依赖关系
-	state := mavenGraphState{ctx: ctx, root: root, versions: map[string]string{}, nodes: map[mavenExpansionKey]*model.DepGraph{}}
+	state := mavenGraphState{ctx: ctx, root: root, versions: map[string]string{}, forced: forced, requests: map[string][]mavenRequirement{}, nodes: map[mavenExpansionKey]*model.DepGraph{}}
 	root.ForEachNode(func(p, n *model.DepGraph) bool {
 
 		select {
@@ -338,21 +338,23 @@ func parsePom(ctx context.Context, pom *Pom, getpom getPomFunc) *model.DepGraph 
 
 			// Breadth-first traversal keeps nearest/first version mediation,
 			// without discarding another parent's reference to that version.
-			state.mediate(dep)
+			declaration := dep.Version
+			state.mediate(dep, np)
 
 			if dep.Check() {
 				logs.Debugf("find %s", dep.ImportPathStack())
 			} else {
 				logs.Warnf("find invalid %s", dep.ImportPathStack())
-				if dep.GroupId != "" && dep.ArtifactId != "" && strings.ContainsAny(dep.Version, "[(") {
-					state.attach(n, np, dep)
-				} else {
-					model.AddDiagnostic(ctx, "unresolved Maven dependency: "+dep.GAV())
+				identity := *dep
+				identity.Version = "0"
+				if validMavenCoordinates(identity) {
+					state.attach(n, np, dep, declaration)
 				}
+				model.AddDiagnostic(ctx, "unresolved Maven dependency: "+dep.GAV())
 				continue
 			}
 
-			sub, expand := state.attach(n, np, dep)
+			sub, expand := state.attach(n, np, dep, declaration)
 			if !expand {
 				continue
 			}
@@ -374,5 +376,5 @@ func parsePom(ctx context.Context, pom *Pom, getpom getPomFunc) *model.DepGraph 
 		return true
 	})
 
-	return root
+	return root, state.requests
 }

@@ -50,7 +50,7 @@ func TestSPDXQualifiedVersionlessRoundTrip(t *testing.T) {
 	root := component("root")
 	root.Project = true
 	for _, classifier := range []string{"linux", "osx"} {
-		root.Children = append(root.Children, &detail.DepDetailGraph{Dep: detail.Dep{Vendor: "g", Name: "native", Language: "Java", PackageType: "test-jar", Classifier: classifier}})
+		root.Children = append(root.Children, &detail.DepDetailGraph{Dep: detail.Dep{Vendor: "g", Name: "native", Language: "Java", PackageType: "test-jar", Classifier: classifier, DeclaredVersion: "[2]", VersionSource: model.VersionSourceUnresolved}})
 	}
 	// Explicit and derived representations of one identity must share a package.
 	root.Children = append(root.Children, &detail.DepDetailGraph{Dep: detail.Dep{PackageURL: root.Children[0].Purl(), Name: "native", Language: "Java"}})
@@ -89,6 +89,9 @@ func TestSPDXQualifiedVersionlessRoundTrip(t *testing.T) {
 			variants, edges := map[string]bool{}, 0
 			graph.ForEachNode(func(_ *model.DepGraph, node *model.DepGraph) bool {
 				if node.Classifier != "" {
+					if node.DeclaredVersion != "[2]" || node.VersionSource != model.VersionSourceUnresolved {
+						t.Fatalf("version evidence lost: %+v", node)
+					}
 					if node.Version != "" || node.PackageType != "test-jar" || node.PackageURL != "pkg:maven/g/native?classifier="+node.Classifier+"&type=test-jar" {
 						t.Fatalf("qualified identity lost: %+v", node)
 					}

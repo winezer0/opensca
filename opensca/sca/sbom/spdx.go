@@ -28,6 +28,7 @@ func ParseSpdx(f *model.File) *model.DepGraph {
 	storePackage := func() {
 		dep := _dep(tags["id"], tags["group"], tags["name"], tags["version"], tags["language"])
 		dep.SetPackageURL(tags["purl"])
+		applyVersionComment(dep, tags["comment"])
 		depIdMap[tags["id"]] = dep
 	}
 	checkAndSet := func(k, v string) {
@@ -58,6 +59,8 @@ func ParseSpdx(f *model.File) *model.DepGraph {
 			checkAndSet("name", v)
 		case "PackageVersion":
 			checkAndSet("version", v)
+		case "PackageComment":
+			checkAndSet("comment", v)
 		case "PackageSupplier":
 			checkAndSet("group", strings.TrimPrefix(v, "Organization:"))
 		case "SPDXID":
@@ -146,6 +149,7 @@ func parseSpdxDoc(f *model.File, doc *model.SpdxDocument) *model.DepGraph {
 	for _, pkg := range doc.Packages {
 		vendor := strings.TrimSpace(strings.TrimPrefix(pkg.Supplier, "Organization:"))
 		dep := _dep.LoadOrStore(pkg.SPDXID, vendor, pkg.Name, pkg.Version)
+		applyVersionComment(dep, pkg.Comment)
 		for _, ref := range pkg.ExternalRefs {
 			if ref.ReferenceType == "purl" {
 				if dep.SetPackageURL(ref.ReferenceLocator) {
@@ -168,6 +172,16 @@ func parseSpdxDoc(f *model.File, doc *model.SpdxDocument) *model.DepGraph {
 	}
 
 	return root
+}
+
+func applyVersionComment(dep *model.DepGraph, comment string) {
+	var evidence struct {
+		DeclaredVersion string `json:"declared_version"`
+		VersionSource   string `json:"version_source"`
+	}
+	if json.Unmarshal([]byte(comment), &evidence) == nil {
+		dep.DeclaredVersion, dep.VersionSource = evidence.DeclaredVersion, evidence.VersionSource
+	}
 }
 
 func appendSpdxDependency(depIdMap map[string]*model.DepGraph, relation model.Relationship) {

@@ -18,6 +18,8 @@ type mavenGraphState struct {
 	ctx      context.Context
 	root     *model.DepGraph
 	versions map[string]string
+	forced   map[string]string
+	requests map[string][]mavenRequirement
 	nodes    map[mavenExpansionKey]*model.DepGraph
 }
 
@@ -26,9 +28,14 @@ type mavenExpansionKey struct {
 	development                          bool
 }
 
-func (g *mavenGraphState) mediate(dep *PomDependency) {
+func (g *mavenGraphState) mediate(dep *PomDependency, source *Pom) {
 	valid := dep.Check() || (dep.GroupId != "" && dep.ArtifactId != "" && strings.ContainsAny(dep.Version, "[("))
 	if !valid {
+		return
+	}
+	g.requests[dep.Index2()] = append(g.requests[dep.Index2()], mavenRequirement{declaration: dep.Version, dependency: *dep, repositories: mergeMavenRepositoryPath(source.Repositories, source.Mirrors)})
+	if selected, ok := g.forced[dep.Index2()]; ok {
+		dep.Version = selected
 		return
 	}
 	if selected, ok := g.versions[dep.Index2()]; ok {
@@ -38,7 +45,7 @@ func (g *mavenGraphState) mediate(dep *PomDependency) {
 	g.versions[dep.Index2()] = dep.Version
 }
 
-func (g *mavenGraphState) attach(parent *model.DepGraph, source *Pom, dep *PomDependency) (*model.DepGraph, bool) {
+func (g *mavenGraphState) attach(parent *model.DepGraph, source *Pom, dep *PomDependency, declaration string) (*model.DepGraph, bool) {
 	key := mavenContextKey(parent, source, dep)
 	if existing := g.nodes[key]; existing != nil {
 		if mavenReaches(existing, parent) {
@@ -48,9 +55,16 @@ func (g *mavenGraphState) attach(parent *model.DepGraph, source *Pom, dep *PomDe
 		parent.AppendChild(existing)
 		return existing, false
 	}
-	sub := &model.DepGraph{Vendor: dep.GroupId, Name: dep.ArtifactId, Version: dep.Version, DeclaredVersion: dep.Version, Language: model.Lan_Java, PackageType: dep.Type, Classifier: dep.Classifier, Develop: key.development, Direct: parent == g.root, DirectKnown: true}
+	sub := &model.DepGraph{Vendor: dep.GroupId, Name: dep.ArtifactId, Version: dep.Version, DeclaredVersion: declaration, Language: model.Lan_Java, PackageType: dep.Type, Classifier: dep.Classifier, Develop: key.development, Direct: parent == g.root, DirectKnown: true}
 	if !dep.Check() {
 		sub.Version = ""
+		sub.VersionSource = model.VersionSourceUnresolved
+	}
+	if _, forced := g.forced[dep.Index2()]; forced {
+		sub.VersionSource = model.VersionSourceResolved
+		if sub.Version == "" {
+			sub.VersionSource = model.VersionSourceUnresolved
+		}
 	}
 	g.nodes[key] = sub
 	parent.AppendChild(sub)

@@ -151,8 +151,8 @@ func TestMavenMissingVersionDoesNotBorrowAnotherPathsVersion(t *testing.T) {
 	}
 	ctx, diagnostics := model.WithDiagnostics(context.Background())
 	root := parsePom(ctx, ReadPom(ctx, strings.NewReader(app)), getpom)
-	if got := mavenTestEdges(root); !reflect.DeepEqual(got, []string{"app:1->a:1", "app:1->c:2"}) {
-		t.Fatalf("fabricated edge for invalid declaration: %v", got)
+	if got := mavenTestEdges(root); !reflect.DeepEqual(got, []string{"a:1->c:", "app:1->a:1", "app:1->c:2"}) {
+		t.Fatalf("unresolved identity/edge lost or borrowed another version: %v", got)
 	}
 	if !reflect.DeepEqual(diagnostics.List(), []string{"unresolved Maven dependency: g:c:"}) {
 		t.Fatalf("missing-version diagnostic lost: %v", diagnostics.List())

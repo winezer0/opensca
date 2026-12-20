@@ -7,6 +7,13 @@ import (
 	"strings"
 )
 
+// VersionSourceResolved identifies a version selected by a native dependency
+// resolver with its corresponding graph; it must not be expanded as a range.
+const VersionSourceResolved = "resolved"
+
+// VersionSourceUnresolved identifies a declaration without a selected version.
+const VersionSourceUnresolved = "unresolved"
+
 // DepGraph 依赖关系图
 type DepGraph struct {
 	// DeclaredVersion preserves manifest syntax until endpoint selection.

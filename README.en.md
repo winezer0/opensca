@@ -299,8 +299,12 @@ shape: shared descendants expand on their first occurrence and later occurrences
 retain component references. CycloneDX/SPDX preserve component edges without duplicate
 packages; component counts and indirect vulnerability reachability use identity rather
 than display occurrences. Automatic JDK probing runs at most once per task and is never
-cached across tasks. Explicit java.jdk takes precedence. Fixed-version mediation does
-not imply full hard-range mediation support.
+cached across tasks. Explicit java.jdk takes precedence. Module-wide hard ranges are
+intersected and the highest matching published version is selected; a hard pin can
+select directly. Version changes rebuild the graph and discard abandoned descendants
+and constraints. Conflict, missing catalogs or nonconvergence preserve an unversioned
+qualified component and diagnostics; audit endpoint expansion does not invent a
+replacement graph. Ranges on parent POM/BOM model references remain outside this scope.
 
 Versionless inventory identities retain type/classifier and verified edges, with a
 coverage diagnostic; version matching still requires a concrete version. CycloneDX/SPDX

@@ -71,6 +71,7 @@ func parseCdxBom(f *model.File, bom *cyclonedx.BOM) *model.DepGraph {
 				dep := _dep(d.BOMRef, vendor, name, version)
 				dep.Language = language
 				dep.SetPackageURL(d.PackageURL)
+				applyCdxVersionEvidence(dep, d.Properties)
 				depRefMap[d.BOMRef] = dep
 				continue
 			}
@@ -78,6 +79,7 @@ func parseCdxBom(f *model.File, bom *cyclonedx.BOM) *model.DepGraph {
 
 		if d.Name != "" {
 			depRefMap[d.BOMRef] = _dep(d.BOMRef, d.Author, d.Name, d.Version)
+			applyCdxVersionEvidence(depRefMap[d.BOMRef], d.Properties)
 		}
 	}
 
@@ -119,4 +121,18 @@ func parseCdxBom(f *model.File, bom *cyclonedx.BOM) *model.DepGraph {
 	}
 
 	return root
+}
+
+func applyCdxVersionEvidence(dep *model.DepGraph, properties *[]cyclonedx.Property) {
+	if properties == nil {
+		return
+	}
+	for _, property := range *properties {
+		switch property.Name {
+		case model.CycloneDXDeclaredVersionProperty:
+			dep.DeclaredVersion = property.Value
+		case model.CycloneDXVersionSourceProperty:
+			dep.VersionSource = property.Value
+		}
+	}
 }
