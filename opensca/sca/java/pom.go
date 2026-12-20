@@ -21,8 +21,8 @@ type Pom struct {
 	DependencyManagement []*PomDependency `xml:"dependencyManagement>dependencies>dependency"`
 	Dependencies         []*PomDependency `xml:"dependencies>dependency"`
 	Modules              []string         `xml:"modules>module"`
-	Repositories         []string         `xml:"repositories>repository>url"`
-	Mirrors              []string         `xml:"mirrors>mirror>url"`
+	Repositories         []Repository     `xml:"repositories>repository"`
+	Mirrors              []Repository     `xml:"mirrors>mirror"`
 	Licenses             []string         `xml:"licenses>license>name"`
 	Profiles             []Pom            `xml:"profiles>profile"`
 	ID                   string           `xml:"id"`

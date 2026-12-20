@@ -94,7 +94,7 @@ Examples below use `./opensca`; use `.\opensca.exe` on Windows. Dependency-only 
 ./opensca -path ./java-project -offline -deps-only -maven-repo /data/m2/repository -maven-settings /data/m2/settings.xml -profiles 'prod,!test' -java-version 17 -out java.cdx.json,java-report.json
 ```
 
-Local repository precedence: `-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → `localRepository` in the selected or default user `settings.xml` → `~/.m2/repository`. Prepare parent POMs, BOMs, and dependency metadata before an offline scan; inspect diagnostics when anything is missing.
+Local repository precedence: `-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → merged settings `localRepository` → `~/.m2/repository`. Global settings come from Maven's installation `conf/settings.xml`; user settings default to `~/.m2/settings.xml` and dominate the global layer. `-maven-settings` / `java.settings` replace the user file; `-maven-global-settings` / `java.global_settings` replace the global file. Invalid explicit files fail clearly instead of silently using a default file.
 
 To attempt dynamic Maven resolution, use `--build auto` or `--build on`. Select a custom executable with `-maven-command /path/to/mvn`. `-offline` only restricts built-in requests; external Maven uses its own network configuration. See [limitations](#migration-and-limitations) for dynamic profile behavior.
 
@@ -231,7 +231,7 @@ Starting in `v3.1.6`, exit codes are not based on vulnerability counts. Versions
 - **Update installation sources.** Upstream install scripts, Homebrew, Docker images, and IDE plugins do not establish that this fork's changes are included. Use this repository or its builds for this version.
 - **Update automation.** Check exit codes and diagnostics even when an SBOM was written. Current versions use `1` for partial results with usable dependencies, `2` for failures or missing usable inventory, and `3` for successful scans with no recognized dependencies. Older versions may use `3` for diagnostics; inspect both report inventory and diagnostic properties when supporting them. Directory scans now exclude existing SBOMs, and Go no longer merges every historical `go.sum` entry, so component counts can decrease.
 - **Prepare offline metadata.** Offline mode cannot populate repositories or caches. Missing Maven parent POMs / BOMs or unusable NuGet assets may yield incomplete results. Scanning a submodule without its parent in the scanned set or an available repository remains limited.
-- **Distinguish static and dynamic Maven settings.** Static profiles support explicit selection, activeByDefault, and common JDK / OS / property / file conditions, without fully emulating Maven. The current dynamic path passes all declared profiles when `-profiles` is omitted; account for this when expecting native conditional activation. `-maven-repo`, `-maven-settings`, `-java-version`, and `java.properties` primarily serve static parsing and are not all forwarded to `mvn`.
+- **Distinguish static and dynamic Maven settings.** Static unknown conditions conservatively include profiles with diagnostics; explicit disables and known false conditions win. Inactive profile modules are excluded while shared modules and independent projects remain. Build mode forwards explicit profile requests, settings, local repository and properties; Maven evaluates implicit activation. `java.jdk` describes static activation and does not select the build JVM.
 - **Static NuGet parsing is not full MSBuild evaluation.** Use valid assets for complex conditions, imports, version ranges, and transitive dependencies. Automatic restore can access the network and update build artifacts.
 - **Use validated interchange formats.** Prefer `.cdx.json` for OSV; SPDX JSON / tag-value scenarios are also covered in the compatibility tests. Components without valid PURLs carry a warning that matching may be incomplete.
 
@@ -274,12 +274,22 @@ response body; consumers may read it only during the callback.
 
 Private POMs are supported through the local Maven repository or HTTP(S), including
 parents, imported BOMs, transitive dependencies and SNAPSHOTs. Configure repository
-URL and BasicAuth through task `repo.maven` entries (`url`, `username`, `password`),
+URL and BasicAuth through task `repo.maven` entries (`id`, `url`, `username`, `password`),
 identically for CLI/SDK. POM repositories follow the dependency path; task repositories
-retain priority. Credentials never become POM/cache metadata. Static parsing reads
-only `localRepository` from `java.settings`, not the full Maven servers/mirrors/profiles
-or encrypted-password model. Configure required endpoints directly in `repo.maven`.
+retain priority while respecting mirrors. Settings support user/global ID-based merging,
+active profiles/properties, mirrors, servers, proxies and nonProxyHosts. Authentication
+uses the final mirrored repository ID and cannot follow cross-origin redirects.
+Raw credentials never become POM/cache metadata; remote caches are partitioned by
+repository and authentication context. Release/snapshot enabled policies are retained.
 Offline mode only uses local repositories and cache.
+
+Maven networking precedence is an explicit caller client/proxy, then settings proxy,
+then environment routing. Empty settings proxies preserve routing; failed proxies do
+not fall back to direct connections. Encrypted server credentials disable the affected
+repository with a diagnostic; encrypted proxy credentials fail clearly. Settings support
+user.home/environment interpolation and reject unresolved expressions. Maven 4 project
+settings, credential decryption, key authentication, non-HTTP(S) repositories, plugin
+repositories and complete update/checksum policy emulation remain outside this scope.
 
 Static Maven parsing separates module-wide nearest/first version mediation from
 dependency edges. Equal exclusion/development/repository contexts share expansion;
@@ -288,8 +298,14 @@ Existing provided/optional/test policies remain unchanged. CLI JSON keeps its tr
 shape: shared descendants expand on their first occurrence and later occurrences
 retain component references. CycloneDX/SPDX preserve component edges without duplicate
 packages; component counts and indirect vulnerability reachability use identity rather
-than display occurrences. Large projects may explicitly set `java.jdk` to their actual
-JDK version to avoid repeated probes; automatic probing is not yet cached per task.
+than display occurrences. Automatic JDK probing runs at most once per task and is never
+cached across tasks. Explicit java.jdk takes precedence. Fixed-version mediation does
+not imply full hard-range mediation support.
+
+Versionless inventory identities retain type/classifier and verified edges, with a
+coverage diagnostic; version matching still requires a concrete version. CycloneDX/SPDX
+imports and exports share this identity contract. API changes: Pom.Repositories/Mirrors
+use []java.Repository; SpdxDocument.AddPackage accepts an ID and model.DepGraph.
 
 This directly changes the existing API without compatibility adapters:
 `TaskArg.CacheDir` moves to `TaskArg.Config.CacheDir`; global repository registration

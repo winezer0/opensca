@@ -21,7 +21,7 @@ func localRepository(ctx context.Context) (string, error) {
 	if path == "" {
 		path = os.Getenv("MAVEN_REPO_LOCAL")
 	}
-	if path == "" {
+	if path == "" && settingsState(ctx) == nil {
 		settings := cfg.Settings
 		if settings == "" {
 			settings = filepath.Join(home, ".m2", "settings.xml")

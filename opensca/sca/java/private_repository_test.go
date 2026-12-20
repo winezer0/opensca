@@ -98,13 +98,13 @@ func TestPrivateRepositoryPathSurvivesPOMSources(t *testing.T) {
 }
 
 func TestRepositoryPathDoesNotPolluteCustomOrigin(t *testing.T) {
-	shared := &Pom{Repositories: []string{"https://declared.invalid"}}
+	shared := &Pom{Repositories: []Repository{{URL: "https://declared.invalid"}}}
 	ctx := RegisterMavenOrigin(context.Background(), func(context.Context, string, string, string) *Pom { return shared })
 	resolver := pomResolver{ctx: ctx}
 	dep := PomDependency{GroupId: "fixture", ArtifactId: "library", Version: "1"}
-	first := resolver.resolve(dep, []string{"https://first.invalid", "https://first.invalid"})
-	second := resolver.resolve(dep, []string{"https://second.invalid"})
-	if !reflect.DeepEqual(first.Repositories, []string{"https://first.invalid", "https://declared.invalid"}) || !reflect.DeepEqual(second.Repositories, []string{"https://second.invalid", "https://declared.invalid"}) || !reflect.DeepEqual(shared.Repositories, []string{"https://declared.invalid"}) {
+	first := resolver.resolve(dep, []Repository{{URL: "https://first.invalid"}, {URL: "https://first.invalid"}})
+	second := resolver.resolve(dep, []Repository{{URL: "https://second.invalid"}})
+	if !reflect.DeepEqual(first.Repositories, []Repository{{URL: "https://first.invalid"}, {URL: "https://declared.invalid"}}) || !reflect.DeepEqual(second.Repositories, []Repository{{URL: "https://second.invalid"}, {URL: "https://declared.invalid"}}) || !reflect.DeepEqual(shared.Repositories, []Repository{{URL: "https://declared.invalid"}}) {
 		t.Fatalf("repository paths leaked: first=%v second=%v origin=%v", first.Repositories, second.Repositories, shared.Repositories)
 	}
 }

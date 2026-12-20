@@ -69,7 +69,7 @@ func mavenContextKey(parent *model.DepGraph, source *Pom, dep *PomDependency) ma
 		exclusions = append(exclusions, exclusion)
 	}
 	sort.Strings(exclusions)
-	return mavenExpansionKey{coordinate: dep.Index3(), exclusions: strings.Join(exclusions, "\x00"), repositories: strings.Join(mergeMavenRepositoryPath(source.Repositories, source.Mirrors), "\x00"), development: parent.Develop || dep.Scope == "test"}
+	return mavenExpansionKey{coordinate: dep.Index3(), exclusions: strings.Join(exclusions, "\x00"), repositories: repositoryPathKey(mergeMavenRepositoryPath(source.Repositories, source.Mirrors)), development: parent.Develop || dep.Scope == "test"}
 }
 
 // Reject an invalid cyclic edge before it reaches consumers that assume an

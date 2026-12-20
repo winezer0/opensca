@@ -145,7 +145,7 @@ func inheritModules(poms []*Pom) {
 	})
 }
 
-type getPomFunc func(dep PomDependency, repos ...[]string) *Pom
+type getPomFunc func(dep PomDependency, repos ...[]Repository) *Pom
 
 // inheritPom 继承pom所需内容
 func inheritPom(pom *Pom, getpom getPomFunc) {

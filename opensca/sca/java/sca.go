@@ -24,6 +24,11 @@ func (sca Sca) Filter(relpath string) bool {
 }
 
 func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File, call model.ResCallback) {
+	if state := settingsState(ctx); state != nil {
+		for _, diagnostic := range state.diagnostics {
+			model.AddDiagnostic(ctx, diagnostic)
+		}
+	}
 
 	// jar包中的pom仅读取pom自身信息 不获取子依赖
 	if strings.Contains(parent.Relpath(), ".jar") {
@@ -94,8 +99,8 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 }
 
 var defaultMavenRepo = []common.RepoConfig{
-	{Url: "https://maven.aliyun.com/repository/public"},
-	{Url: "https://repo.maven.apache.org/maven2"},
+	{ID: mavenCentralID, Url: "https://maven.aliyun.com/repository/public"},
+	{ID: mavenCentralID, Url: "https://repo.maven.apache.org/maven2"},
 }
 
 func mavenRepositories(ctx context.Context) []common.RepoConfig {

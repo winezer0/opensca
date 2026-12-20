@@ -37,7 +37,7 @@ func TestMavenRepeatedDependencyEdges(t *testing.T) {
 			if scenario == "cycle" {
 				routes["d:1"] = `<dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId><version>1</version></dependency></dependencies>`
 			}
-			getpom := func(dep PomDependency, _ ...[]string) *Pom {
+			getpom := func(dep PomDependency, _ ...[]Repository) *Pom {
 				body, ok := routes[dep.ArtifactId+":"+dep.Version]
 				if !ok {
 					t.Errorf("unexpected POM %s", dep.GAV())
@@ -104,7 +104,7 @@ func TestMavenSharedLayersExpandOnce(t *testing.T) {
 		return fmt.Sprintf(`<dependencies><dependency><groupId>g</groupId><artifactId>a%d</artifactId><version>1</version></dependency><dependency><groupId>g</groupId><artifactId>b%d</artifactId><version>1</version></dependency></dependencies>`, level, level)
 	}
 	calls := 0
-	getpom := func(dep PomDependency, _ ...[]string) *Pom {
+	getpom := func(dep PomDependency, _ ...[]Repository) *Pom {
 		calls++
 		var level int
 		if _, err := fmt.Sscanf(dep.ArtifactId[1:], "%d", &level); err != nil {
@@ -121,7 +121,7 @@ func TestMavenSharedLayersExpandOnce(t *testing.T) {
 
 func TestMavenDirectVersionWinsAndDevelopmentPathsStaySeparate(t *testing.T) {
 	const app = `<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>dev</artifactId><version>1</version><scope>test</scope></dependency><dependency><groupId>g</groupId><artifactId>runtime</artifactId><version>1</version></dependency><dependency><groupId>g</groupId><artifactId>c</artifactId><version>2</version></dependency></dependencies></project>`
-	getpom := func(dep PomDependency, _ ...[]string) *Pom {
+	getpom := func(dep PomDependency, _ ...[]Repository) *Pom {
 		children := ""
 		if dep.ArtifactId == "dev" || dep.ArtifactId == "runtime" {
 			children = `<dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId><version>1</version></dependency></dependencies>`
@@ -142,7 +142,7 @@ func TestMavenDirectVersionWinsAndDevelopmentPathsStaySeparate(t *testing.T) {
 
 func TestMavenMissingVersionDoesNotBorrowAnotherPathsVersion(t *testing.T) {
 	const app = `<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>a</artifactId><version>1</version></dependency><dependency><groupId>g</groupId><artifactId>c</artifactId><version>2</version></dependency></dependencies></project>`
-	getpom := func(dep PomDependency, _ ...[]string) *Pom {
+	getpom := func(dep PomDependency, _ ...[]Repository) *Pom {
 		children := ""
 		if dep.ArtifactId == "a" {
 			children = `<dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId></dependency></dependencies>`

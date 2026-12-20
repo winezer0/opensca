@@ -40,7 +40,14 @@ func Assemble(ctx context.Context, cfg Config) (context.Context, func(), error) 
 	if err := cfg.Optional.Build.Validate(); err != nil {
 		return ctx, nil, err
 	}
+	explicitRepositories := len(cfg.Repo.Maven) > 0
+	callerClient := common.Execution(ctx).HTTPClient
 	ctx = java.WithConfig(ctx, cfg.Java)
+	var err error
+	ctx, err = java.PrepareSettings(ctx)
+	if err != nil {
+		return ctx, nil, err
+	}
 	cfg.Java = java.ConfigFrom(ctx)
 	cfg.VersionAudit.Registries = maps.Clone(cfg.VersionAudit.Registries)
 	if cfg.Optional.TLSVerify != nil {
@@ -66,8 +73,19 @@ func Assemble(ctx context.Context, cfg Config) (context.Context, func(), error) 
 	if err != nil {
 		return ctx, nil, err
 	}
+	closeClient := client.CloseIdleConnections
+	if callerClient != nil && !cfg.Offline {
+		client.CloseIdleConnections()
+		client = callerClient
+		closeClient = func() {}
+	}
 	ctx = common.WithRuntime(ctx, common.TaskRuntime{Offline: cfg.Offline, CacheDir: cfg.CacheDir, Optional: cfg.Optional, Repo: cfg.Repo, HTTPClient: client})
-	return context.WithValue(ctx, contextKey{}, cfg), client.CloseIdleConnections, nil
+	ctx, closeMaven, err := java.ConfigureNetwork(ctx, client, callerClient != nil || cfg.Optional.Proxy != "", explicitRepositories)
+	if err != nil {
+		closeClient()
+		return ctx, nil, err
+	}
+	return context.WithValue(ctx, contextKey{}, cfg), func() { closeMaven(); closeClient() }, nil
 }
 
 // From returns the effective task configuration. Returned slices and maps are

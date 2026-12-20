@@ -12,6 +12,7 @@ import (
 )
 
 type RepoConfig struct {
+	ID       string `json:"id,omitempty"`
 	Url      string `json:"url"`
 	Username string `json:"username"`
 	Password string `json:"password"`

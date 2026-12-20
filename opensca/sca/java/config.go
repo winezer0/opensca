@@ -11,6 +11,7 @@ type Config struct {
 	MavenCommand    string            `json:"maven_command"`
 	LocalRepository string            `json:"local_repository"`
 	Settings        string            `json:"settings"`
+	GlobalSettings  string            `json:"global_settings"`
 	Profiles        []string          `json:"profiles"`
 	Properties      map[string]string `json:"properties"`
 	JDK             string            `json:"jdk"`

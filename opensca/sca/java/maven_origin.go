@@ -3,8 +3,11 @@ package java
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
@@ -26,15 +29,17 @@ func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos
 	if p := loadFromM2(ctx, groupId, artifactId, version); p != nil {
 		return p
 	}
-	path := cache.Path(ctx, groupId, artifactId, version, model.Lan_Java)
-	if common.Execution(ctx).Offline || !isMutableSnapshot(version) {
+	path := mavenCachePath(ctx, dep, repos)
+	if mavenOffline(ctx) || !isMutableSnapshot(version) {
 		var p *Pom
-		cache.Load(path, func(reader io.Reader) { p = ReadPom(ctx, reader) })
+		if path != "" {
+			cache.Load(path, func(reader io.Reader) { p = ReadPom(ctx, reader) })
+		}
 		if p != nil && matchesMavenPOM(p, dep) {
 			return p
 		}
 	}
-	if common.Execution(ctx).Offline {
+	if mavenOffline(ctx) {
 		return nil
 	}
 	var accepted *Pom
@@ -54,10 +59,27 @@ func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos
 	if !ok || ctx.Err() != nil {
 		return nil
 	}
-	if !cache.Save(path, bytes.NewReader(content)) {
+	if path != "" && !cache.Save(path, bytes.NewReader(content)) {
 		logs.Warnf(mavenCacheWriteWarning, dep.GAV())
 	}
 	return accepted
+}
+
+func mavenCachePath(ctx context.Context, dep PomDependency, repositories []common.RepoConfig) string {
+	path := cache.Path(ctx, dep.GroupId, dep.ArtifactId, dep.Version, model.Lan_Java)
+	if state := settingsState(ctx); state != nil {
+		identity := struct {
+			Repositories []common.RepoConfig
+			Settings     mavenSettings
+		}{effectiveMavenRepositories(ctx, dep, repositories), state.model}
+		data, err := json.Marshal(identity)
+		if err != nil {
+			model.AddDiagnostic(ctx, "cannot encode Maven repository cache context")
+			return ""
+		}
+		path = filepath.Join(filepath.Dir(path), fmt.Sprintf("%x", sha256.Sum256(data)), filepath.Base(path))
+	}
+	return path
 }
 
 func matchesMavenPOM(p *Pom, dep PomDependency) bool {

@@ -19,10 +19,10 @@ func DownloadPomFromRepo(ctx context.Context, dep PomDependency, consume func(io
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if consume == nil || !validMavenCoordinates(dep) || common.Execution(ctx).Offline {
+	if consume == nil || !validMavenCoordinates(dep) || mavenOffline(ctx) {
 		return false
 	}
-	repos = append(append([]common.RepoConfig(nil), mavenRepositories(ctx)...), repos...)
+	repos = effectiveMavenRepositories(ctx, dep, repos)
 	if !isMutableSnapshot(dep.Version) {
 		return downloadMavenPOM(ctx, dep, dep.Version, consume, repos...)
 	}
@@ -44,12 +44,20 @@ func DownloadPomFromRepo(ctx context.Context, dep PomDependency, consume func(io
 	return false
 }
 
+func mavenOffline(ctx context.Context) bool {
+	if common.Execution(ctx).Offline {
+		return true
+	}
+	state := settingsState(ctx)
+	return state != nil && state.model.Offline != nil && *state.model.Offline
+}
+
 func downloadSnapshotRepository(ctx context.Context, dep PomDependency, consume func(io.Reader) error, repo common.RepoConfig) bool {
 	if downloadMavenPOM(ctx, dep, dep.Version, consume, repo) {
 		return true
 	}
 	var selected string
-	ok := common.DownloadUrlFromRepos(ctx, common.Client(ctx), mavenArtifactDirectory(dep)+"/maven-metadata.xml", func(_ common.RepoConfig, reader io.Reader) error {
+	ok := common.DownloadUrlFromRepos(ctx, mavenRepositoryClient(ctx), mavenArtifactDirectory(dep)+"/maven-metadata.xml", func(_ common.RepoConfig, reader io.Reader) error {
 		var err error
 		selected, err = snapshotPOMVersion(reader, dep)
 		return err
@@ -63,7 +71,7 @@ func downloadSnapshotRepository(ctx context.Context, dep PomDependency, consume 
 
 func downloadMavenPOM(ctx context.Context, dep PomDependency, version string, consume func(io.Reader) error, repos ...common.RepoConfig) bool {
 	route := mavenArtifactDirectory(dep) + "/" + url.PathEscape(fmt.Sprintf("%s-%s.pom", dep.ArtifactId, version))
-	return common.DownloadUrlFromRepos(ctx, common.Client(ctx), route, func(_ common.RepoConfig, reader io.Reader) error { return consume(reader) }, repos...)
+	return common.DownloadUrlFromRepos(ctx, mavenRepositoryClient(ctx), route, func(_ common.RepoConfig, reader io.Reader) error { return consume(reader) }, repos...)
 }
 
 func mavenArtifactDirectory(dep PomDependency) string {

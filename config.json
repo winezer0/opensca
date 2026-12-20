@@ -64,12 +64,15 @@
   // repo config
   "java": {
     // Optional Maven executable; empty searches PATH for mvn.
-    "maven_command": ""
+    "maven_command": "",
+    // Empty paths select default global/user Maven settings, merged user-first.
+    "global_settings": "",
+    "settings": ""
   },
 
   "repo": {
     // Empty lists use the same built-in repository order in CLI and SDK.
-    // Custom entries support url, username, and password.
+    // Custom entries support id, url, username, and password.
     "maven": [],
     "npm": [],
     "composer": []

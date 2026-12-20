@@ -198,6 +198,7 @@ func args() error {
 	flag.StringVar(&cfg.CacheDir, "cache-dir", cfg.CacheDir, "dependency metadata cache directory")
 	flag.StringVar(&cfg.Java.LocalRepository, "maven-repo", cfg.Java.LocalRepository, "Maven local repository")
 	flag.StringVar(&cfg.Java.Settings, "maven-settings", cfg.Java.Settings, "Maven user settings.xml")
+	flag.StringVar(&cfg.Java.GlobalSettings, "maven-global-settings", cfg.Java.GlobalSettings, "Maven global settings.xml")
 	flag.StringVar(&cfg.Java.MavenCommand, "maven-command", cfg.Java.MavenCommand, "Maven executable path")
 	flag.StringVar(&profiles, "profiles", "", "comma-separated Maven profiles; prefix ! to disable")
 	flag.StringVar(&cfg.Java.JDK, "java-version", cfg.Java.JDK, "JDK version used for profile activation")

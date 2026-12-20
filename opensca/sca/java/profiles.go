@@ -72,7 +72,7 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 		p.Dependencies = append(p.Dependencies, profile.Dependencies...)
 		p.DependencyManagement = append(profile.DependencyManagement, p.DependencyManagement...)
 		p.Modules = append(p.Modules, profile.Modules...)
-		p.Repositories = append(p.Repositories, profile.Repositories...)
+		p.Repositories = mergeMavenRepositoryPath(profile.Repositories, p.Repositories)
 	}
 	for k, v := range cfg.Properties {
 		p.Properties[k] = &Property{Key: k, Value: v}

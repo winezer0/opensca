@@ -94,7 +94,7 @@ go build -o opensca.exe .
 ./opensca -path ./java-project -offline -deps-only -maven-repo /data/m2/repository -maven-settings /data/m2/settings.xml -profiles 'prod,!test' -java-version 17 -out java.cdx.json,java-report.json
 ```
 
-本地仓库选择顺序：`-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → 指定或用户默认 `settings.xml` 中的 `localRepository` → `~/.m2/repository`。离线扫描前需准备父 POM、BOM 和依赖元数据；缺失时应检查诊断。
+本地仓库选择顺序：`-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → 合并 settings 的 `localRepository` → `~/.m2/repository`。全局配置来自 Maven 安装目录的 `conf/settings.xml`，用户配置默认 `~/.m2/settings.xml`；用户层优先。`-maven-settings` / `java.settings` 替换用户文件，`-maven-global-settings` / `java.global_settings` 替换全局文件；明确指定的文件无效时报告错误，不静默改用默认文件。离线扫描前需准备父 POM、BOM 和依赖元数据。
 
 若希望尝试动态 Maven 解析，使用 `--build auto` 或 `--build on`；自定义命令可用 `-maven-command /path/to/mvn`。`-offline` 仅限制引擎内置请求，外部 Maven 沿用自身网络配置。动态路径的 profile 行为见[限制](#迁移说明与限制)。
 
@@ -171,6 +171,7 @@ osv-scanner scan source --lockfile bom.cdx.json --format json --output-file osv-
 | `-input-type auto\|project\|sbom` | 【新增】 | 默认自动识别，目录默认排除 SBOM |
 | `-maven-repo PATH` | 【新增】 | Maven 本地仓库 |
 | `-maven-settings FILE` | 【新增】 | 静态解析读取的 Maven settings 文件 |
+| `-maven-global-settings FILE` | 【新增】 | 替代 Maven 全局 settings 文件 |
 | `-maven-command PATH` | 【新增】 | 动态解析使用的 Maven 可执行文件 |
 | `-profiles IDS` | 【新增】 | 逗号分隔的 Maven profile；`!id` 表示禁用，建议加引号 |
 | `-java-version VERSION` | 【新增】 | 静态 profile JDK 激活条件使用的版本 |
@@ -229,7 +230,7 @@ osv-scanner scan source --lockfile bom.cdx.json --format json --output-file osv-
 - **更新安装来源。** 旧版的一键安装、Homebrew、Docker 和 IDE 插件入口属于原项目，不能据此认定已包含本仓库修改；本版使用上文仓库或构建。
 - **更新自动化判断。** SBOM 文件生成后仍要检查退出码和诊断；当前版本用 `1` 表示带可用依赖的部分结果，用 `2` 表示失败或没有可用依赖，用 `3` 表示正常完成但没有识别到依赖。旧版可能用 `3` 表示有诊断，需结合报告中的依赖组件和诊断属性判断。目录默认忽略已有 SBOM，Go 不再把 `go.sum` 全量历史条目并入依赖，组件数量可能减少。
 - **准备离线数据。** 离线不会自动补齐本地仓库或缓存；Maven 父 POM / BOM 缺失、NuGet assets 不可用时，结果可能不完整。仅扫描子模块且父 POM 不在扫描集合或可用仓库中，仍存在解析限制。
-- **区分 Maven 静态与动态配置。** 静态 profile 支持显式启停、activeByDefault、常用 JDK / OS / 属性 / 文件条件，不能完整模拟 Maven。当前动态 Maven 路径未指定 `-profiles` 时会将所有已声明 profile 传给 Maven；需要原生条件激活时应注意该差异。`-maven-repo`、`-maven-settings`、`-java-version`、`java.properties` 主要用于静态解析，不能假定全部透传给 `mvn`。
+- **区分 Maven 静态与动态配置。** 静态 profile 支持显式启停、activeByDefault、常用 JDK / OS / 属性 / 文件条件；未知条件保守纳入并保留诊断，显式禁用和已知不满足条件优先。未激活 profile 的模块不作为独立项目扫描，共享模块和独立项目保留。动态路径只传递明确的 profile 请求，由 Maven 判断隐式激活；settings、本地仓库和属性传入本次命令。`java.jdk` 只描述静态激活环境，不更换构建 JVM。
 - **NuGet 静态解析不等于完整 MSBuild 求值。** 复杂条件、导入、版本范围及传递依赖以有效 assets 为准；允许自动 restore 时可能联网并更新项目构建产物。
 - **优先选用已验证的交换格式。** 对接 OSV 使用 `.cdx.json`，也可参考测试中的 SPDX JSON / tag-value 场景；缺少有效 PURL 的组件会提示匹配可能不完整。
 
@@ -257,9 +258,13 @@ Maven SNAPSHOT 按仓库顺序尝试普通 POM 文件名，再读取该仓库的
 
 `java.DownloadPomFromRepo` 原接口现在返回 `bool`，表示消费回调是否成功接受 POM；回调应拒绝无效内容，调用方必须检查返回值及任务取消状态后再发布结果。下载器拥有响应体，回调只在调用期间读取它。
 
-私有 POM 支持本地 Maven 仓库和 HTTP(S) 仓库，包括父 POM、BOM、传递依赖和 SNAPSHOT。远程认证由任务配置 `repo.maven` 中的 `url`、`username`、`password` 提供；CLI/SDK 使用相同配置。POM 声明的仓库沿依赖路径传递，任务配置仓库仍优先；凭据不写入 POM 或缓存。静态解析目前仅从 `java.settings` 读取 `localRepository`，不会完整解释 Maven settings 的 servers、mirrors、profiles 或加密密码；可将所需仓库直接配置到 `repo.maven`。离线模式只使用本地仓库和缓存。
+私有 POM 支持本地 Maven 仓库和 HTTP(S) 仓库，包括父 POM、BOM、传递依赖和 SNAPSHOT。`repo.maven` 支持 `id`、`url`、`username`、`password`；明确的任务仓库优先，仍遵守 settings 镜像规则。POM 仓库保留 ID 和 release/snapshot 启用策略，沿依赖路径传递。settings 支持 user/global 按 ID 合并、activeProfiles/属性、mirrors、servers、代理和 nonProxyHosts。镜像失败不绕过镜像，认证按最终仓库 ID 选择，认证请求不跨源重定向；原始凭据不写入 POM 或缓存，远程缓存按仓库和认证上下文隔离。
 
-静态 Maven 构图将模块内的版本选择与引用关系分开：按最近、同层先声明的顺序选择版本，保留各父节点的有效依赖边。相同排除项、开发范围和仓库路径共享展开；不同上下文分别处理，循环边被拒绝并产生诊断。既有 provided/optional/test 策略保持不变。CLI 沿用树形 JSON，首次出现共享节点时展开子图，后续出现保留组件引用；CycloneDX/SPDX 按组件身份保留边并去重。组件统计按身份计数，间接漏洞按组件图可达性计数，不按树形展示次数累加。大型项目可显式设置 `java.jdk` 为实际 JDK 版本，避免重复环境探测；目前仍未将自动探测优化为任务内只执行一次。
+Maven 请求的网络优先级为调用方显式 HTTP Client/代理 → settings 代理 → 环境代理；空代理保留已有行为，失败代理不自动直连。加密 server 凭据仅识别并诊断，相应仓库不发送请求；加密代理凭据报告不支持。settings 插值支持 `${user.home}` 和 `${env.NAME}`，其他未解析表达式明确报错。Maven 4 项目级 settings、密码解密、私钥认证、非 HTTP(S) 仓库、插件仓库和完整更新/checksum 策略不在本次支持范围。
+
+静态 Maven 构图将模块内的版本选择与引用关系分开：按最近、同层先声明的顺序选择固定版本，保留各父节点的有效依赖边；这不代表完整范围硬约束仲裁已实现。相同排除项、开发范围和仓库路径共享展开；不同上下文分别处理，循环边被拒绝并产生诊断。既有 provided/optional/test 策略保持不变。CLI 沿用树形 JSON，首次出现共享节点时展开子图，后续出现保留组件引用；CycloneDX/SPDX 按组件身份保留边并去重。组件统计按身份计数，间接漏洞按组件图可达性计数，不按树形展示次数累加。自动 JDK 探测在每个任务中最多执行一次，不跨任务缓存；`java.jdk` 优先于环境和自动探测。
+
+无版本组件保留含 type/classifier 的 PURL、限定身份和已验证依赖边，并报告版本审计缺口；不进入具体版本漏洞匹配。CycloneDX/SPDX 导入导出复用同一身份规则。直接调整的模型 API：`Pom.Repositories`/`Mirrors` 改用带 ID 和策略的 `[]java.Repository`；`SpdxDocument.AddPackage` 接收 ID 和 `model.DepGraph`，不再分散传递坐标字段。
 
 包路径为 `github.com/winezer0/opensca/v3/opensca`、其下的 `settings` 和 `common`。默认联网、构建模式 auto。`build=off` 禁止外部构建命令；`offline=true` 仅禁止内置网络请求，不改写构建模式。外部工具沿用自身网络配置。未指定 `tls` 时默认验证证书，显式关闭使用 `ExecutionOptions.TLSVerify` 的 `*bool` 值。空仓库列表使用解析器提供的默认顺序，CLI 和 SDK 一致；代理失效不会自动直连。
 

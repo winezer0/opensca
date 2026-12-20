@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
@@ -46,6 +47,19 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	}
 
 	args := []string{"dependency:tree"}
+	cfg := ConfigFrom(ctx)
+	if cfg.Settings != "" {
+		args = append(args, "--settings", cfg.Settings)
+	}
+	if cfg.GlobalSettings != "" {
+		args = append(args, "--global-settings", cfg.GlobalSettings)
+	}
+	if cfg.LocalRepository != "" {
+		args = append(args, "-Dmaven.repo.local="+cfg.LocalRepository)
+	}
+	for _, property := range sortedMavenProperties(cfg.Properties) {
+		args = append(args, "-D"+property)
+	}
 	profiles := mavenProfileIDs(ctx, pom)
 	if len(profiles) > 0 {
 		args = append(args, "-P", strings.Join(profiles, ","))
@@ -69,6 +83,15 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	}
 	logs.Infof("Maven build resolution used %s for %s", profileSummary, pom.File.Relpath())
 	return dep
+}
+
+func sortedMavenProperties(properties map[string]string) []string {
+	var entries []string
+	for name, value := range properties {
+		entries = append(entries, name+"="+value)
+	}
+	sort.Strings(entries)
+	return entries
 }
 
 // mavenProfileIDs passes explicit requests without enabling undeclared choices.
