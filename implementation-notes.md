@@ -1,3 +1,9 @@
+## Published v3.1.9 acceptance (2026-12-19)
+
+- Tag v3.1.9 is immutable at 036a5ea7a0a45e6804b451a09eddece4316f41d4. Workflow 50477923290 passes native tests and the unchanged four-platform CGO_ENABLED=0 matrix. Windows/Linux amd64 downloads match release API digests and pass controlled offline runtime graph parity; Linux is statically linked. ARM runtime testing is not claimed.
+- TanSpec consumes the official SDK plus downloaded Windows CLI, without replace: Gateway 192 third-party/54 direct/one real module/457 edges; Rider 277/61/three/648. Identities/directness, real roots/version evidence and edges agree through Worker, isolated SQLite, HTTP APIs, actual Chromium UI and complete CSV/JSON exports. Original source hashes are unchanged. Coverage limitations remain partial. The matcher finding is a transparent test fixture, and source acquisition substitutes a local snapshot for Git cloning.
+- The SDK has 244 dependencies and no TanSpec/Tanscan/cmd imports. No common platform library or reverse dependency is introduced. Candidate and published artifacts are kept separately under C:/Users/windows/AppData/Local/Temp/opensca-v3.1.9-contract. Main/frozen workspaces and MurphySec remain unchanged. Separate versionless explicit-PURL/qualifier boundary follow-up is recorded in TanSpec TODO; do not generalize these concrete-version snapshots to every unresolved identity case.
+
 # Implementation notes
 
 ## Native CycloneDX module contract correction (2026-12-19)
