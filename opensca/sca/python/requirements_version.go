@@ -109,6 +109,10 @@ func selectRequirementVersion(specifiers string) string {
 		return ""
 	}
 	if exact != nil {
+		spec, err := pep440.NewSpecifiers(specifiers)
+		if err != nil || !spec.Check(*exact) {
+			return ""
+		}
 		if (lower != nil && exact.LessThan(*lower)) || (upper != nil && exact.GreaterThan(*upper)) {
 			return ""
 		}
