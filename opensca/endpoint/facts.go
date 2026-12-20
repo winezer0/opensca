@@ -42,7 +42,7 @@ func fact(n *model.DepGraph) *model.DepGraph {
 	if n.Name == "" {
 		return base
 	}
-	if base.Version != "" && !model.IsConcreteVersion(base.Version) {
+	if base.Version != "" && (!model.IsConcreteVersion(base.Version) || versionaudit.IsConstraint(base.Version)) {
 		if base.DeclaredVersion == "" {
 			base.DeclaredVersion = base.Version
 		}
