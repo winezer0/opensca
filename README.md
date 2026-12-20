@@ -292,3 +292,9 @@ go test . -run '^(TestOSVCompatibility|TestPackageLockSBOMOSV)$' -count=1
 匿名扫描容器不导出为项目；真实模块始终保留 PURL，并通过 `opensca:project=true` 标识。命名根工程放在 `metadata.component`，其余模块放在 `components`，保留真实模块边。应用类型本身不代表工程模块。直接性与版本证据使用 `opensca:direct`、`opensca:declared-version`、`opensca:version-source`。删除 `-include-project` / `include_project`，不再输出 `tanspec:*`。消费方按模块角色确定审计范围，不删除身份信息。本次变更不增加旧协议兼容层。
 
 构建参数已直接更名为 `--build` / `optional.build` / `ExecutionOptions.Build`。引擎 CLI/SDK 默认 `auto`；TanSpec 显式使用 `off`。`on` 失败通过现有 Diagnostics 标记要求未满足，不丢弃已解析数据。旧参数不提供兼容别名。
+
+### Dependency facts and explicit candidate auditing
+
+`opensca.RunTask` and CLI dependency exports retain parser facts and verified edges. Range declarations without a resolved release remain versionless; they do not become installed boundary versions. Catalog configuration is evaluated only by the explicit `opensca.AuditCandidates` API. Its independent graphs are audit projections, not dependency evidence. Public catalog configuration belongs to `opensca/versionaudit`. `TaskArg.Log` receives task-local log events; callbacks must support concurrent invocation. `TaskResult.Arg` contains a normalized copy, and custom parsers remain responsible for their own shared state.
+
+The terminal tree materializes shared descendants separately when selected and stops ancestor cycles. Expand-all affects already materialized nodes. The default catalog cache is `opensca/version-directory` under the OS user cache, without copying the historical TanSpec directory.

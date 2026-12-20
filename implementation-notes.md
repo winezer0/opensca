@@ -262,3 +262,24 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 - Rider online replay passed graph and metadata parity using the original isolated settings/mirror snapshot (byte-identical to opensca-rider-diagnosis-iu25vu9j) and independent task caches: CLI 288 components/646 edges in 6m41.297s, SDK 288/646 in 6m38.091s, neither canceled. Component identity/directness/declaration/version-source, real project identities and dependency-edge sets are equal. Neither reports missing Maven metadata; both retain the same four conservative Profile limitations (file, unresolved JDK expression, Linux family, exact OS name/version) and partial errors. The initial verification helper incorrectly required Error to be empty; it now permits only the exact known Profile diagnostics/partial contract, rejects native fatal errors and missing metadata, and independently verifies equality rather than treating the data-collection test pass as parity.
 - Live CLI trace: original netty-bom 4.2.20.Final succeeds on its first attempt, with roughly 9.62s in TLS and 10-13ms to first byte. One repo.spring.io request times out after 10s in TLS, retries once to HTTP 404, then configured Aliyun supplies the model; no HTTP 429 occurs in this CLI replay. This demonstrates phase attribution and one real retry, not a repaired remote endpoint or proof that the old Netty failure was recovered by retry. Trace cannot distinguish origin/CDN/proxy causes; no TLS verification changes were made. SDK request logging in this existing harness retains warnings only, so intermediate successful retry timings are not claimed for SDK.
 - Evidence: C:/Users/windows/AppData/Local/Temp/opensca-network-retry-0t9_tway, launch opensca_network_retry_acceptance.py and independent verifier verify_opensca_network_retry.py in the same Temp root. Rider 77 source hashes are unchanged. No implicit Central fallback, original settings/source edit, Worker/database/API/browser replay, full-suite/race or actual project build is claimed for this batch. Main/tag/dependencies/assets are unchanged; no push/release.
+
+
+## 2026-12-21: P1 dependency facts and explicit audit projection
+
+- RunTask preserves parser evidence and verified graph edges; it no longer initializes or queries the candidate catalog. Actual versions are not replaced by declaration endpoints. Python requirements ranges no longer supply an assumed boundary version.
+- AuditCandidates is the explicit SDK candidate projection; its catalog errors do not prevent dependency discovery. Candidate graphs remain separate from dependency facts.
+- The default version directory cache belongs to OpenSCA, not TanSpec. Existing explicit cache overrides remain supported.
+- Verification: tests intentionally skipped at user request. Build/static verification recorded after final integration.
+
+## 2026-12-21: P1 shared dependency display
+
+- The terminal dependency view resolves shared leaf references from component adjacency, with occurrence-local expansion and ancestor cycle guards. Selecting either parent exposes the shared descendants. No UI state is written to dependency/report nodes.
+- Nil reports render an empty root. Children are materialized on selection, keeping initial view size bounded. Expand-all shortcuts operate on currently materialized nodes.
+- Tests skipped by request; compile checks follow.
+
+## 2026-12-21: P2 task isolation and public configuration
+
+- Added context-scoped log sinks and migrated task orchestration, extraction, repository phase/retry logs, Maven and external-build paths to the owning context. Removed the process task gate after task-local HTTP/settings ownership was traced. Legacy context-free parsing helpers retain the standalone logger; TanSpec no longer registers a global task writer.
+- RunTask clones caller arguments and parser selection before normalization. Standalone logger configuration/callback access is synchronized. Temporary objects use OS temporary storage and caller cleanup, without process-start age-based deletion.
+- Moved the existing catalog policy into opensca/versionaudit, making Settings in the public SDK constructible without importing an internal package. No second policy implementation or shared cross-engine library was introduced. CI paths follow the move.
+- Current source compiles and vet succeeds; tests were intentionally not executed. UI interaction, concurrent stress/race and live project consumption have not been revalidated this round.

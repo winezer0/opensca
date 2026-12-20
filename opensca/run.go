@@ -19,10 +19,10 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/walk"
 )
 
-var taskRunGate = make(chan struct{}, 1)
-
 // TaskArg configures an OpenSCA dependency analysis task.
 type TaskArg struct {
+	// Log receives task-local events and must be safe for concurrent callbacks.
+	Log logs.Sink
 	// auto: project directories exclude SBOMs; explicit SBOM files are accepted.
 	InputType string
 
@@ -74,14 +74,16 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 		arg = &TaskArg{DataOrigin: "./"}
 	}
 	result.Start = time.Now()
-	select {
-	case taskRunGate <- struct{}{}:
-		defer func() { <-taskRunGate }()
-	case <-ctx.Done():
-		result.Error = ctx.Err()
-		result.End = time.Now()
-		result.Arg = arg
+	if err := ctx.Err(); err != nil {
+		result.Error, result.End, result.Arg = err, time.Now(), arg
 		return result
+	}
+	// Normalization belongs to this execution, not to caller-owned arguments.
+	owned := *arg
+	owned.Sca = append([]sca.Sca(nil), arg.Sca...)
+	arg = &owned
+	if arg.Log != nil {
+		ctx = logs.WithSink(ctx, arg.Log)
 	}
 	taskCtx, closeResources, err := settings.Assemble(ctx, arg.Config)
 	if err != nil {
@@ -100,7 +102,7 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 		defer cancel()
 	}
 	// Finalize before releasing the task context; cleanup cancellation is not a
-	// scan failure. Install this before catalog setup so early errors also finish.
+	// scan failure. Finalization preserves diagnostic evidence on every exit.
 	defer func() {
 		diagnostics.AddGraphs(result.Deps...)
 		result.Diagnostics = diagnostics.List()
@@ -172,12 +174,12 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 			}
 
 			scaType := reflect.TypeOf(sca).String()
-			logs.Debugf("start sca:%s file:%s files:%v", scaType, parent, fs)
+			logs.From(ctx).Debugf("start sca:%s file:%s files:%v", scaType, parent, fs)
 
 			defer func() {
 				if err := recover(); err != nil {
 					model.AddDiagnostic(ctx, fmt.Sprintf("parser panic: %s: %v", scaType, err))
-					logs.Errorf("sca:%s file:%s err:%v", scaType, parent, err)
+					logs.From(ctx).Errorf("sca:%s file:%s err:%v", scaType, parent, err)
 				}
 			}()
 
@@ -188,7 +190,7 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 					}
 					count := 0
 					dep.ForEachNode(func(p, n *model.DepGraph) bool { count++; return true })
-					logs.Infof("file:%s deps:%d language:%s", file.Relpath(), count, sca.Language())
+					logs.From(ctx).Infof("file:%s deps:%d language:%s", file.Relpath(), count, sca.Language())
 					dep.Build(false, sca.Language())
 					for _, resolved := range []*model.DepGraph{endpoint.Facts(dep)} {
 						resultMu.Lock()
@@ -201,7 +203,7 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 				}
 			})
 
-			logs.Debugf("end sca:%s file:%s", scaType, parent)
+			logs.From(ctx).Debugf("end sca:%s file:%s", scaType, parent)
 		}
 
 	})

@@ -54,7 +54,7 @@ func restoreProject(ctx context.Context, project string) error {
 	output := &tailOutput{}
 	cmd.Stdout, cmd.Stderr = output, output
 	if err := cmd.Run(); err != nil {
-		logs.Debugf("dotnet restore output for %s: %s", project, string(output.data))
+		logs.From(ctx).Debugf("dotnet restore output for %s: %s", project, string(output.data))
 		if ctx.Err() != nil {
 			return fmt.Errorf("dotnet restore canceled or timed out: %w", ctx.Err())
 		}

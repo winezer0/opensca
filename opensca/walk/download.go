@@ -105,7 +105,7 @@ func downloadFromHttp(ctx context.Context, url, output string) error {
 		} else {
 			defer r.Body.Close()
 			size, err := io.Copy(f, r.Body)
-			logs.Infof("download %s size:%d", url, size)
+			logs.From(ctx).Infof("download %s size:%d", url, size)
 			return err
 		}
 	}
@@ -138,7 +138,7 @@ func downloadFromHttp(ctx context.Context, url, output string) error {
 		if err != nil {
 			return err
 		}
-		logs.Infof("download %s range:%d-%d", url, offset, next)
+		logs.From(ctx).Infof("download %s range:%d-%d", url, offset, next)
 		offset = next + 1
 	}
 	return nil

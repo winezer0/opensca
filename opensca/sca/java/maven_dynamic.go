@@ -41,7 +41,7 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 		mvn, err = exec.LookPath("mvn")
 	}
 	if err != nil {
-		logs.Warn("Maven not found; using static POM parsing")
+		logs.From(ctx).Warn("Maven not found; using static POM parsing")
 		model.RecordBuildFailure(ctx, "mvn", err)
 		return nil
 	}
@@ -68,7 +68,7 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	cmd.Dir = filepath.Dir(pom.File.Abspath())
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		logs.Warnf("Maven dependency tree failed for %s; using static POM parsing: %v", pom.File.Relpath(), err)
+		logs.From(ctx).Warnf("Maven dependency tree failed for %s; using static POM parsing: %v", pom.File.Relpath(), err)
 		model.RecordBuildFailure(ctx, "mvn", err)
 		return nil
 	}
@@ -81,7 +81,7 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	if len(ConfigFrom(ctx).Profiles) > 0 {
 		profileSummary = "configured profiles"
 	}
-	logs.Infof("Maven build resolution used %s for %s", profileSummary, pom.File.Relpath())
+	logs.From(ctx).Infof("Maven build resolution used %s for %s", profileSummary, pom.File.Relpath())
 	return dep
 }
 

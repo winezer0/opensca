@@ -77,7 +77,7 @@ func (t *repositoryTrace) context(ctx context.Context) context.Context {
 	})
 }
 
-func (t *repositoryTrace) log(u *url.URL, result *repositoryAttempt) {
+func (t *repositoryTrace) log(ctx context.Context, u *url.URL, result *repositoryAttempt) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	// Include unfinished stages when the request deadline interrupts a hook.
@@ -103,5 +103,5 @@ func (t *repositoryTrace) log(u *url.URL, result *repositoryAttempt) {
 	if result.err != nil {
 		kind = repositoryErrorKind(result.err)
 	}
-	logs.Debugf(repositoryTimingLog, repositoryEndpoint(u.String(), ""), result.status, kind, t.reused, time.Since(t.start), wait, dns, tcp, handshake, firstByte, result.read)
+	logs.From(ctx).Debugf(repositoryTimingLog, repositoryEndpoint(u.String(), ""), result.status, kind, t.reused, time.Since(t.start), wait, dns, tcp, handshake, firstByte, result.read)
 }

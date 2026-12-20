@@ -22,7 +22,7 @@ func xzip(ctx context.Context, filter ExtractFileFilter, input, output string) b
 
 	rf, err := zip.OpenReader(input)
 	if err != nil {
-		logs.Warn(err)
+		logs.From(ctx).Warn(err)
 		return false
 	}
 	defer rf.Close()
@@ -49,7 +49,7 @@ func xzip(ctx context.Context, filter ExtractFileFilter, input, output string) b
 
 		fp, err := resolveExtractPath(output, entryName)
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 			continue
 		}
 
@@ -59,21 +59,21 @@ func xzip(ctx context.Context, filter ExtractFileFilter, input, output string) b
 
 		fr, err := f.Open()
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 			continue
 		}
 
 		os.MkdirAll(filepath.Dir(fp), 0777)
 		fw, err := os.Create(fp)
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 			fr.Close() // 提前退出时手动关闭
 			continue
 		}
 
 		_, err = io.Copy(fw, fr)
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 		}
 
 		fw.Close()
@@ -94,7 +94,7 @@ func xjar(ctx context.Context, filter ExtractFileFilter, input, output string) b
 
 	data, err := os.ReadFile(input)
 	if err != nil {
-		logs.Warn(err)
+		logs.From(ctx).Warn(err)
 		tempf.Close()
 		return false
 	}

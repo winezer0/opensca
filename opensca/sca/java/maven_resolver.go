@@ -41,7 +41,7 @@ func (r pomResolver) resolve(dep PomDependency, repositories ...[]Repository) *P
 	}
 	p := r.load(dep, repositories...)
 	if p == nil {
-		logs.Warnf(missingMavenPOM, dep.Index3())
+		logs.From(r.ctx).Warnf(missingMavenPOM, dep.Index3())
 		model.AddDiagnostic(r.ctx, fmt.Sprintf(missingMavenMetadata, dep.GAV()))
 		return nil
 	}

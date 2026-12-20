@@ -119,14 +119,14 @@ func pipenvGraph(ctx context.Context, dir string) *model.DepGraph {
 				dep.Name = tags[0]
 				dep.Version = tags[1]
 			} else {
-				logs.Warnf("parse pipenv graph err in line: %s", line)
+				logs.From(ctx).Warnf("parse pipenv graph err in line: %s", line)
 				dep.Name = line
 			}
 			root.AppendChild(dep)
 		} else {
 			i := strings.Index(line, " ")
 			if i == -1 {
-				logs.Warnf("parse pipenv graph err in line: %s", line)
+				logs.From(ctx).Warnf("parse pipenv graph err in line: %s", line)
 				dep.Name = line
 			} else {
 				dep.Name = line[:i]

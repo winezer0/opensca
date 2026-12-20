@@ -355,9 +355,9 @@ func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced ma
 			state.mediate(dep, np)
 
 			if dep.Check() {
-				logs.Debugf("find %s", dep.ImportPathStack())
+				logs.From(ctx).Debugf("find %s", dep.ImportPathStack())
 			} else {
-				logs.Warnf("find invalid %s", dep.ImportPathStack())
+				logs.From(ctx).Warnf("find invalid %s", dep.ImportPathStack())
 				identity := *dep
 				identity.Version = "0"
 				if validMavenCoordinates(identity) {

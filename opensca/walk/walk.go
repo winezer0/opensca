@@ -30,13 +30,13 @@ func Walk(ctx context.Context, name, origin string, filter ExtractFileFilter, ig
 		return
 	}
 
-	logs.Debugf("walk %s", file)
+	logs.From(ctx).Debugf("walk %s", file)
 
 	defer func() {
 		if delete == "" {
 			return
 		}
-		logs.Debugf("remove %s", delete)
+		logs.From(ctx).Debugf("remove %s", delete)
 		os.RemoveAll(delete)
 	}()
 
@@ -45,7 +45,7 @@ func Walk(ctx context.Context, name, origin string, filter ExtractFileFilter, ig
 			size = f.Size()
 		}
 	} else {
-		logs.Error(xerr)
+		logs.From(ctx).Error(xerr)
 		err = xerr
 		return
 	}
@@ -70,7 +70,7 @@ func walk(ctx context.Context, wg *sync.WaitGroup, parent *model.File, filterFun
 		}
 
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 			return nil
 		}
 
@@ -94,7 +94,7 @@ func walk(ctx context.Context, wg *sync.WaitGroup, parent *model.File, filterFun
 		}
 
 		if !filter.CompressFile(rel) {
-			logs.Debugf("find %s", rel)
+			logs.From(ctx).Debugf("find %s", rel)
 			files = append(files, model.NewFile(path, rel))
 			return nil
 		}
@@ -106,7 +106,7 @@ func walk(ctx context.Context, wg *sync.WaitGroup, parent *model.File, filterFun
 				defer os.RemoveAll(dir)
 				parent := model.NewFile(dir, rel)
 				if err := walk(ctx, wg, parent, filterFunc, ignoreFunc, walkFunc); err != nil {
-					logs.Warn(err)
+					logs.From(ctx).Warn(err)
 				}
 			}()
 		})

@@ -144,7 +144,7 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 
 	data, err := io.ReadAll(reader)
 	if err != nil {
-		logs.Warn(err)
+		logs.From(ctx).Warn(err)
 		return nil
 	}
 

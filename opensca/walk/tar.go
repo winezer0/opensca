@@ -21,7 +21,7 @@ func xtar(ctx context.Context, filter ExtractFileFilter, input, output string) b
 
 	f, err := os.Open(input)
 	if err != nil {
-		logs.Warn(err)
+		logs.From(ctx).Warn(err)
 		return false
 	}
 	defer f.Close()
@@ -40,13 +40,13 @@ func xtar(ctx context.Context, filter ExtractFileFilter, input, output string) b
 			break
 		}
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 			break
 		}
 
 		fp, err := resolveExtractPath(output, fh.Name)
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 			continue
 		}
 
@@ -62,7 +62,7 @@ func xtar(ctx context.Context, filter ExtractFileFilter, input, output string) b
 		os.MkdirAll(filepath.Dir(fp), 0777)
 		fw, err := os.Create(fp)
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 			continue
 		}
 

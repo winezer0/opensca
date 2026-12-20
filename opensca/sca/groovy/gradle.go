@@ -137,7 +137,7 @@ func GradleTree(ctx context.Context, dir *model.File) []*model.DepGraph {
 	}
 	defer func() {
 		if err := os.Remove(script.Name()); err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 		}
 	}()
 	_, writeErr := script.Write(openscaGradle)
@@ -179,7 +179,7 @@ func GradleTree(ctx context.Context, dir *model.File) []*model.DepGraph {
 		gdep := &gradleDep{}
 		err := json.Unmarshal(data, &gdep.Children)
 		if err != nil {
-			logs.Warn(err)
+			logs.From(ctx).Warn(err)
 		}
 
 		root := &model.DepGraph{Vendor: gdep.GroupId, Name: gdep.ArtifactId, Version: gdep.Version, Expand: gdep, Path: dir.Relpath()}

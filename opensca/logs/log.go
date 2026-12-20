@@ -7,6 +7,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime/debug"
+	"sync"
 )
 
 type LogConfig struct {
@@ -48,7 +49,12 @@ func init() {
 	log.SetFlags(log.Ldate | log.Ltime | log.Lshortfile)
 }
 
+var configMu sync.RWMutex
+var outMu sync.RWMutex
+
 func SetLogConfig(fn func(n *LogConfig)) {
+	configMu.Lock()
+	defer configMu.Unlock()
 	if fn != nil {
 		fn(&config)
 	}
@@ -112,12 +118,23 @@ func createDefaultLog() {
 
 // RegisterOut 注册日志输出格式
 func RegisterOut(outFunc func(level Level, format string, v ...any)) {
+	outMu.Lock()
+	defer outMu.Unlock()
 	if outFunc != nil {
 		out = outFunc
 	}
 }
 
+func emit(level Level, format string, v ...any) {
+	outMu.RLock()
+	sink := out
+	outMu.RUnlock()
+	sink(level, format, v...)
+}
+
 var out = func(level Level, format string, v ...any) {
+	configMu.RLock()
+	defer configMu.RUnlock()
 	if (level == TRACE && !config.Trace) ||
 		(level == DEBUG && !config.Debug) ||
 		(level == INFO && !config.Info) ||
@@ -125,60 +142,59 @@ var out = func(level Level, format string, v ...any) {
 		(level == ERROR && !config.Error) {
 		return
 	}
-	log.SetPrefix(prefix[level])
+
 	if format == "" {
-		log.Output(3, fmt.Sprint(v...))
+		log.Output(3, prefix[level]+fmt.Sprint(v...))
 	} else {
-		log.Output(3, fmt.Sprintf(format, v...))
+		log.Output(3, prefix[level]+fmt.Sprintf(format, v...))
 	}
 }
 
 func Trace(v ...any) {
-	out(TRACE, "%s", fmt.Sprint(v...))
+	emit(TRACE, "%s", fmt.Sprint(v...))
 }
 
 func Tracef(format string, v ...any) {
-	out(TRACE, format, v...)
+	emit(TRACE, format, v...)
 }
 
 func Debug(v ...any) {
-	out(DEBUG, "%s", fmt.Sprint(v...))
+	emit(DEBUG, "%s", fmt.Sprint(v...))
 }
 
 func Debugf(format string, v ...any) {
-	out(DEBUG, format, v...)
+	emit(DEBUG, format, v...)
 }
 
 func Info(v ...any) {
-	out(INFO, "%s", fmt.Sprint(v...))
+	emit(INFO, "%s", fmt.Sprint(v...))
 }
 
 func Infof(format string, v ...any) {
-	out(INFO, format, v...)
+	emit(INFO, format, v...)
 }
 
 func Warn(v ...any) {
-	out(WARN, "%s", fmt.Sprint(v...))
+	emit(WARN, "%s", fmt.Sprint(v...))
 }
 
 func Warnf(format string, v ...any) {
-	out(WARN, format, v...)
+	emit(WARN, format, v...)
 }
 
 func Error(v ...any) {
-	out(ERROR, "%s", fmt.Sprint(v...))
-	out(ERROR, "%s", string(debug.Stack()))
+	emit(ERROR, "%s", fmt.Sprint(v...))
+	emit(ERROR, "%s", string(debug.Stack()))
 }
 
 func Errorf(format string, v ...any) {
-	out(ERROR, format, v...)
-	out(ERROR, "%s", string(debug.Stack()))
+	emit(ERROR, format, v...)
+	emit(ERROR, "%s", string(debug.Stack()))
 }
 
 func Recover() {
 	if err := recover(); err != nil {
-		log.SetPrefix(prefix[ERROR])
-		log.Output(5, fmt.Sprint(err))
-		log.Output(5, string(debug.Stack()))
+		log.Output(5, prefix[ERROR]+fmt.Sprint(err))
+		log.Output(5, prefix[ERROR]+string(debug.Stack()))
 	}
 }

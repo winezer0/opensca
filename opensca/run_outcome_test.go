@@ -59,7 +59,7 @@ func TestRunTaskFinalizesOutcomesBeforeCleanup(t *testing.T) {
 			}
 			arg := &TaskArg{DataOrigin: root, Timeout: 1, Sca: []sca.Sca{probe}, Config: settings.Config{Offline: true, CacheDir: t.TempDir()}}
 			result := RunTask(ctx, arg)
-			if !errors.Is(result.Error, test.want) || result.Arg != arg || result.End.Before(result.Start) {
+			if !errors.Is(result.Error, test.want) || result.Arg == nil || result.Arg.DataOrigin != arg.DataOrigin || result.End.Before(result.Start) {
 				t.Fatalf("error=%v want=%v arg=%p end=%v start=%v", result.Error, test.want, result.Arg, result.End, result.Start)
 			}
 			want := []string{"leaf issue", "root issue", "shared issue"}
@@ -70,11 +70,14 @@ func TestRunTaskFinalizesOutcomesBeforeCleanup(t *testing.T) {
 	}
 }
 
-func TestRunTaskFinalizesCatalogConfigurationFailure(t *testing.T) {
+func TestRunTaskDoesNotInitializeAuditCatalog(t *testing.T) {
 	t.Setenv("SCA_VERSION_DIRECTORY_OFFLINE", "not-a-boolean")
 	arg := &TaskArg{DataOrigin: t.TempDir(), Config: settings.Config{Offline: true, CacheDir: t.TempDir()}}
 	result := RunTask(context.Background(), arg)
-	if result.Error == nil || result.Arg != arg || result.End.IsZero() || result.End.Before(result.Start) || result.End.After(time.Now()) {
-		t.Fatalf("incomplete failure result: %+v", result)
+	if result.Error != nil || result.Arg == nil || result.Arg.DataOrigin != arg.DataOrigin || result.End.IsZero() || result.End.Before(result.Start) || result.End.After(time.Now()) {
+		t.Fatalf("incomplete scan result: %+v", result)
+	}
+	if _, err := AuditCandidates(context.Background(), arg); err == nil {
+		t.Fatal("explicit audit did not validate catalog configuration")
 	}
 }

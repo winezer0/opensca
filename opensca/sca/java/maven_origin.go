@@ -60,7 +60,7 @@ func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos
 		return nil
 	}
 	if path != "" && !cache.Save(path, bytes.NewReader(content)) {
-		logs.Warnf(mavenCacheWriteWarning, dep.GAV())
+		logs.From(ctx).Warnf(mavenCacheWriteWarning, dep.GAV())
 	}
 	return accepted
 }

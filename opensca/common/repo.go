@@ -50,7 +50,7 @@ func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string
 		}
 		seen[repo.Url] = true
 		if err := consumeRepository(ctx, client, route, consume, repo); err != nil {
-			logs.Warnf(repositoryFailureLog, repositoryEndpoint(repo.Url, route), repositoryErrorKind(err))
+			logs.From(ctx).Warnf(repositoryFailureLog, repositoryEndpoint(repo.Url, route), repositoryErrorKind(err))
 			continue
 		}
 		return ctx.Err() == nil
@@ -79,12 +79,12 @@ func requestRepository(ctx context.Context, client *http.Client, route string, c
 	trace := newRepositoryTrace()
 	request = request.WithContext(trace.context(request.Context()))
 	result := repositoryAttempt{}
-	defer func() { trace.log(request.URL, &result) }()
+	defer func() { trace.log(ctx, request.URL, &result) }()
 	response, err := client.Do(request)
 	if response != nil && response.Body != nil {
 		defer func() {
 			if err := response.Body.Close(); err != nil {
-				logs.Warn(err)
+				logs.From(ctx).Warn(err)
 			}
 		}()
 	}

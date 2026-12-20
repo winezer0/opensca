@@ -89,7 +89,7 @@ func retryRepository(ctx context.Context, client *http.Client, route string, con
 		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= delay {
 			return result.err
 		}
-		logs.Debugf(repositoryRetryLog, repositoryEndpoint(repo.Url, route), attempt+2, delay, result.status, repositoryErrorKind(result.err))
+		logs.From(ctx).Debugf(repositoryRetryLog, repositoryEndpoint(repo.Url, route), attempt+2, delay, result.status, repositoryErrorKind(result.err))
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
