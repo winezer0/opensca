@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -18,26 +19,35 @@ import (
 
 // ParsePythonWithEnv 借助pipenv解析python依赖
 func ParsePythonWithEnv(ctx context.Context, file *model.File) *model.DepGraph {
-	if !common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Optional.Build.Enabled() {
 		return nil
 	}
 
 	if _, err := exec.LookPath("python"); err != nil {
+		model.RecordBuildFailure(ctx, "python", err)
 		return nil
 	}
 	if _, err := exec.LookPath("pipenv"); err != nil {
+		model.RecordBuildFailure(ctx, "pipenv", err)
 		return nil
 	}
 
 	// 复制到临时目录
-	tempdir := common.MkdirTemp("pipenv")
+	tempdir, err := os.MkdirTemp("", "opensca-pipenv-")
+	if err != nil {
+		model.RecordBuildFailure(ctx, "pipenv", err)
+		return nil
+	}
+	defer func() {
+		if err := os.RemoveAll(tempdir); err != nil {
+			model.RecordBuildFailure(ctx, "pipenv", err)
+		}
+	}()
 	tempfile := filepath.Join(tempdir, filepath.Base(file.Abspath()))
-	src, _ := os.Open(file.Abspath())
-	dst, _ := os.Create(tempfile)
-	io.Copy(dst, src)
-	src.Close()
-	dst.Close()
-	defer os.RemoveAll(tempdir)
+	if err := copyBuildInput(file.Abspath(), tempfile); err != nil {
+		model.RecordBuildFailure(ctx, "pipenv", err)
+		return nil
+	}
 
 	dir, name := filepath.Split(tempfile)
 
@@ -55,6 +65,19 @@ func ParsePythonWithEnv(ctx context.Context, file *model.File) *model.DepGraph {
 		root.Path = file.Relpath()
 	}
 	return root
+}
+
+func copyBuildInput(source, target string) error {
+	src, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+	dst, err := os.Create(target)
+	if err != nil {
+		return errors.Join(err, src.Close())
+	}
+	_, err = io.Copy(dst, src)
+	return errors.Join(err, src.Close(), dst.Close())
 }
 
 func pipenvGraph(ctx context.Context, dir string) *model.DepGraph {
@@ -126,11 +149,14 @@ func pipenvGraph(ctx context.Context, dir string) *model.DepGraph {
 }
 
 func runCmd(ctx context.Context, dir string, cmd string, args ...string) ([]byte, bool) {
-	if !common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Optional.Build.Enabled() {
 		return nil, false
 	}
 	c := exec.CommandContext(ctx, cmd, args...)
 	c.Dir = dir
 	out, err := c.CombinedOutput()
+	if err != nil {
+		model.RecordBuildFailure(ctx, cmd, err)
+	}
 	return out, err == nil
 }

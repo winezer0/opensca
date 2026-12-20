@@ -200,12 +200,13 @@ func ParseGosum(file *model.File) *model.DepGraph {
 // GoModGraph 调用 go mod graph 解析依赖
 func GoModGraph(ctx context.Context, modfile *model.File) *model.DepGraph {
 
-	if !common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Optional.Build.Enabled() {
 		return nil
 	}
 
 	_, err := exec.LookPath("go")
 	if err != nil {
+		model.RecordBuildFailure(ctx, "go", err)
 		return nil
 	}
 
@@ -213,6 +214,7 @@ func GoModGraph(ctx context.Context, modfile *model.File) *model.DepGraph {
 	cmd.Dir = filepath.Dir(modfile.Abspath())
 	output, err := cmd.CombinedOutput()
 	if err != nil {
+		model.RecordBuildFailure(ctx, "go", err)
 		return nil
 	}
 

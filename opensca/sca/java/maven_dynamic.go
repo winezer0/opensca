@@ -25,12 +25,12 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 		return nil
 	}
 
-	mode := common.Execution(ctx).Optional.Dynamic
-	if mode == "" || mode == common.DynamicOff {
+	mode := common.Execution(ctx).Optional.Build
+	if mode == common.BuildOff {
 		return nil
 	}
-	if mode != "" && mode != common.DynamicAuto && mode != common.DynamicOn {
-		model.AddDiagnostic(ctx, fmt.Sprintf("invalid dynamic mode %q; using static Maven parsing", mode))
+	if mode != "" && mode != common.BuildAuto && mode != common.BuildOn {
+		model.AddDiagnostic(ctx, fmt.Sprintf("invalid build mode %q; using static Maven parsing", mode))
 		return nil
 	}
 
@@ -41,7 +41,7 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	}
 	if err != nil {
 		logs.Warn("Maven not found; using static POM parsing")
-		model.AddDiagnostic(ctx, "Maven dynamic resolution unavailable (mvn not found); using static POM parsing")
+		model.RecordBuildFailure(ctx, "mvn", err)
 		return nil
 	}
 
@@ -55,12 +55,12 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logs.Warnf("Maven dependency tree failed for %s; using static POM parsing: %v", pom.File.Relpath(), err)
-		model.AddDiagnostic(ctx, fmt.Sprintf("Maven dynamic resolution failed for %s; using static POM parsing: %v", pom.File.Relpath(), err))
+		model.RecordBuildFailure(ctx, "mvn", err)
 		return nil
 	}
 	dep := parseMvnOutput(output, pom.ArtifactId, pom.File.Relpath())
 	if dep == nil {
-		model.AddDiagnostic(ctx, fmt.Sprintf("Maven dependency tree output could not be parsed for %s; using static POM parsing", pom.File.Relpath()))
+		model.RecordBuildFailure(ctx, "mvn", fmt.Errorf("dependency tree output could not be parsed for %s", pom.File.Relpath()))
 		return nil
 	}
 	profileSummary := "all declared profiles"
@@ -69,7 +69,7 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 	} else if len(profiles) == 0 {
 		profileSummary = "no project profiles"
 	}
-	logs.Infof("Maven dynamic resolution used %s for %s", profileSummary, pom.File.Relpath())
+	logs.Infof("Maven build resolution used %s for %s", profileSummary, pom.File.Relpath())
 	return dep
 }
 

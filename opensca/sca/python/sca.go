@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
 )
@@ -39,6 +40,9 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 	pipSet := map[string]bool{}
 	// 尝试使用pipenv解析
 	for _, file := range files {
+		if lockSet[path2dir(file.Relpath())] && common.Execution(ctx).Optional.Build != common.BuildOn {
+			continue
+		}
 		if pipSet[path2dir(file.Relpath())] {
 			continue
 		}

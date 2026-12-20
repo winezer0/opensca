@@ -56,7 +56,7 @@
 
     // 允许动态命令
     // Builds are disabled by default; explicit auto/on enables external tools.
-    "dynamic": "off"
+    "build": "auto"
 
   },
 

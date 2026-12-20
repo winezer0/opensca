@@ -219,5 +219,5 @@ func Test_JavaWithMvn(t *testing.T) {
 	if _, err := exec.LookPath("mvn"); err != nil {
 		t.Fatal("live Maven test requested but mvn is unavailable:", err)
 	}
-	tool.RunTaskCase(t, settings.Config{Optional: common.ExecutionOptions{Dynamic: common.DynamicOn}}, java.Sca{NotUseStatic: true})(cases)
+	tool.RunTaskCase(t, settings.Config{Optional: common.ExecutionOptions{Build: common.BuildOn}}, java.Sca{NotUseStatic: true})(cases)
 }

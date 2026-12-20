@@ -100,17 +100,17 @@ func scanNuget(ctx context.Context, files []*model.File, call model.ResCallback,
 		file := assetsFile(info)
 		usedAssets[pathKey(file.Abspath())] = true
 		root, assetErr := loadProjectAssets(info, file)
-		if assetErr == nil {
+		mode := common.Execution(ctx).Optional.Build
+		if assetErr == nil && mode != common.BuildOn {
 			call(project, root)
 			continue
 		}
-		mode := common.Execution(ctx).Optional.Dynamic
 		reason := ""
 		switch {
-		case mode == "" || mode == common.DynamicOff:
-			reason = "dynamic:off disables dotnet restore"
-		case mode != "" && mode != common.DynamicAuto && mode != common.DynamicOn:
-			reason = fmt.Sprintf("invalid dynamic mode %q", mode)
+		case mode == common.BuildOff:
+			reason = "build:off disables dotnet restore"
+		case mode != "" && mode != common.BuildAuto && mode != common.BuildOn:
+			reason = fmt.Sprintf("invalid build mode %q", mode)
 		default:
 			if err := restore(ctx, project.Abspath()); err != nil {
 				reason = err.Error()
@@ -126,6 +126,9 @@ func scanNuget(ctx context.Context, files []*model.File, call model.ResCallback,
 			}
 		}
 		model.AddDiagnostic(ctx, fmt.Sprintf("NuGet resolution incomplete for %s: %s; assets: %v; using static PackageReference inventory; dependency data may be incomplete", project.Relpath(), reason, assetErr))
+		if mode == common.BuildOn {
+			model.RecordBuildFailure(ctx, "dotnet", fmt.Errorf("%s", reason))
+		}
 		call(project, info.fallbackGraph())
 	}
 	for _, key := range sortedKeys(assets) {

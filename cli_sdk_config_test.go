@@ -47,7 +47,7 @@ func TestCLIAndSDKScanDefaultsMatch(t *testing.T) {
 	}
 	defer closeSDK()
 	a, b := settings.From(cliCtx), settings.From(sdkCtx)
-	if !reflect.DeepEqual(a.Repo, b.Repo) || !reflect.DeepEqual(a.Java, b.Java) || a.Optional.Dynamic != b.Optional.Dynamic || a.Optional.Proxy != b.Optional.Proxy || a.Optional.VerifyTLS() != b.Optional.VerifyTLS() || a.Offline != b.Offline || a.CacheDir != b.CacheDir {
+	if !reflect.DeepEqual(a.Repo, b.Repo) || !reflect.DeepEqual(a.Java, b.Java) || a.Optional.Build != b.Optional.Build || a.Optional.Proxy != b.Optional.Proxy || a.Optional.VerifyTLS() != b.Optional.VerifyTLS() || a.Offline != b.Offline || a.CacheDir != b.CacheDir {
 		t.Fatalf("CLI defaults=%+v SDK defaults=%+v", a, b)
 	}
 	if common.Client(cliCtx) == common.Client(sdkCtx) {
@@ -137,7 +137,7 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 		tlsVerify                 *bool
 		wantPartial               bool
 		wantRepository, wantProxy int32
-		mode                      common.DynamicMode
+		mode                      common.BuildMode
 		wantNodes                 int
 		libraryPOM                string
 		libraryVersion            string
@@ -167,9 +167,9 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 		{name: "TLS verification rejects untrusted server", repos: []common.RepoConfig{{Url: tlsServer.URL}}, tlsVerify: &verify, wantPartial: true},
 		{name: "explicit TLS opt out", repos: []common.RepoConfig{{Url: tlsServer.URL}}, tlsVerify: &insecure},
 		{name: "direct task after proxy and TLS tasks", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2},
-		{name: "auto build failure uses static parsing", repos: []common.RepoConfig{trustedRepo}, mode: common.DynamicAuto, wantPartial: true, wantNodes: 3, wantRepository: 2},
-		{name: "enabled build failure uses static parsing", repos: []common.RepoConfig{trustedRepo}, mode: common.DynamicOn, wantPartial: true, wantNodes: 3, wantRepository: 2},
-		{name: "offline overrides enabled builds", repos: []common.RepoConfig{trustedRepo}, mode: common.DynamicOn, offline: true, wantPartial: true},
+		{name: "auto build failure uses static parsing", repos: []common.RepoConfig{trustedRepo}, mode: common.BuildAuto, wantPartial: true, wantNodes: 3, wantRepository: 2},
+		{name: "enabled build failure uses static parsing", repos: []common.RepoConfig{trustedRepo}, mode: common.BuildOn, wantPartial: true, wantNodes: 3, wantRepository: 2},
+		{name: "offline overrides enabled builds", repos: []common.RepoConfig{trustedRepo}, mode: common.BuildOn, offline: true, wantPartial: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			libraryPOM = parityLibraryPOM
@@ -194,9 +194,9 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 			}
 			cfg := settings.Config{CacheDir: filepath.Join(t.TempDir(), "cache"), Java: java.Config{LocalRepository: t.TempDir(), MavenCommand: filepath.Join(project, "must-not-execute")},
 				Offline: test.offline, Repo: common.Repositories{Maven: test.repos},
-				Optional: common.ExecutionOptions{Dynamic: common.DynamicOff, Proxy: test.proxy, TLSVerify: test.tlsVerify}}
+				Optional: common.ExecutionOptions{Build: common.BuildOff, Proxy: test.proxy, TLSVerify: test.tlsVerify}}
 			if test.mode != "" {
-				cfg.Optional.Dynamic = test.mode
+				cfg.Optional.Build = test.mode
 			}
 			input, err := json.Marshal(cfg)
 			if err != nil {

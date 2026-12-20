@@ -1,3 +1,11 @@
+## External build parameter contract (2026-12-20)
+
+- Replace Dynamic/optional.dynamic/--dynamic directly with Build/optional.build/--build, accepting only off/auto/on strings. No flag aliases or boolean compatibility are retained. CLI configuration rejects unknown optional keys so an obsolete disabling option cannot silently activate the new default. JSON5 comments remain supported through normalization before strict option decoding.
+- Engine CLI and SDK both default to auto with built-in networking enabled. TanSpec explicitly requests off in both adapters. Offline remains independent and restricts built-in requests only; it is not a process network sandbox.
+- Auto follows ecosystem policy: Maven/Go/Gradle attempt their tool and fall back; NuGet reuses valid assets; Python reuses existing locks. On prefers external tools (including NuGet restore despite valid assets) and failures report an unmet requirement through existing task Diagnostics while retaining parsed data. This does not add a new result/status protocol or make every diagnostic fatal.
+- External-tool errors are collected consistently. Gradle generated scripts now use a temporary file instead of overwriting project files; pipenv temporary input creation/copy/close errors are checked. Controlled executables verify off/auto/on and default behavior independently of offline, plus failure diagnostics for Maven/Go/Gradle/Python; NuGet restore/reuse/failure tests pass. CLI argument/default/configuration parity, SDK/real CLI Maven six-combination checks, relevant static-parser regressions, and targeted vet pass. TanSpec CLI/SDK adapter tests pass via an isolated modfile replace, using the reviewed CLI rather than the stale bundled v3.1.5 binary. No full/race suite or real-project rescan is claimed for this parameter batch.
+- Keep engine implementation independent of TanSpec. Main and frozen workspaces are not merged or cleaned by this change.
+
 ## Published v3.1.9 acceptance (2026-12-19)
 
 - Tag v3.1.9 is immutable at 036a5ea7a0a45e6804b451a09eddece4316f41d4. Workflow 50477923290 passes native tests and the unchanged four-platform CGO_ENABLED=0 matrix. Windows/Linux amd64 downloads match release API digests and pass controlled offline runtime graph parity; Linux is statically linked. ARM runtime testing is not claimed.

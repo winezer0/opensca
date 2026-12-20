@@ -31,7 +31,7 @@ func TestAssembleSnapshotsConfiguration(t *testing.T) {
 	if got.Java.Profiles[0] != "one" || got.Java.Properties["key"] != "one" || got.Repo.Maven[0].Url != "https://one.example" || !got.Optional.VerifyTLS() {
 		t.Fatalf("caller mutations reached task snapshot: %+v", got)
 	}
-	if got.Optional.Dynamic != common.DynamicOff || got.Offline || got.CacheDir == "" {
+	if got.Optional.Build != common.BuildAuto || got.Offline || got.CacheDir == "" {
 		t.Fatalf("defaults not resolved: %+v", got)
 	}
 }
@@ -46,10 +46,10 @@ func TestTaskNetworkPoliciesAreIsolated(t *testing.T) {
 		}
 	})
 	for _, offline := range []bool{true, false} {
-		for _, mode := range []common.DynamicMode{common.DynamicOff, common.DynamicOn} {
+		for _, mode := range []common.BuildMode{common.BuildOff, common.BuildAuto, common.BuildOn} {
 			t.Run(fmt.Sprintf("offline=%t/build=%s", offline, mode), func(t *testing.T) {
 				t.Parallel()
-				ctx, closeResources, err := Assemble(context.Background(), Config{Offline: offline, Optional: common.ExecutionOptions{Dynamic: mode}})
+				ctx, closeResources, err := Assemble(context.Background(), Config{Offline: offline, Optional: common.ExecutionOptions{Build: mode}})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -63,7 +63,7 @@ func TestTaskNetworkPoliciesAreIsolated(t *testing.T) {
 				if (err != nil) != offline {
 					t.Fatalf("offline=%v: error=%v", offline, err)
 				}
-				if From(ctx).Optional.Dynamic != mode {
+				if From(ctx).Optional.Build != mode {
 					t.Fatal("network policy changed explicit build policy")
 				}
 			})
@@ -76,7 +76,7 @@ func TestAssembleValidationAndEnvironment(t *testing.T) {
 		name    string
 		options common.ExecutionOptions
 	}{
-		{"invalid dynamic", common.ExecutionOptions{Dynamic: "invalid"}},
+		{"invalid build", common.ExecutionOptions{Build: "invalid"}},
 		{"relative proxy", common.ExecutionOptions{Proxy: "proxy:8080"}},
 		{"unsupported proxy", common.ExecutionOptions{Proxy: "ftp://proxy.example"}},
 		{"malformed proxy", common.ExecutionOptions{Proxy: "http://[bad"}},
@@ -107,24 +107,24 @@ func TestAssembleValidationAndEnvironment(t *testing.T) {
 func TestExecutionOptionsJSON(t *testing.T) {
 	for _, test := range []struct {
 		data   string
-		want   common.DynamicMode
+		want   common.BuildMode
 		verify bool
 	}{
-		{`{"dynamic":"off"}`, common.DynamicOff, true},
-		{`{"dynamic":false,"tls":false}`, common.DynamicOff, false},
-		{`{"dynamic":true,"tls":true}`, common.DynamicOn, true},
-		{`{"dynamic":"auto"}`, common.DynamicAuto, true},
+		{`{"build":"off"}`, common.BuildOff, true},
+		{`{"build":"off","tls":false}`, common.BuildOff, false},
+		{`{"build":"on","tls":true}`, common.BuildOn, true},
+		{`{"build":"auto"}`, common.BuildAuto, true},
 	} {
 		var options common.ExecutionOptions
 		if err := json.Unmarshal([]byte(test.data), &options); err != nil {
 			t.Fatal(err)
 		}
-		if options.Dynamic != test.want || options.VerifyTLS() != test.verify {
+		if options.Build != test.want || options.VerifyTLS() != test.verify {
 			t.Fatalf("%s: %+v", test.data, options)
 		}
 	}
-	for _, value := range []string{`"bad"`, `123`, `null`} {
-		var mode common.DynamicMode
+	for _, value := range []string{`"bad"`, `123`, `null`, `true`, `false`} {
+		var mode common.BuildMode
 		if err := json.Unmarshal([]byte(value), &mode); err == nil {
 			t.Fatalf("accepted %s", value)
 		}

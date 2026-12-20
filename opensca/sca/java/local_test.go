@@ -32,7 +32,7 @@ type javaTestConfig struct {
 
 func javaConfig(t *testing.T) *javaTestConfig {
 	t.Helper()
-	return &javaTestConfig{Offline: true, CacheDir: t.TempDir()}
+	return &javaTestConfig{Offline: true, CacheDir: t.TempDir(), Optional: common.ExecutionOptions{Build: common.BuildOff}}
 }
 func javaContext(t *testing.T, cfg *javaTestConfig) context.Context {
 	t.Helper()

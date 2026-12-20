@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -54,6 +55,28 @@ type OptionalConfig struct {
 	ProgressBar bool `json:"progress"`
 	common.ExecutionOptions
 	Ignore []string `json:"ignore"`
+}
+
+// UnmarshalJSON rejects unknown execution options instead of silently enabling
+// the default auto policy when an obsolete build-control key is supplied.
+func (o *OptionalConfig) UnmarshalJSON(data []byte) error {
+	type plain OptionalConfig
+	next := plain(*o)
+	var fields map[string]json.RawMessage
+	if err := json5.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	normalized, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(normalized))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&next); err != nil {
+		return err
+	}
+	*o = OptionalConfig(next)
+	return nil
 }
 
 type SqlOrigin struct {

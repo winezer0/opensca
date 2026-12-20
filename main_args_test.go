@@ -14,7 +14,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/settings"
 )
 
-func TestDynamicArgumentOverridesNativeConfiguration(t *testing.T) {
+func TestBuildArgumentOverridesNativeConfiguration(t *testing.T) {
 	for _, tc := range []struct {
 		name, mode string
 		invalid    bool
@@ -27,12 +27,12 @@ func TestDynamicArgumentOverridesNativeConfiguration(t *testing.T) {
 		{name: "offline build off", mode: "off", offline: true},
 		{name: "offline build on", mode: "on", offline: true},
 		{name: "offline explicit auto", mode: "auto", offline: true},
-		{name: "default builds off"},
+		{name: "default builds auto"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			path := filepath.Join(root, "config.json")
-			native := `{"offline":false,"optional":{"dynamic":"on"}}`
+			native := `{"offline":false,"optional":{"build":"on"}}`
 			if tc.mode == "" {
 				native = `{}`
 			}
@@ -41,22 +41,22 @@ func TestDynamicArgumentOverridesNativeConfiguration(t *testing.T) {
 			}
 			arguments := []string{"-test.run=^TestCLIArgumentHelper$", "--", "-config", path, fmt.Sprintf("-offline=%t", tc.offline), "-log", filepath.Join(root, "cli.log")}
 			if tc.mode != "" {
-				arguments = append(arguments, "-dynamic", tc.mode)
+				arguments = append(arguments, "-build", tc.mode)
 			}
 			command := exec.Command(os.Args[0], arguments...)
 			command.Env = append(os.Environ(), "OPENSCA_TEST_CLI_ARGS=true")
 			output, err := command.CombinedOutput()
 			if tc.invalid {
-				if err == nil || !strings.Contains(string(output), "invalid dynamic mode") {
+				if err == nil || !strings.Contains(string(output), "invalid build mode") {
 					t.Fatalf("invalid mode was not rejected: %v %s", err, output)
 				}
 				return
 			}
 			mode := tc.mode
 			if mode == "" {
-				mode = "off"
+				mode = "auto"
 			}
-			want := fmt.Sprintf("effective dynamic=%s offline=%t", mode, tc.offline)
+			want := fmt.Sprintf("effective build=%s offline=%t", mode, tc.offline)
 			if err != nil || !strings.Contains(string(output), want) {
 				t.Fatalf("CLI configuration: %v %s; want %q", err, output, want)
 			}
@@ -89,5 +89,5 @@ func TestCLIArgumentHelper(t *testing.T) {
 	}
 	defer closeResources()
 	cfg := settings.From(ctx)
-	fmt.Printf("effective dynamic=%s offline=%t\n", cfg.Optional.Dynamic, cfg.Offline)
+	fmt.Printf("effective build=%s offline=%t\n", cfg.Optional.Build, cfg.Offline)
 }

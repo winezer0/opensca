@@ -9,9 +9,9 @@ import (
 
 // ExecutionOptions controls networking and external build tools independently.
 type ExecutionOptions struct {
-	TLSVerify *bool       `json:"tls,omitempty"`
-	Proxy     string      `json:"proxy"`
-	Dynamic   DynamicMode `json:"dynamic,omitempty"`
+	TLSVerify *bool     `json:"tls,omitempty"`
+	Proxy     string    `json:"proxy"`
+	Build     BuildMode `json:"build,omitempty"`
 }
 
 // Repositories lists ordered, task-local dependency metadata repositories.
@@ -24,52 +24,44 @@ type Repositories struct {
 // VerifyTLS defaults to certificate verification when tls is omitted.
 func (o ExecutionOptions) VerifyTLS() bool { return o.TLSVerify == nil || *o.TLSVerify }
 
-// DynamicMode controls external build tools independently of built-in networking.
-// Its zero value disables builds; auto explicitly enables Maven/NuGet attempts.
-type DynamicMode string
+// BuildMode controls external build tools independently of built-in networking.
+// Its zero value selects auto. Offline only controls built-in networking.
+type BuildMode string
 
 const (
-	DynamicAuto        DynamicMode = "auto"
-	DynamicOn          DynamicMode = "on"
-	DynamicOff         DynamicMode = "off"
-	invalidDynamic                 = "invalid dynamic mode %q (expected auto, on, or off)"
-	invalidDynamicJSON             = "dynamic must be auto, on, off, or a legacy boolean"
+	BuildAuto        BuildMode = "auto"
+	BuildOn          BuildMode = "on"
+	BuildOff         BuildMode = "off"
+	invalidBuild               = "invalid build mode %q (expected auto, on, or off)"
+	invalidBuildJSON           = "build must be a string: auto, on, or off"
 )
 
-// Enabled reports whether opt-in dynamic parsers may run.
-func (m DynamicMode) Enabled() bool { return m == DynamicOn }
+// Enabled reports whether opt-in build parsers may run.
+func (m BuildMode) Enabled() bool { return m == "" || m == BuildAuto || m == BuildOn }
 
 // Validate rejects unsupported execution modes, accepting the default zero value.
-func (m DynamicMode) Validate() error {
+func (m BuildMode) Validate() error {
 	switch m {
-	case "", DynamicAuto, DynamicOn, DynamicOff:
+	case "", BuildAuto, BuildOn, BuildOff:
 		return nil
 	default:
-		return fmt.Errorf(invalidDynamic, m)
+		return fmt.Errorf(invalidBuild, m)
 	}
 }
 
-// UnmarshalJSON accepts the established string and boolean configuration forms.
-func (m *DynamicMode) UnmarshalJSON(data []byte) error {
+// UnmarshalJSON accepts only explicit mode strings; booleans are not supported.
+func (m *BuildMode) UnmarshalJSON(data []byte) error {
 	var value string
 	if err := json.Unmarshal(data, &value); err == nil {
-		switch DynamicMode(value) {
-		case DynamicAuto, DynamicOn, DynamicOff:
-			*m = DynamicMode(value)
+		switch BuildMode(value) {
+		case BuildAuto, BuildOn, BuildOff:
+			*m = BuildMode(value)
 			return nil
 		default:
-			return fmt.Errorf(invalidDynamic, value)
+			return fmt.Errorf(invalidBuild, value)
 		}
 	}
-	var enabled bool
-	if err := json.Unmarshal(data, &enabled); err == nil {
-		*m = DynamicOff
-		if enabled {
-			*m = DynamicOn
-		}
-		return nil
-	}
-	return fmt.Errorf(invalidDynamicJSON)
+	return fmt.Errorf(invalidBuildJSON)
 }
 
 // TaskRuntime contains scan resources assembled by the execution entry point.

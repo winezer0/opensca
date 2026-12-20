@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// Config configures local and dynamic Maven resolution.
+// Config configures local and external Maven resolution.
 type Config struct {
 	MavenCommand    string            `json:"maven_command"`
 	LocalRepository string            `json:"local_repository"`

@@ -23,7 +23,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
 )
 
-var version = "3.1.9"
+var version = "3.1.10"
 
 const (
 	scanExitComplete = 0
@@ -186,12 +186,12 @@ func args() error {
 	flag.StringVar(&cfg.Origin.Token, "token", "", "web token, example: -token xxxx")
 	flag.StringVar(&proj, "proj", proj, "saas project id, example: -proj xxxx")
 	flag.BoolVar(&cfg.Offline, "offline", cfg.Offline, "disable built-in networking; external build tools use their own network settings")
-	flag.Func("dynamic", "external build mode: auto, on, or off; independent of metadata networking", func(value string) error {
-		mode := common.DynamicMode(value)
+	flag.Func("build", "external build mode: auto, on, or off; independent of metadata networking", func(value string) error {
+		mode := common.BuildMode(value)
 		if err := mode.Validate(); err != nil {
 			return err
 		}
-		cfg.Optional.Dynamic = mode
+		cfg.Optional.Build = mode
 		return nil
 	})
 	flag.StringVar(&cfg.InputType, "input-type", cfg.InputType, "auto, project, or sbom; auto excludes SBOMs when scanning directories")

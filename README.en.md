@@ -27,7 +27,7 @@ This README describes the current implementation in this repository. **[Added], 
 | [Changed] | Dependency-only mode | Resolution tied to vulnerability lookup | `-deps-only` skips vulnerability lookup and SaaS report upload; exports dependencies without a token. Add `-offline` to disable networking as well |
 | [Added] | pnpm | No lockfile parser | Reads `pnpm-lock.yaml` layouts 5, 6, and 9, including workspaces, optional dependencies, and peer contexts, without running pnpm |
 | [Added] | NuGet / .NET | No parser for this ecosystem | Reads `packages.config`, C#/F#/VB projects, solutions, and `project.assets.json`; prefers usable assets and can run `dotnet restore` when needed |
-| [Changed] | Dynamic resolution | Boolean switch | `optional.dynamic` accepts `auto` / `on` / `off`, with legacy `true` / `false` support. Default is `off`; explicit `auto` can attempt Maven and NuGet; other dynamic parsers require `on` |
+| [Changed] | External builds | Three modes | `optional.build` accepts `off` / `auto` / `on`, default `auto`; legacy dynamic keys and boolean modes are removed |
 | [Added] | Local Maven configuration | No local repository selection | Adds `-maven-repo`, `-maven-settings`, `-maven-command`, `-profiles`, and `-java-version`; caches can use `-cache-dir` |
 | [Fixed] | Static Maven parsing | Gaps in parent POM, local resolution, and profile activation | Improves local repository resolution, parent paths and versions, and profile conditions; reports incomplete resolution. See limitations below |
 | [Fixed] | npm lockfiles | Standalone lockfiles could produce no dependencies; nested graphs could lose edges | Supports standalone `package-lock.json` v1/v2/v3, nested versions, workspaces, and development/runtime relationships |
@@ -70,7 +70,7 @@ Examples below use `./opensca`; use `.\opensca.exe` on Windows. Dependency-only 
 | Ecosystem / type | Main inputs | Notes for this version |
 | --- | --- | --- |
 | Java / Maven | `pom.xml` | [Changed] Local repositories, profiles, and dynamic Maven controls |
-| Groovy / Gradle | Gradle projects | Inherited support; dynamic resolution requires `optional.dynamic: "on"` |
+| Groovy / Gradle | Gradle projects | `auto` / `on` permit external tools; `off` uses static parsing |
 | JavaScript / npm, Yarn | `package.json`, `package-lock.json`, `yarn.lock` | [Fixed] Standalone npm lockfiles and dependency graphs |
 | JavaScript / pnpm | `pnpm-lock.yaml` | [Added] Layouts 5 / 6 / 9; directories handled by pnpm do not produce duplicate npm / Yarn graphs |
 | .NET / NuGet | `packages.config`, `*.csproj`, `*.fsproj`, `*.vbproj`, `*.sln`, `project.assets.json` | [Added] PackageReference, version properties, central package management, and multi-target assets |
@@ -96,7 +96,7 @@ Examples below use `./opensca`; use `.\opensca.exe` on Windows. Dependency-only 
 
 Local repository precedence: `-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → `localRepository` in the selected or default user `settings.xml` → `~/.m2/repository`. Prepare parent POMs, BOMs, and dependency metadata before an offline scan; inspect diagnostics when anything is missing.
 
-To attempt dynamic Maven resolution, use `-dynamic auto` or `-dynamic on`. Select a custom executable with `-maven-command /path/to/mvn`. `-offline` only restricts built-in requests; external Maven uses its own network configuration. See [limitations](#migration-and-limitations) for dynamic profile behavior.
+To attempt dynamic Maven resolution, use `--build auto` or `--build on`. Select a custom executable with `-maven-command /path/to/mvn`. `-offline` only restricts built-in requests; external Maven uses its own network configuration. See [limitations](#migration-and-limitations) for dynamic profile behavior.
 
 ### 3. npm and pnpm lockfiles [Added / Fixed]
 
@@ -166,7 +166,7 @@ JSON / MySQL / SQLite vulnerability sources and cloud configuration remain avail
 | `-out FILE[,FILE...]` | Inherited | One or more reports, selected by suffix |
 | `-config FILE` | Inherited | Load configuration; explicitly supplied CLI values take precedence |
 | `-offline` | [Added] | Disable built-in networking; local input only; external tool networking is separate |
-| `-dynamic off\|auto\|on` | [Added] | Independently control external builds; default `off` |
+| `--build off\|auto\|on` | [Changed] | External tool policy, default `auto`, independent of networking |
 | `-deps-only` | [Changed] | Skip vulnerability lookup and SaaS upload |
 | `-input-type auto\|project\|sbom` | [Added] | Automatic detection by default; directory scans exclude SBOMs |
 | `-maven-repo PATH` | [Added] | Maven local repository |
@@ -178,7 +178,7 @@ JSON / MySQL / SQLite vulnerability sources and cloud configuration remain avail
 | `-token TOKEN` / `-proj ID` | Inherited | Cloud token and project ID |
 | `-log FILE` / `-version` / `-help` | Inherited | Log path, version, and full option list |
 
-Set `origin` and `optional` settings in a **configuration file**; `-dynamic` can override the build mode. The current CLI does not provide `-origin.*` or `-optional.*` options. Dependency-only mode uses `-deps-only` or the `deps_only` config key. The former `-dependencies-only` and `dependencies_only` names are no longer accepted. Save this example as `config.offline.json` and use `-config config.offline.json`:
+Set `origin` and `optional` settings in a **configuration file**; `--build` can override the build mode. The current CLI does not provide `-origin.*` or `-optional.*` options. Dependency-only mode uses `-deps-only` or the `deps_only` config key. The former `-dependencies-only` and `dependencies_only` names are no longer accepted. Save this example as `config.offline.json` and use `-config config.offline.json`:
 
 ```json
 {
@@ -188,7 +188,7 @@ Set `origin` and `optional` settings in a **configuration file**; `-dynamic` can
   "cache_dir": "./.opensca-cache",
   "out": "bom.cdx.json,report.json",
   "optional": {
-    "dynamic": "off",
+    "build": "off",
     "progress": false,
     "dev": true,
     "ignore": ["build/", "dist/"]
@@ -203,7 +203,7 @@ Set `origin` and `optional` settings in a **configuration file**; `-dynamic` can
 }
 ```
 
-The default is `off`, which disables external builds. Explicit `auto` tries Maven when available and NuGet restore when usable assets are missing; `on` enables dynamic parsers. Networking and builds are independent: `-offline -dynamic on` permits external tools while blocking built-in network requests. External tools use their own network settings. `java.properties` supplies user properties for static Maven resolution and profile activation. Use `/` or JSON-escaped `\\` in Windows paths.
+The default is `auto`: Maven prefers external resolution; NuGet reuses valid assets and Python reuses lockfiles before external resolution. `on` prefers external tools and explicitly reports unmet build requirements on failure while retaining available data. `off` forbids external tools. `--offline` blocks only built-in requests, not external-tool networking.
 
 ## Output and diagnostics
 
@@ -239,9 +239,9 @@ Starting in `v3.1.6`, exit codes are not based on vulnerability counts. Versions
 
 The remediation branch passes task-local scan configuration through
 `opensca.TaskArg.Config` (`opensca/settings.Config`). CLI and SDK share resource
-assembly: `optional.dynamic=off` disables builds while allowing metadata downloads;
+assembly: `optional.build=off` disables builds while allowing metadata downloads;
 `offline=true` disables only built-in network requests without changing build mode.
-Defaults allow networking and disable builds. External tools use their own network settings. TLS verification is
+Defaults allow networking and select build auto. External tools use their own network settings. TLS verification is
 enabled by default; explicit TLS opt-out uses `common.ExecutionOptions.TLSVerify`
 as a `*bool`. Empty repository lists use the same parser-owned defaults. A failed
 proxy never enables direct fallback.
@@ -298,12 +298,12 @@ origin registration returns a task context and callbacks receive that context.
 Standalone parser callers assemble their context with `settings.Assemble` and
 release resources after all workers finish; `RunTask` does this automatically.
 Custom callbacks remain responsible for observing cancellation and network policy.
-The CLI accepts `-dynamic off` to prohibit external builds while allowing metadata
+The CLI accepts `--build off` to prohibit external builds while allowing metadata
 networking. This flag is reapplied after loading the configuration and overrides
-`optional.dynamic`; `auto` and `on` are also accepted, and invalid values stop the
+`optional.build`; `auto` and `on` are also accepted, and invalid values stop the
 CLI. Omitting the flag uses the file configuration; if that also omits the mode,
-builds default to off, as in the SDK. This changes previous behavior: `-offline`
-no longer disables explicitly enabled builds. Use `-offline -dynamic off` to disable both.
+builds default to auto, as in the SDK. This changes previous behavior: `-offline`
+no longer disables explicitly enabled builds. Use `-offline --build off` to disable both.
 Invalid configuration aborts the CLI instead of retaining partial configuration.
 Report/UI/audit options remain CLI responsibilities; Maven dynamic-argument limits
 above still apply.
@@ -322,3 +322,5 @@ Report issues in [this repository](https://github.com/winezer0/opensca/issues), 
 ### CycloneDX v3.1.9 contract
 
 Anonymous scan containers are omitted. Real project modules retain PURLs and carry `opensca:project=true`. A named root project occupies `metadata.component`; other modules occupy `components`, preserving module and dependency edges. Application type alone does not imply project ownership. Known directness and version evidence use `opensca:direct`, `opensca:declared-version`, and `opensca:version-source`. The `-include-project` / `include_project` option and `tanspec:*` output are removed. Consumers decide audit scope from explicit roles, without destroying identities. This export contract change has no legacy compatibility layer.
+
+Build controls are now `--build` / `optional.build` / `ExecutionOptions.Build`. Engine CLI/SDK default to `auto`; TanSpec explicitly selects `off`. Unmet `on` requirements are reported through existing Diagnostics without discarding parsed data. No legacy flag alias is provided.

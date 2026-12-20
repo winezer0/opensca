@@ -31,6 +31,7 @@ func main(){
  name:=strings.TrimSuffix(filepath.Base(os.Args[0]),".exe")
  f,err:=os.OpenFile(os.Getenv("OPENSCA_TEST_BUILD_LOG"),os.O_CREATE|os.O_APPEND|os.O_WRONLY,0600);if err!=nil{panic(err)}
  if _,err=fmt.Fprintln(f,name);err!=nil{panic(err)};if err=f.Close();err!=nil{panic(err)}
+ if os.Getenv("OPENSCA_TEST_BUILD_FAIL")=="true"{os.Exit(1)}
  switch name{
  case "mvn":fmt.Print("[INFO] --- dependency:3.0:tree (default-cli) @ app ---\n[INFO] fixture:app:jar:1\n[INFO] +- fixture:leaf:jar:3:compile\n")
  case "go":fmt.Print("fixture/app fixture/leaf@v3.0.0\n")
@@ -68,10 +69,10 @@ func main(){
 func TestParserBuildPolicyIndependentOfNetwork(t *testing.T) {
 	policyTools(t)
 	for _, offline := range []bool{false, true} {
-		for _, mode := range []common.DynamicMode{"", common.DynamicOff, common.DynamicOn} {
+		for _, mode := range []common.BuildMode{"", common.BuildOff, common.BuildAuto, common.BuildOn} {
 			t.Run(fmt.Sprintf("offline=%t/build=%s", offline, mode), func(t *testing.T) {
 				root := t.TempDir()
-				ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Offline: offline, CacheDir: t.TempDir(), Optional: common.ExecutionOptions{Dynamic: mode}})
+				ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Offline: offline, CacheDir: t.TempDir(), Optional: common.ExecutionOptions{Build: mode}})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -101,7 +102,7 @@ func TestParserBuildPolicyIndependentOfNetwork(t *testing.T) {
 					t.Run(parser.name, func(t *testing.T) {
 						log := filepath.Join(t.TempDir(), "build.log")
 						t.Setenv("OPENSCA_TEST_BUILD_LOG", log)
-						want := mode == common.DynamicOn
+						want := mode != common.BuildOff
 						if got := parser.run(ctx); got != want {
 							t.Fatalf("resolved=%t, want=%t", got, want)
 						}
@@ -125,14 +126,14 @@ func TestMavenSDKCLIIndependentExecutionPolicy(t *testing.T) {
 	tools := policyTools(t)
 	t.Setenv("SCA_VERSION_DIRECTORY_OFFLINE", "true")
 	for _, offline := range []bool{false, true} {
-		for _, mode := range []common.DynamicMode{common.DynamicOff, common.DynamicOn, common.DynamicAuto} {
+		for _, mode := range []common.BuildMode{common.BuildOff, common.BuildOn, common.BuildAuto} {
 			t.Run(fmt.Sprintf("offline=%t/build=%s", offline, mode), func(t *testing.T) {
 				root := t.TempDir()
 				project := `<project><groupId>fixture</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>fixture</groupId><artifactId>leaf</artifactId><version>2</version></dependency></dependencies></project>`
 				if err := os.WriteFile(filepath.Join(root, "pom.xml"), []byte(project), 0600); err != nil {
 					t.Fatal(err)
 				}
-				cfg := settings.Config{Offline: offline, CacheDir: t.TempDir(), Optional: common.ExecutionOptions{Dynamic: mode}}
+				cfg := settings.Config{Offline: offline, CacheDir: t.TempDir(), Optional: common.ExecutionOptions{Build: mode}}
 				cfg.Java.LocalRepository = t.TempDir()
 				maven := "mvn"
 				if runtime.GOOS == "windows" {
@@ -152,7 +153,7 @@ func TestMavenSDKCLIIndependentExecutionPolicy(t *testing.T) {
 					t.Fatalf("SDK error=%v diagnostics=%v", result.Error, result.Diagnostics)
 				}
 				want := "2"
-				if mode != common.DynamicOff {
+				if mode != common.BuildOff {
 					want = "3"
 				}
 				found := false
@@ -180,7 +181,7 @@ func TestMavenSDKCLIIndependentExecutionPolicy(t *testing.T) {
 					if err := os.WriteFile(configPath, body, 0600); err != nil {
 						t.Fatal(err)
 					}
-					command := exec.Command(binary, "-config", configPath, "-path", root, "-out", report, "-log", filepath.Join(t.TempDir(), "cli.log"), "-deps-only", fmt.Sprintf("-offline=%t", offline), "-dynamic", string(mode))
+					command := exec.Command(binary, "-config", configPath, "-path", root, "-out", report, "-log", filepath.Join(t.TempDir(), "cli.log"), "-deps-only", fmt.Sprintf("-offline=%t", offline), "-build", string(mode))
 					if output, err := command.CombinedOutput(); err != nil {
 						t.Fatalf("CLI: %v %s", err, output)
 					}
@@ -194,5 +195,52 @@ func TestMavenSDKCLIIndependentExecutionPolicy(t *testing.T) {
 				})
 			})
 		}
+	}
+}
+
+func TestExternalBuildFailureIsReported(t *testing.T) {
+	policyTools(t)
+	t.Setenv("OPENSCA_TEST_BUILD_FAIL", "true")
+	for _, mode := range []common.BuildMode{common.BuildAuto, common.BuildOn} {
+		t.Run(string(mode), func(t *testing.T) {
+			ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Optional: common.ExecutionOptions{Build: mode}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer closeResources()
+			root := t.TempDir()
+			write := func(name, content string) *model.File {
+				path := filepath.Join(root, name)
+				if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+					t.Fatal(err)
+				}
+				return model.NewFile(path, name)
+			}
+			pom := &java.Pom{File: write("pom.xml", "<project/>")}
+			mod := write("go.mod", "module fixture/app\n")
+			requirements := write("requirements.txt", "leaf==3\n")
+			for _, parser := range []struct {
+				name string
+				run  func(context.Context)
+			}{
+				{"maven", func(ctx context.Context) { java.MvnTree(ctx, pom) }},
+				{"go", func(ctx context.Context) { golang.GoModGraph(ctx, mod) }},
+				{"gradle", func(ctx context.Context) { groovy.GradleTree(ctx, model.NewFile(root, ".")) }},
+				{"python", func(ctx context.Context) { python.ParsePythonWithEnv(ctx, requirements) }},
+			} {
+				t.Run(parser.name, func(t *testing.T) {
+					t.Setenv("OPENSCA_TEST_BUILD_LOG", filepath.Join(t.TempDir(), "build.log"))
+					ctx, issues := model.WithDiagnostics(ctx)
+					parser.run(ctx)
+					prefix := "external dependency resolution failed"
+					if mode == common.BuildOn {
+						prefix = "build=on requirement not met"
+					}
+					if got := issues.List(); len(got) == 0 || !strings.Contains(got[0], prefix) {
+						t.Fatalf("diagnostics=%v; want %s", got, prefix)
+					}
+				})
+			}
+		})
 	}
 }

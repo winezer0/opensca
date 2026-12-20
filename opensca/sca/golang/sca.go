@@ -64,7 +64,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 	}
 
 	// 尝试调用 go mod graph
-	if common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if common.Execution(ctx).Optional.Build.Enabled() {
 		for dir, f := range gomod {
 			graph := GoModGraph(ctx, f)
 			if graph != nil && len(graph.Children) > 0 {

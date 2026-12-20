@@ -5,9 +5,9 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -116,7 +116,7 @@ type gradleDep struct {
 
 func GradleTree(ctx context.Context, dir *model.File) []*model.DepGraph {
 
-	if !common.Execution(ctx).Optional.Dynamic.Enabled() {
+	if !common.Execution(ctx).Optional.Build.Enabled() {
 		return nil
 	}
 
@@ -125,19 +125,34 @@ func GradleTree(ctx context.Context, dir *model.File) []*model.DepGraph {
 	}
 
 	if _, err := exec.LookPath("gradle"); err != nil {
+		model.RecordBuildFailure(ctx, "gradle", err)
 		return nil
 	}
 
-	// 复制 opensca.gradle
-	path := filepath.Join(dir.Abspath(), "opensca.gradle")
-	if err := os.WriteFile(path, openscaGradle, 0777); err != nil {
-		logs.Warn(err)
+	// Keep generated scripts outside the source tree, including existing files.
+	script, err := os.CreateTemp("", "opensca-*.gradle")
+	if err != nil {
+		model.RecordBuildFailure(ctx, "gradle", err)
+		return nil
 	}
-	defer os.Remove(path)
+	defer func() {
+		if err := os.Remove(script.Name()); err != nil {
+			logs.Warn(err)
+		}
+	}()
+	_, writeErr := script.Write(openscaGradle)
+	if err := errors.Join(writeErr, script.Close()); err != nil {
+		model.RecordBuildFailure(ctx, "gradle", err)
+		return nil
+	}
 
-	cmd := exec.CommandContext(ctx, "gradle", "--I", "opensca.gradle", "opensca")
+	cmd := exec.CommandContext(ctx, "gradle", "--init-script", script.Name(), "opensca")
 	cmd.Dir = dir.Abspath()
-	out, _ := cmd.CombinedOutput()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		model.RecordBuildFailure(ctx, "gradle", err)
+		return nil
+	}
 
 	_dep := model.NewDepGraphMap(nil, func(s ...string) *model.DepGraph {
 		return &model.DepGraph{

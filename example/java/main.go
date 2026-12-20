@@ -37,7 +37,7 @@ func configureOrigin(ctx context.Context) context.Context {
 }
 
 func main() {
-	ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Optional: common.ExecutionOptions{Dynamic: common.DynamicOff}})
+	ctx, closeResources, err := settings.Assemble(context.Background(), settings.Config{Optional: common.ExecutionOptions{Build: common.BuildOff}})
 	if err != nil {
 		logs.Error(err)
 		return

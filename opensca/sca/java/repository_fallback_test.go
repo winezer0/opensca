@@ -24,7 +24,7 @@ func TestStaticMavenRepositoryFallback(t *testing.T) {
 		t.Run(failure, func(t *testing.T) {
 			cfg := javaConfig(t)
 			cfg.Offline = false
-			cfg.Optional.Dynamic = common.DynamicOff
+			cfg.Optional.Build = common.BuildOff
 			cfg.Java.LocalRepository = t.TempDir()
 			var firstRequests, secondRequests atomic.Int32
 			first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

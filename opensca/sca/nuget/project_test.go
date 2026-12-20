@@ -157,7 +157,7 @@ func TestAssetsVersionsFrameworkAliasesAndRID(t *testing.T) {
 }
 
 func TestNugetIncrementalRestoreValidatesUnchangedAssets(t *testing.T) {
-	baseCtx := nugetTestConfig(t, false, common.DynamicAuto)
+	baseCtx := nugetTestConfig(t, false, common.BuildAuto)
 	dir := t.TempDir()
 	project := writeProjectTestFile(t, dir, "App.csproj", `<Project Sdk="Microsoft.NET.Sdk" />`)
 	asset := writeProjectTestFile(t, dir, "obj/project.assets.json", testAssets)
@@ -193,10 +193,10 @@ func writeProjectTestFile(t *testing.T, dir, name, contents string) *model.File 
 	return model.NewFile(filename, name)
 }
 
-func nugetTestConfig(t *testing.T, offline bool, mode common.DynamicMode) context.Context {
+func nugetTestConfig(t *testing.T, offline bool, mode common.BuildMode) context.Context {
 	t.Helper()
 	client, err := common.NewHTTPClient("", true, offline)
-	ctx := common.WithRuntime(context.Background(), common.TaskRuntime{Offline: offline, Optional: common.ExecutionOptions{Dynamic: mode}, HTTPClient: client})
+	ctx := common.WithRuntime(context.Background(), common.TaskRuntime{Offline: offline, Optional: common.ExecutionOptions{Build: mode}, HTTPClient: client})
 	closeResources := client.CloseIdleConnections
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func nugetTestConfig(t *testing.T, offline bool, mode common.DynamicMode) contex
 }
 
 func TestNugetAutoRestoreAndReuseAssets(t *testing.T) {
-	for _, mode := range []common.DynamicMode{common.DynamicAuto, common.DynamicOn} {
+	for _, mode := range []common.BuildMode{common.BuildAuto, common.BuildOn} {
 		t.Run(string(mode), func(t *testing.T) {
 			baseCtx := nugetTestConfig(t, false, mode)
 			dir := t.TempDir()
@@ -228,7 +228,11 @@ func TestNugetAutoRestoreAndReuseAssets(t *testing.T) {
 					t.Fatalf("roots=%v issues=%v", roots, issues.List())
 				}
 			}
-			if calls != 1 {
+			wantCalls := 1
+			if mode == common.BuildOn {
+				wantCalls = 2
+			}
+			if calls != wantCalls {
 				t.Fatalf("restore calls=%d; expected reuse of valid assets", calls)
 			}
 		})
@@ -239,16 +243,16 @@ func TestNugetFallbackNeverInventsResolvedVersions(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		offline    bool
-		mode       common.DynamicMode
+		mode       common.BuildMode
 		restoreErr error
 		wantCalls  int
 	}{
-		{"offline explicit build", true, common.DynamicAuto, nil, 1},
-		{"default", false, "", nil, 0},
-		{"off", false, common.DynamicOff, nil, 0},
-		{"missing-sdk", false, common.DynamicAuto, errors.New("dotnet SDK unavailable"), 1},
-		{"restore-failure", false, common.DynamicOn, errors.New("dotnet restore failed"), 1},
-		{"empty-restore", false, common.DynamicAuto, nil, 1},
+		{"offline explicit build", true, common.BuildAuto, nil, 1},
+		{"default", false, "", nil, 1},
+		{"off", false, common.BuildOff, nil, 0},
+		{"missing-sdk", false, common.BuildAuto, errors.New("dotnet SDK unavailable"), 1},
+		{"restore-failure", false, common.BuildOn, errors.New("dotnet restore failed"), 1},
+		{"empty-restore", false, common.BuildAuto, nil, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			baseCtx := nugetTestConfig(t, tc.offline, tc.mode)
@@ -258,7 +262,11 @@ func TestNugetFallbackNeverInventsResolvedVersions(t *testing.T) {
 			calls := 0
 			var root *model.DepGraph
 			scanNuget(ctx, []*model.File{project}, func(_ *model.File, graphs ...*model.DepGraph) { root = graphs[0] }, func(context.Context, string) error { calls++; return tc.restoreErr })
-			if calls != tc.wantCalls || len(issues.List()) != 1 || root == nil || len(root.Children) != 3 {
+			wantIssues := 1
+			if tc.mode == common.BuildOn {
+				wantIssues = 2
+			}
+			if calls != tc.wantCalls || len(issues.List()) != wantIssues || root == nil || len(root.Children) != 3 {
 				t.Fatalf("calls=%d root=%v issues=%v", calls, root, issues.List())
 			}
 			for _, n := range root.Children {
@@ -275,7 +283,7 @@ func TestNugetFallbackNeverInventsResolvedVersions(t *testing.T) {
 }
 
 func TestNugetExistingAssetsOfflineAndStaleProps(t *testing.T) {
-	baseCtx := nugetTestConfig(t, true, common.DynamicOff)
+	baseCtx := nugetTestConfig(t, true, common.BuildOff)
 	dir := t.TempDir()
 	project := writeProjectTestFile(t, dir, "App.csproj", `<Project Sdk="Microsoft.NET.Sdk" />`)
 	props := writeProjectTestFile(t, dir, "Directory.Packages.props", `<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup></Project>`)
@@ -297,7 +305,7 @@ func TestNugetExistingAssetsOfflineAndStaleProps(t *testing.T) {
 }
 
 func TestNugetSolutionAndCentralFallback(t *testing.T) {
-	baseCtx := nugetTestConfig(t, true, common.DynamicOff)
+	baseCtx := nugetTestConfig(t, true, common.BuildOff)
 	dir := t.TempDir()
 	writeProjectTestFile(t, dir, "Directory.Packages.props", `<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup><ItemGroup><PackageVersion Include="Pinned" Version="[2.0.0]" /></ItemGroup></Project>`)
 	writeProjectTestFile(t, dir, "child/Child.csproj", `<Project><ItemGroup><PackageReference Include="Pinned" /></ItemGroup></Project>`)

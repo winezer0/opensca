@@ -34,10 +34,10 @@ func Assemble(ctx context.Context, cfg Config) (context.Context, func(), error) 
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if cfg.Optional.Dynamic == "" {
-		cfg.Optional.Dynamic = common.DynamicOff
+	if cfg.Optional.Build == "" {
+		cfg.Optional.Build = common.BuildAuto
 	}
-	if err := cfg.Optional.Dynamic.Validate(); err != nil {
+	if err := cfg.Optional.Build.Validate(); err != nil {
 		return ctx, nil, err
 	}
 	ctx = java.WithConfig(ctx, cfg.Java)

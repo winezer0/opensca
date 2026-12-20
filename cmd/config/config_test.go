@@ -14,9 +14,11 @@ func TestLoadConfigRejectsInvalidInputAtomically(t *testing.T) {
 	t.Cleanup(func() { *_config = before })
 	*_config = Config{}
 	_config.Java.Properties = map[string]string{"keep": "original"}
-	_config.Optional.Dynamic = common.DynamicOff
+	_config.Optional.Build = common.BuildOff
 	for _, input := range []string{
-		`{"java":{"properties":{"keep":"changed"}},"optional":{"dynamic":"invalid"}}`,
+		`{"optional":{"dynamic":"off"}}`,
+		`{"optional":{"build":false}}`,
+		`{"java":{"properties":{"keep":"changed"}},"optional":{"build":"invalid"}}`,
 		`{"java":{"properties":{"keep":"changed"}},"optional":{"proxy":"ftp://proxy.example"}}`,
 		`{"offline":true,`,
 	} {
@@ -27,7 +29,7 @@ func TestLoadConfigRejectsInvalidInputAtomically(t *testing.T) {
 		if _, err := LoadConfig(file); err == nil {
 			t.Fatalf("accepted %s", input)
 		}
-		if _config.Java.Properties["keep"] != "original" || _config.Offline || _config.Optional.Dynamic != common.DynamicOff {
+		if _config.Java.Properties["keep"] != "original" || _config.Offline || _config.Optional.Build != common.BuildOff {
 			t.Fatalf("invalid input partially changed config: %+v", _config)
 		}
 	}
@@ -40,7 +42,7 @@ func TestLoadConfigUsesSharedScanTypes(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "config.json")
 	input := `{// JSON5 remains supported
 		"offline":false,"cache_dir":"fixture-cache","java":{"profiles":["production"]},
-		"repo":{"maven":[{"url":"https://repo.example"}]},"optional":{"dynamic":"off","tls":true,"proxy":"http://proxy.example"}}
+		"repo":{"maven":[{"url":"https://repo.example"}]},"optional":{"build":"off","tls":true,"proxy":"http://proxy.example"}}
 	`
 	if err := os.WriteFile(file, []byte(input), 0600); err != nil {
 		t.Fatal(err)
@@ -49,7 +51,7 @@ func TestLoadConfigUsesSharedScanTypes(t *testing.T) {
 		t.Fatalf("path=%q error=%v", got, err)
 	}
 	cfg := _config.ScanConfig()
-	if cfg.Offline || cfg.Optional.Dynamic != common.DynamicOff || !cfg.Optional.VerifyTLS() || cfg.Optional.Proxy != "http://proxy.example" || cfg.CacheDir != "fixture-cache" || !reflect.DeepEqual(cfg.Java.Profiles, []string{"production"}) || len(cfg.Repo.Maven) != 1 {
+	if cfg.Offline || cfg.Optional.Build != common.BuildOff || !cfg.Optional.VerifyTLS() || cfg.Optional.Proxy != "http://proxy.example" || cfg.CacheDir != "fixture-cache" || !reflect.DeepEqual(cfg.Java.Profiles, []string{"production"}) || len(cfg.Repo.Maven) != 1 {
 		t.Fatalf("configuration was lost at CLI boundary: %+v", cfg)
 	}
 }
