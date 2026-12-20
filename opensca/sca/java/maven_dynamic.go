@@ -63,55 +63,24 @@ func MvnTree(ctx context.Context, pom *Pom) *model.DepGraph {
 		model.RecordBuildFailure(ctx, "mvn", fmt.Errorf("dependency tree output could not be parsed for %s", pom.File.Relpath()))
 		return nil
 	}
-	profileSummary := "all declared profiles"
+	profileSummary := "native profile activation"
 	if len(ConfigFrom(ctx).Profiles) > 0 {
 		profileSummary = "configured profiles"
-	} else if len(profiles) == 0 {
-		profileSummary = "no project profiles"
 	}
 	logs.Infof("Maven build resolution used %s for %s", profileSummary, pom.File.Relpath())
 	return dep
 }
 
-func mavenProfileIDs(ctx context.Context, pom *Pom) []string {
-	all := make([]string, 0, len(pom.Profiles))
-	seen := map[string]bool{}
-	for _, profile := range pom.Profiles {
-		id := strings.TrimSpace(profile.ID)
-		if id != "" && !seen[id] {
-			all = append(all, id)
-			seen[id] = true
-		}
-	}
-
+// mavenProfileIDs passes explicit requests without enabling undeclared choices.
+func mavenProfileIDs(ctx context.Context, _ *Pom) []string {
 	configured := ConfigFrom(ctx).Profiles
-	if len(configured) == 0 {
-		return all
-	}
-	selected := make([]string, 0, len(configured))
-	hasPositive := false
-	disabled := map[string]bool{}
+	var selected []string
 	for _, raw := range configured {
 		id := strings.TrimSpace(raw)
 		if id == "" {
 			continue
 		}
-		if strings.HasPrefix(id, "!") || strings.HasPrefix(id, "-") {
-			disabled[id[1:]] = true
-			selected = append(selected, id)
-		} else {
-			hasPositive = true
-			selected = append(selected, id)
-		}
-	}
-	if hasPositive {
-		return selected
-	}
-	selected = selected[:0]
-	for _, id := range all {
-		if !disabled[id] {
-			selected = append(selected, id)
-		}
+		selected = append(selected, id)
 	}
 	return selected
 }

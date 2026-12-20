@@ -31,6 +31,13 @@ type Activation struct {
 	} `xml:"file"`
 }
 
+const conservativeProfileDiagnostic = "; activation unknown, conservatively included"
+
+func (p *Pom) unknownActivation(reason string) bool {
+	p.Issues = append(p.Issues, reason+conservativeProfileDiagnostic)
+	return true
+}
+
 func (p *Pom) applyProfiles(ctx context.Context) {
 	cfg := ConfigFrom(ctx)
 	explicit, disabled := map[string]bool{}, map[string]bool{}
@@ -91,13 +98,13 @@ func (p *Pom) matchesActivation(ctx context.Context, a Activation) bool {
 			}
 		}
 		if v == "" {
-			p.Issues = append(p.Issues, "profile JDK activation requires java.jdk or a local JDK")
+			conditions = append(conditions, p.unknownActivation("profile JDK activation requires java.jdk or a local JDK"))
+		} else {
+			conditions = append(conditions, matchJDK(a.JDK, v))
 		}
-		conditions = append(conditions, matchJDK(a.JDK, v))
 	}
 	if a.OS.Name != "" || a.OS.Version != "" {
-		p.Issues = append(p.Issues, "unsupported profile activation: exact OS name/version; select profile explicitly")
-		conditions = append(conditions, false)
+		conditions = append(conditions, p.unknownActivation("unsupported profile activation: exact OS name/version"))
 	}
 	if a.OS.Family != "" {
 		family := strings.ToLower(a.OS.Family)
@@ -105,8 +112,7 @@ func (p *Pom) matchesActivation(ctx context.Context, a Activation) bool {
 		family = strings.TrimPrefix(family, "!")
 		match := (family == "windows" && runtime.GOOS == "windows") || (family == "unix" && runtime.GOOS != "windows") || (family == "mac" && runtime.GOOS == "darwin")
 		if family != "windows" && family != "unix" && family != "mac" {
-			p.Issues = append(p.Issues, "unsupported profile OS family: "+family)
-			conditions = append(conditions, false)
+			conditions = append(conditions, p.unknownActivation("unsupported profile OS family: "+family))
 		} else {
 			conditions = append(conditions, match != neg)
 		}
@@ -149,8 +155,7 @@ func (p *Pom) matchesActivation(ctx context.Context, a Activation) bool {
 		}
 		base := filepath.Dir(p.File.Abspath())
 		if p.File.Abspath() == "" {
-			p.Issues = append(p.Issues, "profile file activation requires a POM path")
-			conditions = append(conditions, false)
+			conditions = append(conditions, p.unknownActivation("profile file activation requires a POM path"))
 			continue
 		}
 		path := strings.ReplaceAll(f.path, "${basedir}", base)
@@ -169,14 +174,17 @@ func (p *Pom) matchesActivation(ctx context.Context, a Activation) bool {
 			return ""
 		})
 		if unresolved {
-			p.Issues = append(p.Issues, "unsupported or unresolved profile file activation: "+f.path)
-			conditions = append(conditions, false)
+			conditions = append(conditions, p.unknownActivation("unsupported or unresolved profile file activation: "+f.path))
 			continue
 		}
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(base, path)
 		}
 		_, err := os.Stat(path)
+		if err != nil && !os.IsNotExist(err) {
+			conditions = append(conditions, p.unknownActivation("cannot inspect profile activation file: "+f.path))
+			continue
+		}
 		conditions = append(conditions, (err == nil && !f.missing) || (os.IsNotExist(err) && f.missing))
 	}
 	if len(conditions) == 0 {

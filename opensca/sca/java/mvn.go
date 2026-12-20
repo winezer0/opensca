@@ -14,6 +14,7 @@ import (
 // exclusion: 不需要解析的pom文件
 // call: 每个pom文件会解析成一个依赖图 返回对应的依赖图
 func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom *Pom, root *model.DepGraph)) {
+	poms = selectedReactorPoms(poms)
 
 	// modules继承属性
 	inheritModules(poms)

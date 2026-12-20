@@ -192,3 +192,10 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 - Removed the CycloneDX-only fallback that discarded qualifiers. Component references and edges use the same PURL as inventory exports; SBOM imports preserve explicit versionless qualified identities.
 - PURL generation belongs to model; detail consumes it for both graph records and matching inputs. SearchDetail already excludes empty versions; direct BaseOrigin.SearchVuln now enforces the same concrete-version boundary.
 - Reproduced the empty-version rejection before changes. Model/detail/format/SBOM targeted package tests, vet and diff checks passed. Tests cover two classifier variants, type, canonical parsing, edges, import and concrete-version matching control. TanSpec openscalocal, opensca and SBOM packages passed using a temporary modfile replacing only OpenSCA. No formal dependency or release changed.
+
+
+## Profile-aware reactor selection (2026-12-20)
+
+- Reproduced forced activation of all profiles in Maven builds and omission of statically unknown OS conditions. Build mode now forwards only explicitly configured profile requests, including disables; Maven retains native implicit activation.
+- Static unknown JDK/OS/file conditions conservatively include the profile with diagnostics, as requested; known false conditions and explicit disables still exclude it. Inactive profile modules no longer reappear as standalone scan roots; independent projects and active shared modules remain. Both static and build entry paths select the same reactor candidates.
+- Java, settings and SDK package tests and Java vet passed. Added profile/default/disable/shared/independent module and unknown-AND-false regressions. Actual project Maven builds have not been run.
