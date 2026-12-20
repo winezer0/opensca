@@ -21,12 +21,18 @@ type configKey struct{}
 
 // WithConfig snapshots Maven configuration into a task context.
 func WithConfig(ctx context.Context, cfg Config) context.Context {
-	cfg.Profiles = slices.Clone(cfg.Profiles)
-	cfg.Properties = maps.Clone(cfg.Properties)
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	ctx = context.WithValue(ctx, javaEnvironmentKey{}, &javaEnvironment{probe: probeJavaVersion})
+	return withMavenConfig(ctx, cfg)
+}
+
+// withMavenConfig updates settings-derived configuration in the same task,
+// retaining its environment snapshot. WithConfig starts a new task instead.
+func withMavenConfig(ctx context.Context, cfg Config) context.Context {
+	cfg.Profiles = slices.Clone(cfg.Profiles)
+	cfg.Properties = maps.Clone(cfg.Properties)
 	return context.WithValue(ctx, configKey{}, cfg)
 }
 

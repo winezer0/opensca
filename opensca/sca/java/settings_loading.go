@@ -38,6 +38,9 @@ const (
 // No credentials or file contents are included in returned errors.
 func PrepareSettings(ctx context.Context) (context.Context, error) {
 	cfg := ConfigFrom(ctx)
+	if ctx == nil || ctx.Value(javaEnvironmentKey{}) == nil {
+		ctx = WithConfig(ctx, cfg)
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ctx, err
@@ -60,7 +63,7 @@ func PrepareSettings(ctx context.Context) (context.Context, error) {
 	}
 	state := &effectiveSettings{model: mergeSettings(global, user)}
 	cfg.Profiles = append(append([]string(nil), state.model.Active...), cfg.Profiles...)
-	ctx = WithConfig(ctx, cfg)
+	ctx = withMavenConfig(ctx, cfg)
 	pom := &Pom{PomDependency: PomDependency{ArtifactId: settingsProfileArtifact}}
 	for _, profile := range state.model.Profiles {
 		properties := PomProperties{}
@@ -81,7 +84,7 @@ func PrepareSettings(ctx context.Context) (context.Context, error) {
 	if cfg.LocalRepository == "" && os.Getenv("MAVEN_REPO_LOCAL") == "" {
 		cfg.LocalRepository = state.model.Local
 	}
-	ctx = WithConfig(ctx, cfg)
+	ctx = withMavenConfig(ctx, cfg)
 	return context.WithValue(ctx, mavenSettingsKey{}, state), nil
 }
 
