@@ -139,6 +139,13 @@ func TaskLog() *tview.TextView {
 
 // DepTree keeps expansion state in the view. Shared component references resolve
 // through the report adjacency index; ancestors stop cycles on each visible path.
+const (
+	maxDependencyTreeOccurrences = 10000
+	lazyDependencyLabel          = "select to load dependencies"
+	cycleDependencyLabel         = " [cycle reference]"
+	limitedDependencyLabel       = "display limit reached; dependency references remain in the SBOM"
+)
+
 func DepTree(report format.Report) *tview.TreeView {
 	root := tview.NewTreeNode(report.TaskInfo.AppName).SetColor(colorPath)
 	tree := tview.NewTreeView().SetRoot(root).SetCurrentNode(root)
@@ -167,15 +174,21 @@ func DepTree(report format.Report) *tview.TreeView {
 		return true
 	})
 	type occurrence struct {
-		dep       *detail.DepDetailGraph
-		ancestors map[string]bool
-		loaded    bool
+		dep         *detail.DepDetailGraph
+		ancestors   map[string]bool
+		loaded      bool
+		placeholder *tview.TreeNode
 	}
 	states := map[*tview.TreeNode]*occurrence{}
 	var add func(*detail.DepDetailGraph, map[string]bool) *tview.TreeNode
 	add = func(dep *detail.DepDetailGraph, ancestors map[string]bool) *tview.TreeNode {
 		node := newTreeNode(dep).SetExpanded(false)
-		states[node] = &occurrence{dep: dep, ancestors: ancestors}
+		state := &occurrence{dep: dep, ancestors: ancestors}
+		if len(adjacency[key(dep)]) > 0 {
+			state.placeholder = tview.NewTreeNode(lazyDependencyLabel)
+			node.AddChild(state.placeholder)
+		}
+		states[node] = state
 		return node
 	}
 	load := func(node *tview.TreeNode) {
@@ -184,8 +197,12 @@ func DepTree(report format.Report) *tview.TreeView {
 			return
 		}
 		state.loaded = true
+		if state.placeholder != nil {
+			node.RemoveChild(state.placeholder)
+		}
 		id := key(state.dep)
 		if state.ancestors[id] {
+			node.SetText(node.GetText() + cycleDependencyLabel)
 			return
 		}
 		path := map[string]bool{id: true}
@@ -193,6 +210,10 @@ func DepTree(report format.Report) *tview.TreeView {
 			path[ancestor] = true
 		}
 		for _, child := range adjacency[id] {
+			if len(states) >= maxDependencyTreeOccurrences {
+				node.AddChild(tview.NewTreeNode(limitedDependencyLabel))
+				break
+			}
 			node.AddChild(add(child, path))
 		}
 	}
