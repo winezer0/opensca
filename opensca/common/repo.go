@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/winezer0/opensca/v3/opensca/logs"
@@ -31,8 +30,8 @@ func TrimRepo(repos ...RepoConfig) []RepoConfig {
 // DownloadUrlFromRepos tries repositories in order until consume accepts a response.
 // HTTP, URL, transport and consumer errors permit fallback. Cancellation stops
 // further attempts. The response body is closed before the next repository is tried.
-// Each attempt has a 30-second deadline covering headers and body consumption;
-// attempt expiry permits fallback, while parent cancellation stops the sequence.
+// Each repository has a shared 30-second budget including at most one retry,
+// backoff, headers and body consumption. Parent cancellation stops the sequence.
 // Nil ctx uses Background; nil client uses HttpDownloadClient. No client is mutated.
 func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repos ...RepoConfig) bool {
 	if ctx == nil {
@@ -51,7 +50,7 @@ func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string
 		}
 		seen[repo.Url] = true
 		if err := consumeRepository(ctx, client, route, consume, repo); err != nil {
-			logs.Warn(err)
+			logs.Warnf(repositoryFailureLog, repositoryEndpoint(repo.Url, route), repositoryErrorKind(err))
 			continue
 		}
 		return ctx.Err() == nil
@@ -59,21 +58,28 @@ func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string
 	return false
 }
 
-const repositoryStatusError = "repository returned HTTP %d: %s"
 const repositoryAttemptTimeout = 30 * time.Second
 
 func consumeRepository(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) error {
 	ctx, cancel := context.WithTimeout(ctx, repositoryAttemptTimeout)
 	defer cancel()
 
-	address := fmt.Sprintf("%s/%s", strings.TrimRight(repo.Url, "/"), strings.TrimLeft(route, "/"))
+	return retryRepository(ctx, client, route, consume, repo)
+}
+
+func requestRepository(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) repositoryAttempt {
+	address := repositoryAddress(repo.Url, route)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return err
+		return repositoryAttempt{err: err}
 	}
 	if repo.Username != "" || repo.Password != "" {
 		request.SetBasicAuth(repo.Username, repo.Password)
 	}
+	trace := newRepositoryTrace()
+	request = request.WithContext(trace.context(request.Context()))
+	result := repositoryAttempt{}
+	defer func() { trace.log(request.URL, &result) }()
 	response, err := client.Do(request)
 	if response != nil && response.Body != nil {
 		defer func() {
@@ -83,18 +89,30 @@ func consumeRepository(ctx context.Context, client *http.Client, route string, c
 		}()
 	}
 	if err != nil {
-		return err
+		result.err, result.retry = err, retryableRepositoryError(err)
+		return result
 	}
+	result.status = response.StatusCode
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf(repositoryStatusError, response.StatusCode, request.URL.Redacted())
+		result.err = fmt.Errorf(repositoryStatusError, response.StatusCode)
+		result.retry = retryableRepositoryStatus(response.StatusCode)
+		result.delay = repositoryRetryAfter(response.Header.Get("Retry-After"), time.Now())
+		return result
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		result.err = err
+		return result
 	}
 	if consume != nil {
-		if err := consume(repo, response.Body); err != nil {
-			return err
+		reader := &repositoryReader{Reader: response.Body}
+		err := consume(repo, reader)
+		result.read = reader.duration
+		if err != nil {
+			result.err = err
+			result.retry = reader.err != nil && retryableRepositoryError(reader.err)
+			return result
 		}
 	}
-	return ctx.Err()
+	result.err = ctx.Err()
+	return result
 }

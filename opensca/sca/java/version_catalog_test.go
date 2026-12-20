@@ -51,7 +51,7 @@ func TestMavenRangeCatalogUsesMirrorBackupAndCredentials(t *testing.T) {
 			t.Fatalf("catalog=%v available=%t", versions, ok)
 		}
 	}
-	if originalCalls.Load() != 0 || mirrorCalls.Load() != 1 || backupCalls.Load() != 1 {
+	if originalCalls.Load() != 0 || mirrorCalls.Load() != 2 || backupCalls.Load() != 1 {
 		t.Fatalf("requests=%d/%d/%d", originalCalls.Load(), mirrorCalls.Load(), backupCalls.Load())
 	}
 	canceled, cancel := context.WithCancel(ctx)
@@ -60,7 +60,7 @@ func TestMavenRangeCatalogUsesMirrorBackupAndCredentials(t *testing.T) {
 	if _, ok := catalog.versions(request); ok {
 		t.Fatal("canceled catalog succeeded")
 	}
-	if mirrorCalls.Load() != 1 || backupCalls.Load() != 1 {
+	if mirrorCalls.Load() != 2 || backupCalls.Load() != 1 {
 		t.Fatal("cancellation did not stop repository attempts")
 	}
 }

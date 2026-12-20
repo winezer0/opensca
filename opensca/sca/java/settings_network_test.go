@@ -55,7 +55,7 @@ func TestFailingSettingsProxyNeverFallsBackToDirect(t *testing.T) {
 	}
 	settings := fmt.Sprintf(`<settings><proxies><proxy><host>%s</host><port>%d</port></proxy></proxies></settings>`, u.Hostname(), port)
 	ctx := settingsNetworkContext(t, preparedSettings(t, settings, `<settings/>`, Config{}), []common.RepoConfig{{Url: target.URL}})
-	if DownloadPomFromRepo(ctx, PomDependency{GroupId: "g", ArtifactId: "a", Version: "1"}, func(io.Reader) error { return nil }) || direct.Load() != 0 || proxied.Load() != 1 {
+	if DownloadPomFromRepo(ctx, PomDependency{GroupId: "g", ArtifactId: "a", Version: "1"}, func(io.Reader) error { return nil }) || direct.Load() != 0 || proxied.Load() != 2 {
 		t.Fatalf("direct=%d proxied=%d", direct.Load(), proxied.Load())
 	}
 }

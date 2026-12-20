@@ -89,7 +89,7 @@ func TestBOMTimeoutAndExplicitBackupKeepCoverageTruthful(t *testing.T) {
 			if !backupEnabled && !strings.Contains(strings.Join(diagnostics.List(), ";"), "missing Maven metadata: fixture:bom:2") {
 				t.Fatal(diagnostics.List())
 			}
-			if originalCalls.Load() != 0 || mirrorCalls.Load() != 1 || backupCalls.Load() != map[bool]int32{false: 0, true: 1}[backupEnabled] {
+			if originalCalls.Load() != 0 || mirrorCalls.Load() != 2 || backupCalls.Load() != map[bool]int32{false: 0, true: 1}[backupEnabled] {
 				t.Fatalf("requests=%d/%d/%d", originalCalls.Load(), mirrorCalls.Load(), backupCalls.Load())
 			}
 		})

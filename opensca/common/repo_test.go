@@ -17,16 +17,19 @@ func TestDownloadUrlFromReposRetriesUnusableRepositories(t *testing.T) {
 		name          string
 		firstResponse func(http.ResponseWriter, *http.Request)
 		consume       func(string) error
+		firstAttempts int32
 	}{
 		{
-			name: "server error",
+			name:          "server error",
+			firstAttempts: 2,
 			firstResponse: func(w http.ResponseWriter, _ *http.Request) {
 				http.Error(w, "repository unavailable", http.StatusServiceUnavailable)
 			},
 			consume: func(string) error { return nil },
 		},
 		{
-			name: "invalid response body",
+			name:          "invalid response body",
+			firstAttempts: 1,
 			firstResponse: func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(w, "broken")
 			},
@@ -67,8 +70,8 @@ func TestDownloadUrlFromReposRetriesUnusableRepositories(t *testing.T) {
 			if !ok || accepted != "usable" {
 				t.Fatalf("download result = %t, %q; want usable response from fallback repository", ok, accepted)
 			}
-			if firstRequests.Load() != 1 || secondRequests.Load() != 1 {
-				t.Fatalf("repository requests = %d/%d, want 1/1", firstRequests.Load(), secondRequests.Load())
+			if firstRequests.Load() != test.firstAttempts || secondRequests.Load() != 1 {
+				t.Fatalf("repository requests = %d/%d, want %d/1", firstRequests.Load(), secondRequests.Load(), test.firstAttempts)
 			}
 		})
 	}
@@ -186,9 +189,12 @@ func TestRepositoryAttemptBoundaries(t *testing.T) {
 			wantOK := true
 			switch scenario {
 			case "all unavailable":
+				wantCalls = 4
+				wantOK = false
+			case "duplicate URL":
 				wantCalls = 2
 				wantOK = false
-			case "duplicate URL", "canceled in consumer":
+			case "canceled in consumer":
 				wantOK = false
 			case "canceled before request":
 				wantCalls = 0

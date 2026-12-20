@@ -246,11 +246,19 @@ enabled by default; explicit TLS opt-out uses `common.ExecutionOptions.TLSVerify
 as a `*bool`. Empty repository lists use the same parser-owned defaults. A failed
 proxy never enables direct fallback.
 
-Each repository metadata attempt has a 30-second deadline; each published-version
-directory request has a 10-second deadline, including response headers and body
-reads. Attempt expiry permits repository fallback; task cancellation or expiry
-stops further attempts. These deadlines do not cap source archive downloads and
-do not mutate caller-owned HTTP clients.
+Each repository shares a 30-second budget across requests, body reads and retry
+waits. TLS/connection timeouts, interrupted connections and HTTP
+408/429/502/503/504 permit at most one extra application attempt, after at least
+250 ms or a longer Retry-After. A wait beyond the remaining budget skips the
+retry. Authentication, certificate, 404 and content errors are not retried.
+Failure permits only configured repository fallback; cancellation stops further
+attempts and waits. Published-version audit directory requests retain their
+10-second deadline. Caller-owned clients and TLS verification are unchanged.
+Debug logs report connection acquisition, DNS, TCP, TLS, first byte, read and
+total timings, plus retry count and wait. Timings can overlap and reused
+connections can have zero timings; they must not be added together. Endpoint
+logs omit user info, query and fragment, credentials and response content.
+These deadlines do not cap source archive downloads.
 
 `TaskResult.Diagnostics` contains sorted, unique task and graph-node issues.
 Nonempty diagnostics indicate potentially incomplete coverage even when `Error`

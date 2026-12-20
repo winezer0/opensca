@@ -24,7 +24,7 @@ func TestRepositoryAttemptHasOwnDeadline(t *testing.T) {
 	if DownloadUrlFromRepos(parent, client, "artifact.pom", nil, RepoConfig{Url: "https://first.invalid"}, RepoConfig{Url: "https://second.invalid"}) {
 		t.Fatal("failed attempts reported success")
 	}
-	if parent.Err() != nil || attempts != 2 || client.Timeout != 0 {
+	if parent.Err() != nil || attempts != 4 || client.Timeout != 0 {
 		t.Fatalf("parent=%v attempts=%d client timeout=%v", parent.Err(), attempts, client.Timeout)
 	}
 }

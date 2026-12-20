@@ -73,7 +73,7 @@ func TestStaticMavenRepositoryFallback(t *testing.T) {
 				if len(child.Children) != 0 || len(diagnostics.List()) == 0 {
 					t.Fatalf("unknown descendants or missing coverage diagnostic: children=%v diagnostics=%v", child.Children, diagnostics.List())
 				}
-				if firstRequests.Load() != 1 || secondRequests.Load() != 1 {
+				if firstRequests.Load() != 2 || secondRequests.Load() != 2 {
 					t.Fatalf("all-failed repository attempts=%d/%d", firstRequests.Load(), secondRequests.Load())
 				}
 				return
