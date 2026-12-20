@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/versionaudit"
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/versionaudit"
 )
 
 type catalog struct {

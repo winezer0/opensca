@@ -5,8 +5,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/winezer0/opensca/v3/opensca/versionaudit"
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v3/opensca/versionaudit"
 )
 
 const missingConcreteVersionDiagnostic = "component has no concrete version; vulnerability matching is incomplete: "
