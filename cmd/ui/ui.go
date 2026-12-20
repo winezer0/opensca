@@ -137,35 +137,75 @@ func TaskLog() *tview.TextView {
 	return log
 }
 
+// DepTree keeps expansion state in the view. Shared component references resolve
+// through the report adjacency index; ancestors stop cycles on each visible path.
 func DepTree(report format.Report) *tview.TreeView {
-
-	var root *tview.TreeNode
-	if report.DepDetailGraph != nil && report.DepDetailGraph.Name != "" {
-		root = newTreeNode(report.DepDetailGraph)
-	} else {
-		root = tview.NewTreeNode(report.TaskInfo.AppName).SetColor(colorPath)
-	}
-
-	depTreeRoot := report.DepDetailGraph
-	depTreeRoot.Expand = root
-
+	root := tview.NewTreeNode(report.TaskInfo.AppName).SetColor(colorPath)
 	tree := tview.NewTreeView().SetRoot(root).SetCurrentNode(root)
+	if report.DepDetailGraph == nil {
+		return tree
+	}
+	key := func(n *detail.DepDetailGraph) string {
+		if n.Name == "" {
+			return fmt.Sprintf("%p", n)
+		}
+		return n.Key()
+	}
+	adjacency := map[string][]*detail.DepDetailGraph{}
+	report.DepDetailGraph.ForEach(func(n *detail.DepDetailGraph) bool {
+		id := key(n)
+		seen := map[string]bool{}
+		for _, child := range adjacency[id] {
+			seen[key(child)] = true
+		}
+		for _, child := range n.Children {
+			if child != nil && !seen[key(child)] {
+				adjacency[id] = append(adjacency[id], child)
+				seen[key(child)] = true
+			}
+		}
+		return true
+	})
+	type occurrence struct {
+		dep       *detail.DepDetailGraph
+		ancestors map[string]bool
+		loaded    bool
+	}
+	states := map[*tview.TreeNode]*occurrence{}
+	var add func(*detail.DepDetailGraph, map[string]bool) *tview.TreeNode
+	add = func(dep *detail.DepDetailGraph, ancestors map[string]bool) *tview.TreeNode {
+		node := newTreeNode(dep).SetExpanded(false)
+		states[node] = &occurrence{dep: dep, ancestors: ancestors}
+		return node
+	}
+	load := func(node *tview.TreeNode) {
+		state := states[node]
+		if state == nil || state.loaded {
+			return
+		}
+		state.loaded = true
+		id := key(state.dep)
+		if state.ancestors[id] {
+			return
+		}
+		path := map[string]bool{id: true}
+		for ancestor := range state.ancestors {
+			path[ancestor] = true
+		}
+		for _, child := range adjacency[id] {
+			node.AddChild(add(child, path))
+		}
+	}
+	root = add(report.DepDetailGraph, nil)
+	load(root)
+	root.SetExpanded(true)
+	tree.SetRoot(root).SetCurrentNode(root)
 	tree.SetSelectedFunc(func(node *tview.TreeNode) {
+		load(node)
 		if len(node.GetChildren()) > 0 {
 			node.SetExpanded(!node.IsExpanded())
 		}
 	})
-
-	depTreeRoot.ForEach(func(n *detail.DepDetailGraph) bool {
-		node := n.Expand.(*tview.TreeNode)
-		for _, c := range n.Children {
-			sub := newTreeNode(c)
-			c.Expand = sub
-			node.AddChild(sub)
-		}
-		return true
-	})
-
 	return tree
 }
 
