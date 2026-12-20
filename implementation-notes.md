@@ -292,3 +292,5 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 - New graph ownership/shared-cycle and context-sink concurrency tests passed. A terminal-tree regression reproduced nontermination in DepDetailGraph.ForEach on a real pointer cycle; the shared iterator now visits each pointer once while preserving distinct reference objects. UI interaction checks verify shared-reference expansion, visible cycle stopping, independent view state and immutable reports.
 - Targeted parser/settings/common/walk/endpoint tests passed; root CLI and RunTask tests passed. The first UI test run timed out before the shared iterator fix; the fixed UI/detail/format/logs/endpoint suite passed. Release workflow now includes UI and context logger tests.
 - Network snapshot consumption acceptance is tracked separately; no release has been created at this point.
+
+- Final release-workflow package selection passed (including root CLI, UI and context logs); deterministic concurrent RunTask test passed with two parsers overlapping, owned diagnostics and owned callbacks. No full-repository or race run was performed.
