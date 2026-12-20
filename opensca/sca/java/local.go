@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"deps.dev/util/semver"
+
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
@@ -112,6 +114,10 @@ func matchesParent(p *Pom, dep PomDependency) bool {
 	p.Update(&identity)
 	if identity.GroupId != dep.GroupId || identity.ArtifactId != dep.ArtifactId {
 		return false
+	}
+	if strings.ContainsAny(dep.Version, "[](),") {
+		constraint, err := semver.Maven.ParseConstraint(dep.Version)
+		return err == nil && mavenSatisfies(identity.Version, []*semver.Constraint{constraint})
 	}
 	return identity.Version == dep.Version || strings.Contains(identity.Version, "${") || strings.Contains(dep.Version, "${")
 }

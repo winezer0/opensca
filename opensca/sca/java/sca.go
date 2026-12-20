@@ -74,7 +74,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 		}
 	}
 
-	poms = selectedReactorPoms(poms)
+	poms = selectedReactorPoms(ctx, poms)
 
 	// 记录不需要静态解析的pom
 	var exclusionPom []*Pom

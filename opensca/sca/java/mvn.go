@@ -14,7 +14,7 @@ import (
 // exclusion: 不需要解析的pom文件
 // call: 每个pom文件会解析成一个依赖图 返回对应的依赖图
 func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom *Pom, root *model.DepGraph)) {
-	poms = selectedReactorPoms(poms)
+	poms = selectedReactorPoms(ctx, poms)
 
 	// modules继承属性
 	inheritModules(poms)
@@ -168,6 +168,9 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 	for parent.ArtifactId != "" {
 
 		pom.Update(&parent)
+		if len(parentSet) == 0 && strings.ContainsAny(parent.Version, "[](),") {
+			pom.checkRangedParentVersion()
+		}
 
 		if parentSet[parent.Index3()] {
 			pom.Issues = append(pom.Issues, "cyclic POM parent: "+parent.GAV())
@@ -179,6 +182,12 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 		parentPom := getpom(parent, pom.Repositories, pom.Mirrors)
 		if parentPom == nil {
 			break
+		}
+		if strings.ContainsAny(parent.Version, "[](),") {
+			if len(parentSet) == 1 {
+				pom.adoptRangedParent(parentPom.Version)
+			}
+			parent.Version = parentPom.Version
 		}
 		parentPom.PomDependency = parent
 		pom.Issues = append(pom.Issues, parentPom.Issues...)
@@ -244,7 +253,11 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 		if ipom == nil {
 			continue
 		}
-		ipom.PomDependency = *dep
+		resolved := *dep
+		if strings.ContainsAny(resolved.Version, "[](),") {
+			resolved.Version = ipom.Version
+		}
+		ipom.PomDependency = resolved
 
 		// import引入的pom需要继承parent
 		inheritPomSeen(ipom, getpom, imports)

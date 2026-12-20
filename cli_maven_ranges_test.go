@@ -44,10 +44,19 @@ func TestCLISDKMavenRangeContract(t *testing.T) {
 	for _, test := range []struct {
 		name, left, right, want string
 		partial                 bool
+		models                  bool
+		profiles                []string
+		modules                 bool
 	}{
-		{"hard pin", "[2]", "1", "2", false},
-		{"intersection", "[1,4)", "[2,3]", "3", false},
-		{"conflict", "[2]", "[3]", "", true},
+		{name: "hard pin", left: "[2]", right: "1", want: "2"},
+		{name: "intersection", left: "[1,4)", right: "[2,3]", want: "3"},
+		{name: "conflict", left: "[2]", right: "[3]", partial: true},
+		{name: "parent and BOM ranges", left: "[1,3)", right: "[1,3)", want: "2", models: true},
+		{name: "missing parent range", left: "[8,9)", right: "[1,3)", partial: true, models: true},
+		{name: "missing BOM range", left: "[1,3)", right: "[8,9)", partial: true, models: true},
+		{name: "inactive property module", want: "2", modules: true},
+		{name: "enabled property module", want: "2", modules: true, profiles: []string{"selected"}},
+		{name: "disabled property module", want: "2", modules: true, profiles: []string{"selected", "!selected"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			repository := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -58,8 +67,8 @@ func TestCLISDKMavenRangeContract(t *testing.T) {
 					return
 				}
 				parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-				if len(parts) == 3 && parts[1] == "target" && parts[2] == "maven-metadata.xml" {
-					fmt.Fprint(w, `<metadata><groupId>fixture</groupId><artifactId>target</artifactId><versioning><versions><version>1</version><version>2</version><version>3</version><version>4</version></versions></versioning></metadata>`)
+				if len(parts) == 3 && parts[2] == "maven-metadata.xml" {
+					fmt.Fprintf(w, `<metadata><groupId>fixture</groupId><artifactId>%s</artifactId><versioning><versions><version>1</version><version>2</version><version>3</version><version>4</version></versions></versioning></metadata>`, parts[1])
 					return
 				}
 				if len(parts) != 4 {
@@ -67,6 +76,14 @@ func TestCLISDKMavenRangeContract(t *testing.T) {
 					return
 				}
 				name, version := parts[1], parts[2]
+				if name == "parent" {
+					fmt.Fprintf(w, `<project><groupId>fixture</groupId><artifactId>parent</artifactId><version>%s</version><properties><bom.version>%s</bom.version></properties></project>`, version, test.right)
+					return
+				}
+				if name == "bom" {
+					fmt.Fprintf(w, `<project><groupId>fixture</groupId><artifactId>bom</artifactId><version>%s</version><dependencyManagement><dependencies>%s</dependencies></dependencyManagement></project>`, version, dependency("target", version))
+					return
+				}
 				children := ""
 				switch name {
 				case "left":
@@ -87,13 +104,35 @@ func TestCLISDKMavenRangeContract(t *testing.T) {
 				}
 			}
 			write(filepath.Join(project, "pom.xml"), pom("app", "1", dependency("left", "1")+dependency("right", "1")))
+			if test.models {
+				write(filepath.Join(project, "pom.xml"), `<project><parent><groupId>fixture</groupId><artifactId>parent</artifactId><version>`+test.left+`</version><relativePath/></parent><groupId>fixture</groupId><artifactId>app</artifactId><version>9</version><dependencyManagement><dependencies>`+strings.Replace(dependency("bom", "${bom.version}"), "</dependency>", "<type>pom</type><scope>import</scope></dependency>", 1)+`</dependencies></dependencyManagement><dependencies>`+dependency("target", "")+`</dependencies></project>`)
+			}
+			if test.modules {
+				write(filepath.Join(project, "pom.xml"), `<project><groupId>fixture</groupId><artifactId>app</artifactId><version>1</version><dependencies>`+dependency("target", "[2]")+`</dependencies><profiles><profile><id>selected</id><properties><module.name>child</module.name></properties><modules><module>${module.name}</module></modules></profile></profiles></project>`)
+				if err := os.Mkdir(filepath.Join(project, "child"), 0700); err != nil {
+					t.Fatal(err)
+				}
+				write(filepath.Join(project, "child", "pom.xml"), pom("child", "1", dependency("module-leaf", "1")))
+			}
 			user, global := filepath.Join(workspace, "user.xml"), filepath.Join(workspace, "global.xml")
 			write(user, fmt.Sprintf(`<settings><mirrors><mirror><id>private</id><mirrorOf>*</mirrorOf><url>%s</url></mirror></mirrors></settings>`, repository.URL))
 			write(global, `<settings><servers><server><id>private</id><username>fixture</username><password>secret</password></server></servers></settings>`)
 			cfg := settings.Config{CacheDir: t.TempDir(), Java: java.Config{Settings: user, GlobalSettings: global, LocalRepository: t.TempDir()}, Optional: common.ExecutionOptions{Build: common.BuildOff}}
+			cfg.Java.Profiles = test.profiles
 			result := opensca.RunTask(context.Background(), &opensca.TaskArg{DataOrigin: project, InputType: "project", Config: cfg})
-			if result.Error != nil || len(result.Deps) != 1 {
+			wantRoots := 1
+			if test.modules && len(test.profiles) == 1 {
+				wantRoots = 2
+			}
+			if result.Error != nil || len(result.Deps) != wantRoots {
 				t.Fatalf("SDK result: %v", result.Error)
+			}
+			if wantRoots == 2 {
+				combined := &model.DepGraph{}
+				for _, root := range result.Deps {
+					combined.AppendChild(root)
+				}
+				result.Deps = []*model.DepGraph{combined}
 			}
 			if (len(result.Diagnostics) > 0) != test.partial {
 				t.Fatalf("SDK diagnostics=%v", result.Diagnostics)
@@ -164,7 +203,7 @@ func TestCLISDKMavenRangeContract(t *testing.T) {
 					if test.partial {
 						source = model.VersionSourceUnresolved
 					}
-					if node.VersionSource != source {
+					if !test.models && node.VersionSource != source {
 						t.Errorf("CLI source=%s want=%s", node.VersionSource, source)
 					}
 				}

@@ -1,11 +1,16 @@
 package java
 
-import "path/filepath"
+import (
+	"context"
+	"path/filepath"
+	"strings"
+)
 
 // selectedReactorPoms keeps independent projects and modules reachable from an
 // active declaration. Inactive profile modules cannot become standalone roots.
-func selectedReactorPoms(poms []*Pom) []*Pom {
+func selectedReactorPoms(ctx context.Context, poms []*Pom) []*Pom {
 	byPath := map[string]*Pom{}
+	properties := newReactorProperties(ctx, poms)
 	declared := map[*Pom]bool{}
 	active := map[*Pom][]*Pom{}
 	for _, pom := range poms {
@@ -18,14 +23,14 @@ func selectedReactorPoms(poms []*Pom) []*Pom {
 			continue
 		}
 		for _, module := range pom.Modules {
-			if child := reactorModule(byPath, pom, module); child != nil {
+			if child := reactorModule(byPath, pom, properties.module(pom, nil, module)); child != nil {
 				declared[child] = true
 				active[pom] = append(active[pom], child)
 			}
 		}
 		for _, profile := range pom.Profiles {
 			for _, module := range profile.Modules {
-				if child := reactorModule(byPath, pom, module); child != nil {
+				if child := reactorModule(byPath, pom, properties.module(pom, &profile, module)); child != nil {
 					declared[child] = true
 				}
 			}
@@ -61,7 +66,13 @@ func selectedReactorPoms(poms []*Pom) []*Pom {
 }
 
 func reactorModule(byPath map[string]*Pom, owner *Pom, module string) *Pom {
-	path := filepath.Clean(filepath.Join(filepath.Dir(owner.File.Abspath()), module))
+	if module == "" || strings.Contains(module, "${") {
+		return nil
+	}
+	path := filepath.Clean(module)
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(filepath.Dir(owner.File.Abspath()), path)
+	}
 	if child := byPath[path]; child != nil {
 		return child
 	}

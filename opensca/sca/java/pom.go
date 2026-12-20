@@ -28,6 +28,8 @@ type Pom struct {
 	ID                   string           `xml:"id"`
 	Activation           Activation       `xml:"activation"`
 	Issues               []string         `xml:"-"`
+	rawVersion           string
+	activeProfileIDs     map[string]bool
 	// 当前pom对应的文件信息
 	File *model.File `xml:"-" json:"-"`
 }
@@ -163,6 +165,7 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 		p.Parent.RelativePath = "../pom.xml"
 	}
 	p.applyProfiles(ctx)
+	p.rawVersion = p.Version
 
 	trimSpace(&p.Parent)
 	trimSpace(&p.PomDependency)
@@ -196,6 +199,7 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 	p.Properties["version"] = &Property{Key: "version", Value: p.Version}
 	p.Properties["pom.version"] = &Property{Key: "pom.version", Value: p.Version}
 	p.Properties["project.parent.version"] = &Property{Key: "project.parent.version", Value: p.Parent.Version}
+	p.Properties["pom.parent.version"] = &Property{Key: "pom.parent.version", Value: p.Parent.Version}
 	p.Properties["parent.version"] = &Property{Key: "parent.version", Value: p.Parent.Version}
 	// Preserve declarations until shared endpoint selection.
 
@@ -231,28 +235,46 @@ var propertyReg = regexp.MustCompile(`\$\{[^{}]*\}`)
 // val: 更新后的字符串
 // ref: 更新后最终应用的属性信息
 func (p *Pom) update(value string) (val string, ref *Property) {
-	val = propertyReg.ReplaceAllStringFunc(value,
-		func(s string) string {
-			exist := map[string]struct{}{}
-			for strings.HasPrefix(s, "$") {
-				if _, ok := exist[s]; ok {
-					break
-				} else {
-					exist[s] = struct{}{}
-				}
-				k := s[2 : len(s)-1]
-				if v, ok := p.Properties[k]; ok {
-					if len(v.Value) > 0 {
-						s = v.Value
-						ref = v
-						continue
-					}
-				}
-				break
-			}
-			return s
-		})
+	state := mavenInterpolation{visiting: map[string]bool{}, remaining: maxMavenPropertyExpansions, bytes: maxMavenPropertyBytes}
+	val, ref = p.interpolate(value, &state)
 	return
+}
+
+const (
+	maxMavenPropertyDepth      = 64
+	maxMavenPropertyExpansions = 1024
+	maxMavenPropertyBytes      = 1 << 20
+)
+
+type mavenInterpolation struct {
+	visiting  map[string]bool
+	remaining int
+	bytes     int
+}
+
+func (p *Pom) interpolate(value string, state *mavenInterpolation) (string, *Property) {
+	var ref *Property
+	result := propertyReg.ReplaceAllStringFunc(value, func(expression string) string {
+		key := expression[2 : len(expression)-1]
+		property := p.Properties[key]
+		if property == nil || state.visiting[key] || len(state.visiting) >= maxMavenPropertyDepth || state.remaining <= 0 {
+			return expression
+		}
+		state.remaining--
+		state.visiting[key] = true
+		resolved, nested := p.interpolate(property.Value, state)
+		delete(state.visiting, key)
+		if len(resolved) > state.bytes {
+			return expression
+		}
+		state.bytes -= len(resolved)
+		ref = property
+		if nested != nil {
+			ref = nested
+		}
+		return resolved
+	})
+	return result, ref
 }
 
 var reg = regexp.MustCompile(`\s`)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
@@ -12,6 +13,7 @@ import (
 
 const missingMavenMetadata = "missing Maven metadata: %s"
 const missingMavenPOM = "not found pom %s"
+const unresolvedMavenModel = "unresolved Maven model: %s (%s)"
 
 // pomResolver owns source selection for a scan. Each resolved POM receives the
 // repository path of its consumer, independent of which source supplied its XML.
@@ -23,12 +25,30 @@ type pomResolver struct {
 }
 
 func (r pomResolver) resolve(dep PomDependency, repositories ...[]Repository) *Pom {
+	if strings.ContainsAny(dep.Version, "[](),") {
+		// A matching relative parent precedes repository range selection.
+		if p := relativeParent(r.ctx, dep); p != nil {
+			return r.withRepositories(p, repositories...)
+		}
+		catalog := mavenVersionCatalog{ctx: r.ctx, entries: map[string]mavenCatalogResult{}}
+		request := mavenRequirement{declaration: dep.Version, dependency: dep, repositories: mergeMavenRepositoryPath(repositories...)}
+		version, err := selectMavenVersion([]string{dep.Version}, []mavenRequirement{request}, &catalog)
+		if err != nil {
+			model.AddDiagnostic(r.ctx, fmt.Sprintf(unresolvedMavenModel, dep.GAV(), err))
+			return nil
+		}
+		dep.Version = version
+	}
 	p := r.load(dep, repositories...)
 	if p == nil {
 		logs.Warnf(missingMavenPOM, dep.Index3())
 		model.AddDiagnostic(r.ctx, fmt.Sprintf(missingMavenMetadata, dep.GAV()))
 		return nil
 	}
+	return r.withRepositories(p, repositories...)
+}
+
+func (r pomResolver) withRepositories(p *Pom, repositories ...[]Repository) *Pom {
 	// Keep path context out of raw cache files and custom-origin objects. The
 	// project-side repository path precedes repositories declared further down it.
 	resolved := *p

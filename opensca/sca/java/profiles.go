@@ -4,9 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 )
 
@@ -66,6 +64,10 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 		p.Properties = PomProperties{}
 	}
 	for _, profile := range active {
+		if p.activeProfileIDs == nil {
+			p.activeProfileIDs = map[string]bool{}
+		}
+		p.activeProfileIDs[profile.ID] = true
 		for k, v := range profile.Properties {
 			p.Properties[k] = v
 		}
@@ -86,7 +88,11 @@ func (p *Pom) matchesActivation(ctx context.Context, a Activation) bool {
 		if v == "" {
 			conditions = append(conditions, p.unknownActivation("profile JDK activation requires java.jdk or a local JDK"))
 		} else {
-			conditions = append(conditions, matchJDK(a.JDK, v))
+			match, known := matchJDK(a.JDK, v)
+			if !known {
+				match = p.unknownActivation(unknownJDKActivation)
+			}
+			conditions = append(conditions, match)
 		}
 	}
 	if a.OS.Name != "" || a.OS.Version != "" {
@@ -182,70 +188,4 @@ func (p *Pom) matchesActivation(ctx context.Context, a Activation) bool {
 		}
 	}
 	return true
-}
-
-func matchJDK(spec, version string) bool {
-	if version == "" {
-		return false
-	}
-	if strings.HasPrefix(spec, "!") {
-		return !matchJDK(spec[1:], version)
-	}
-	if !strings.ContainsAny(spec, "[(") {
-		return strings.HasPrefix(version, spec)
-	}
-	if len(spec) < 2 {
-		return false
-	}
-	limits := strings.Split(spec[1:len(spec)-1], ",")
-	if len(limits) == 1 {
-		return compareJava(version, limits[0]) == 0
-	}
-	if len(limits) != 2 {
-		return false
-	}
-	lower, upper := strings.TrimSpace(limits[0]), strings.TrimSpace(limits[1])
-	if lower != "" {
-		c := compareJava(version, lower)
-		if c < 0 || (c == 0 && spec[0] == '(') {
-			return false
-		}
-	}
-	if upper != "" {
-		c := compareJava(version, upper)
-		if c > 0 || (c == 0 && spec[len(spec)-1] == ')') {
-			return false
-		}
-	}
-	return true
-}
-func compareJava(a, b string) int {
-	parse := func(s string) []int {
-		out := []int{}
-		for _, p := range regexp.MustCompile(`[._+\-]`).Split(s, -1) {
-			n, err := strconv.Atoi(p)
-			if err != nil {
-				break
-			}
-			out = append(out, n)
-		}
-		return out
-	}
-	x, y := parse(a), parse(b)
-	for i := 0; i < len(x) || i < len(y); i++ {
-		u, v := 0, 0
-		if i < len(x) {
-			u = x[i]
-		}
-		if i < len(y) {
-			v = y[i]
-		}
-		if u < v {
-			return -1
-		}
-		if u > v {
-			return 1
-		}
-	}
-	return 0
 }

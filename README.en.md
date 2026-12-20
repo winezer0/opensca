@@ -304,7 +304,22 @@ intersected and the highest matching published version is selected; a hard pin c
 select directly. Version changes rebuild the graph and discard abandoned descendants
 and constraints. Conflict, missing catalogs or nonconvergence preserve an unversioned
 qualified component and diagnostics; audit endpoint expansion does not invent a
-replacement graph. Ranges on parent POM/BOM model references remain outside this scope.
+replacement graph. Parent/imported-BOM range references reuse the native selector
+and repository policy. A matching relative parent satisfying its range takes
+precedence; missing models produce diagnostics. A child of a ranged parent must
+declare an independent version; otherwise its version stays unknown with a model
+diagnostic rather than borrowing the selected parent's version.
+
+Reactor module paths support bounded recursive property interpolation using actual
+parent inheritance, active Profile properties and explicit user overrides. Inactive
+Profile properties identify module ownership without enabling those modules.
+Unresolved/cyclic paths retain independently discovered projects with diagnostics.
+JDK prefixes, negation, numeric ranges and unions are supported; unknown expressions
+conservatively enable the Profile, while explicit disables remain authoritative.
+Missing management BOMs can change selected versions even when concrete POMs are
+available. Check partial diagnostics; an explicit independent backup may improve
+availability but does not guarantee complete coverage during remote throttling or
+timeouts.
 
 Versionless inventory identities retain type/classifier and verified edges, with a
 coverage diagnostic; version matching still requires a concrete version. CycloneDX/SPDX

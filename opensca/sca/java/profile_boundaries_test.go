@@ -18,7 +18,7 @@ func TestProfileReactorSelectionKeepsIndependentAndSharedModules(t *testing.T) {
 		for _, module := range []string{"shared", "child", "independent"} {
 			poms = append(poms, ReadPomAt(ctx, strings.NewReader(`<project><artifactId>`+module+`</artifactId></project>`), filepath.Join(base, module, "pom.xml")))
 		}
-		got := selectedReactorPoms(poms)
+		got := selectedReactorPoms(ctx, poms)
 		want := 3
 		if len(profiles) == 1 {
 			want = 4
