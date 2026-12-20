@@ -77,24 +77,29 @@ func uniqueToken() string {
 	return strconv.FormatInt(time.Now().UnixNano(), 16)
 }
 
-func (doc *SpdxDocument) AddPackage(id, vendor, name, version string, language Language, lics []string) {
+// AddPackage preserves the component's explicit or qualified inventory identity.
+func (doc *SpdxDocument) AddPackage(id string, component DepGraph) {
 	var pkg = SpdxPackage{
 		SPDXID:           "SPDXRef-" + id,
-		Name:             assert(name),
-		Version:          assert(version),
-		LicenseConcluded: assert(strings.Join(lics, " OR ")),
+		Name:             assert(component.Name),
+		Version:          assert(component.Version),
+		LicenseConcluded: assert(strings.Join(component.Licenses, " OR ")),
 	}
 	// 空 purl 不写 externalRef：purl 是 SBOM 消费者识别包的唯一依据，
 	// 写成 referenceLocator:"" 会让整份文档变成非法 SPDX。
-	if purl := Purl(vendor, name, version, language); purl != "" {
+	purl := CanonicalPurl(component.PackageURL)
+	if purl == "" && component.PackageURL == "" {
+		purl = QualifiedPurl(component.Vendor, component.Name, component.Version, component.Language, component.PackageType, component.Classifier)
+	}
+	if purl != "" {
 		pkg.ExternalRefs = []ExternalRef{{
 			ReferenceCategory: "PACKAGE-MANAGER",
 			ReferenceType:     "purl",
 			ReferenceLocator:  purl,
 		}}
 	}
-	if vendor != "" {
-		pkg.Supplier = "Organization: " + vendor
+	if component.Vendor != "" {
+		pkg.Supplier = "Organization: " + component.Vendor
 	}
 	doc.Packages = append(doc.Packages, pkg)
 }

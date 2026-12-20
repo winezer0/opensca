@@ -8,7 +8,7 @@ import (
 
 func TestAddPackageWritesPurl(t *testing.T) {
 	doc := NewSpdxDocument("demo")
-	doc.AddPackage("a1", "git.imgo.tv/bs", "gomod-utils", "v1.0.30-beta3", Lan_Golang, nil)
+	doc.AddPackage("a1", DepGraph{Vendor: "git.imgo.tv/bs", Name: "gomod-utils", Version: "v1.0.30-beta3", Language: Lan_Golang})
 
 	if len(doc.Packages) != 1 {
 		t.Fatalf("got %d packages, want 1", len(doc.Packages))
@@ -26,7 +26,7 @@ func TestAddPackageWritesPurl(t *testing.T) {
 // referenceLocator 为空的 externalRef，整份文档因此不合法。
 func TestAddPackageOmitsEmptyPurl(t *testing.T) {
 	doc := NewSpdxDocument("demo")
-	doc.AddPackage("root", "", "inott-epg/inott-epg-go", "", Language(""), nil)
+	doc.AddPackage("root", DepGraph{Name: "inott-epg/inott-epg-go"})
 
 	if len(doc.Packages) != 1 {
 		t.Fatalf("got %d packages, want 1", len(doc.Packages))
@@ -65,7 +65,7 @@ func TestDocumentNamespaceIsUnique(t *testing.T) {
 
 func TestTagValueTemplateWritesDocumentDescribes(t *testing.T) {
 	doc := NewSpdxDocument("demo")
-	doc.AddPackage("root", "", "demo", "1.0.0", Lan_Golang, nil)
+	doc.AddPackage("root", DepGraph{Name: "demo", Version: "1.0.0", Language: Lan_Golang})
 	doc.DocumentDescribes = []string{"SPDXRef-root"}
 
 	var sb strings.Builder

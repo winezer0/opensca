@@ -45,7 +45,8 @@ func spdxDoc(report Report) *model.SpdxDocument {
 			continue
 		}
 
-		id := componentIDs[n.Key()]
+		identity := ComponentRef(n)
+		id := componentIDs[identity]
 		newPackage := id == ""
 		if newPackage {
 			id = strings.TrimPrefix(strings.TrimSpace(n.ID), "SPDXRef-")
@@ -53,7 +54,7 @@ func spdxDoc(report Report) *model.SpdxDocument {
 				id = detail.ID()
 			}
 			usedIDs[id] = true
-			componentIDs[n.Key()] = id
+			componentIDs[identity] = id
 		}
 		packageIDs[n] = id
 
@@ -80,7 +81,7 @@ func spdxDoc(report Report) *model.SpdxDocument {
 		for _, lic := range n.Licenses {
 			lics = append(lics, lic.ShortName)
 		}
-		doc.AddPackage(id, n.Vendor, name, n.Version, model.Language(n.Language), lics)
+		doc.AddPackage(id, model.DepGraph{Vendor: n.Vendor, Name: name, Version: n.Version, Language: model.Language(n.Language), PackageURL: n.Purl(), Licenses: lics})
 	}
 
 	seenRelations := map[[2]string]bool{}

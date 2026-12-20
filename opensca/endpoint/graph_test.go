@@ -14,6 +14,15 @@ type catalog struct {
 	calls    int
 }
 
+func TestVersionlessInventoryKeepsVerifiedEdgesAndCoverageDiagnostic(t *testing.T) {
+	root := &model.DepGraph{Vendor: "g", Name: "native", Language: model.Lan_Java, Classifier: "linux"}
+	root.AppendChild(&model.DepGraph{Vendor: "g", Name: "leaf", Version: "1", Language: model.Lan_Java})
+	got := Expand(context.Background(), root, nil)
+	if len(got) != 1 || len(got[0].Children) != 1 || got[0].Version != "" || got[0].VersionSource != "unresolved" || len(got[0].Issues) == 0 {
+		t.Fatalf("versionless graph evidence lost: %+v", got)
+	}
+}
+
 // Versions supplies a deterministic catalog without network access.
 func (d *catalog) Versions(context.Context, versionaudit.Package) ([]string, error) {
 	d.calls++
@@ -47,6 +56,14 @@ func TestExpandRangesPreservesParentsAndStopsCandidateTransitives(t *testing.T) 
 }
 
 // TestActualAndExactKeepVerifiedChildren avoids unnecessary catalog calls.
+func TestProjectIncomingDeclarationDoesNotAlterModuleEvidence(t *testing.T) {
+	n := &model.DepGraph{Vendor: "g", Name: "module", Version: "1", DeclaredVersion: "1", Language: model.Lan_Java, Project: true}
+	got := Expand(context.Background(), n, nil)
+	if len(got) != 1 || got[0].DeclaredVersion != "" || got[0].Version != "1" || n.DeclaredVersion != "1" {
+		t.Fatalf("module evidence: %#v", got)
+	}
+}
+
 func TestActualAndExactKeepVerifiedChildren(t *testing.T) {
 	for _, declaration := range []string{"", "==1.5"} {
 		root := &model.DepGraph{Name: "pkg", Version: "1.5", DeclaredVersion: declaration, Language: model.Lan_Python}

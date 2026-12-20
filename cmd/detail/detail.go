@@ -231,7 +231,7 @@ func SearchDetail(detailRoot *DepDetailGraph) (err error) {
 	var ds []Dep
 
 	detailRoot.ForEach(func(n *DepDetailGraph) bool {
-		if n.Project || n.Version == "" || n.Purl() == "" {
+		if n.Project || !model.IsConcreteVersion(n.Version) || n.Purl() == "" {
 			return true
 		}
 		details = append(details, n)
@@ -344,7 +344,7 @@ func (o *BaseOrigin) SearchVuln(deps []Dep) (vulns [][]*Vuln) {
 	vulns = make([][]*Vuln, len(deps))
 	for i, dep := range deps {
 		vulns[i] = []*Vuln{}
-		if dep.Version == "" || dep.Purl() == "" {
+		if !model.IsConcreteVersion(dep.Version) || dep.Purl() == "" {
 			continue
 		}
 		for _, lanKey := range vulnLanguageKey(model.Language(dep.Language)) {

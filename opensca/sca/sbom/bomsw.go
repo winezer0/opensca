@@ -25,13 +25,9 @@ func parseBomSWDoc(f *model.File, doc *model.BomSWDocument) *model.DepGraph {
 	_dep := model.NewDepGraphMap(func(s ...string) string {
 		return s[0]
 	}, func(s ...string) *model.DepGraph {
-		vendor, name, version, language := model.ParsePurl(s[0])
-		return &model.DepGraph{
-			Vendor:   vendor,
-			Name:     name,
-			Version:  version,
-			Language: language,
-		}
+		dep := &model.DepGraph{}
+		dep.SetPackageURL(s[0])
+		return dep
 	}).LoadOrStore
 
 	for _, pkg := range doc.Software.Components {

@@ -9,6 +9,8 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
+const missingConcreteVersionDiagnostic = "component has no concrete version; vulnerability matching is incomplete: "
+
 // Expand preserves graph identity and expands range nodes into audit candidates.
 // Candidates have no inferred transitive edges: a declaration is insufficient
 // evidence for the dependency graph of either selected release.
@@ -34,7 +36,8 @@ func Expand(ctx context.Context, root *model.DepGraph, directory versionaudit.Di
 	}
 	for _, n := range original {
 		for _, candidate := range variants[n] {
-			if candidate.VersionSource == "unresolved" || candidate.VersionSource == string(versionaudit.PublishedEndpoint) || candidate.VersionSource == string(versionaudit.BoundaryFallback) {
+			unresolvedDeclaration := candidate.VersionSource == "unresolved" && (n.DeclaredVersion != "" || versionaudit.IsConstraint(n.Version))
+			if unresolvedDeclaration || candidate.VersionSource == string(versionaudit.PublishedEndpoint) || candidate.VersionSource == string(versionaudit.BoundaryFallback) {
 				continue
 			}
 			connect(candidate, n.Children, variants)
@@ -46,7 +49,13 @@ func Expand(ctx context.Context, root *model.DepGraph, directory versionaudit.Di
 // candidates resolves one declaration while retaining manifest evidence.
 func candidates(ctx context.Context, n *model.DepGraph, directory versionaudit.Directory) []*model.DepGraph {
 	base := clone(n)
-	if n.Project || n.Name == "" {
+	if n.Project {
+		// Reactor modules may also be reached through dependency edges. Their
+		// project version is model evidence, not that incoming declaration.
+		base.DeclaredVersion = ""
+		return []*model.DepGraph{base}
+	}
+	if n.Name == "" {
 		return []*model.DepGraph{base}
 	}
 	declaration := n.DeclaredVersion
@@ -54,6 +63,9 @@ func candidates(ctx context.Context, n *model.DepGraph, directory versionaudit.D
 		declaration = n.Version
 	}
 	if declaration == "" {
+		if base.Version == "" {
+			base.Issues = append(base.Issues, missingConcreteVersionDiagnostic+nameForDiagnostic(n))
+		}
 		if base.VersionSource == "" {
 			base.VersionSource = string(versionaudit.Actual)
 			if base.Version == "" {
@@ -80,6 +92,13 @@ func candidates(ctx context.Context, n *model.DepGraph, directory versionaudit.D
 		nodes = append(nodes, node)
 	}
 	return nodes
+}
+
+func nameForDiagnostic(n *model.DepGraph) string {
+	if n.Language == model.Lan_Java {
+		return n.Vendor + ":" + n.Name
+	}
+	return n.Name
 }
 
 // clone copies metadata without copying graph indexes or edges.

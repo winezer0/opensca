@@ -25,9 +25,14 @@ func ParseSpdx(f *model.File) *model.DepGraph {
 
 	// 记录spdx中的tag信息
 	tags := map[string]string{}
+	storePackage := func() {
+		dep := _dep(tags["id"], tags["group"], tags["name"], tags["version"], tags["language"])
+		dep.SetPackageURL(tags["purl"])
+		depIdMap[tags["id"]] = dep
+	}
 	checkAndSet := func(k, v string) {
 		if _, ok := tags[k]; ok {
-			depIdMap[tags["id"]] = _dep(tags["id"], tags["group"], tags["name"], tags["version"], tags["language"])
+			storePackage()
 			tags = map[string]string{}
 		}
 		tags[k] = strings.TrimSpace(v)
@@ -60,8 +65,7 @@ func ParseSpdx(f *model.File) *model.DepGraph {
 		case "ExternalRef":
 			words := strings.Fields(v)
 			if len(words) >= 3 && words[len(words)-2] == "purl" {
-				_, _, _, language := model.ParsePurl(words[len(words)-1])
-				checkAndSet("language", string(language))
+				checkAndSet("purl", words[len(words)-1])
 			}
 		case "Relationship":
 			fields := strings.Fields(v)
@@ -74,7 +78,7 @@ func ParseSpdx(f *model.File) *model.DepGraph {
 			}
 		}
 	})
-	depIdMap[tags["id"]] = _dep(tags["id"], tags["group"], tags["name"], tags["version"], tags["language"])
+	storePackage()
 
 	if len(depIdMap) == 0 {
 		return nil
@@ -144,8 +148,9 @@ func parseSpdxDoc(f *model.File, doc *model.SpdxDocument) *model.DepGraph {
 		dep := _dep.LoadOrStore(pkg.SPDXID, vendor, pkg.Name, pkg.Version)
 		for _, ref := range pkg.ExternalRefs {
 			if ref.ReferenceType == "purl" {
-				_, _, _, dep.Language = model.ParsePurl(ref.ReferenceLocator)
-				break
+				if dep.SetPackageURL(ref.ReferenceLocator) {
+					break
+				}
 			}
 		}
 		depIdMap[pkg.SPDXID] = dep

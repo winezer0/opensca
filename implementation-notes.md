@@ -205,3 +205,10 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 
 - Removed repeated java -version execution from individual Profile evaluations. WithConfig now owns a synchronized lazy environment snapshot; explicit JDK takes precedence, then JAVA_VERSION, then a bounded local command probe. Successful and failed probes are shared only within the task. New scan configurations get fresh state.
 - Java/settings/SDK package tests and Java vet passed. Concurrent probe-count, unavailable-JDK and nested-task isolation regressions passed; no race suite was requested or run.
+
+## Qualified SBOM identity closure (2026-12-20)
+
+- Unified imported explicit PURLs and generated identities through the model setter, preserving type/classifier in CycloneDX, SPDX JSON/XML/tag-value and BOM SW imports. SPDX exports use canonical component identity for deduplication. AddPackage now accepts a DepGraph; in-repository callers are migrated. This is a development API change.
+- Versionless inventory and verified incoming edges survive normalization. Vulnerability lookup independently requires a concrete raw version, even if an explicit versioned PURL is supplied. Unresolved declarations still cannot create inferred children.
+- Reactor modules reached as dependencies no longer retain incoming declaration evidence as project metadata. Original snapshot acceptance exposed CLI/SDK module-evidence differences; this correction is covered independently and a final replay is running. The initial run is preserved under opensca-settings-acceptance-vsev9wag and is not a passing acceptance.
+- Targeted model/SBOM/endpoint/detail/format tests pass, including two classifiers, explicit/derived duplicate identities, format round trips, matching guards and project evidence. Targeted vet passed; no full/race or real-advisory-accuracy claim.

@@ -19,7 +19,7 @@ func TestCycloneDXImportRetainsVersionlessQualifiedEdges(t *testing.T) {
 		t.Fatalf("missing root: %+v", root)
 	}
 	linux := root.Children[0]
-	if linux.PackageURL != "pkg:maven/g/native?classifier=linux&type=test-jar" || linux.Version != "" || len(linux.Children) != 1 {
+	if linux.PackageURL != "pkg:maven/g/native?classifier=linux&type=test-jar" || linux.PackageType != "test-jar" || linux.Classifier != "linux" || linux.Version != "" || len(linux.Children) != 1 {
 		t.Fatalf("linux identity or edge lost: %+v", linux)
 	}
 	if osx := linux.Children[0]; osx.PackageURL != "pkg:maven/g/native?classifier=osx&type=test-jar" || osx.Version != "" {

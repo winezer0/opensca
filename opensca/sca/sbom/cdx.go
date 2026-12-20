@@ -70,7 +70,7 @@ func parseCdxBom(f *model.File, bom *cyclonedx.BOM) *model.DepGraph {
 			if name != "" {
 				dep := _dep(d.BOMRef, vendor, name, version)
 				dep.Language = language
-				dep.PackageURL = model.CanonicalPurl(d.PackageURL)
+				dep.SetPackageURL(d.PackageURL)
 				depRefMap[d.BOMRef] = dep
 				continue
 			}
