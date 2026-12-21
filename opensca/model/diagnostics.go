@@ -14,6 +14,9 @@ type Diagnostics struct {
 }
 
 func WithDiagnostics(ctx context.Context) (context.Context, *Diagnostics) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	d := &Diagnostics{issues: map[string]bool{}}
 	return context.WithValue(ctx, diagnosticsKey{}, d), d
 }
