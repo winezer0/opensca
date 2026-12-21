@@ -56,6 +56,13 @@ func TestMavenTransitiveScopeExclusions(t *testing.T) {
 	}
 }
 
+func TestMavenSystemParentDoesNotExpand(t *testing.T) {
+	root, owner := &Pom{}, &Pom{PomDependency: PomDependency{Scope: mavenScopeSystem}}
+	if prepareMavenDependency(root, owner, &PomDependency{GroupId: "g", ArtifactId: "child", Version: "1"}, nil, nil) != nil {
+		t.Fatal("system owner contributed transitive dependencies")
+	}
+}
+
 func TestMavenArtifactDefaultClassifier(t *testing.T) {
 	for typ, classifier := range map[string]string{"test-jar": "tests", "java-source": "sources", "javadoc": "javadoc", "ejb-client": "client"} {
 		t.Run(typ, func(t *testing.T) {
@@ -74,7 +81,7 @@ func TestMavenArtifactDefaultClassifier(t *testing.T) {
 	}
 }
 
-func TestMavenSharedScopeContextsRemainIndependent(t *testing.T) {
+func TestMavenSharedScopeReferencesUseEffectiveScope(t *testing.T) {
 	const app = `<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>a</artifactId><version>1</version><scope>provided</scope></dependency><dependency><groupId>g</groupId><artifactId>b</artifactId><version>1</version><scope>runtime</scope></dependency></dependencies></project>`
 	root := parsePom(context.Background(), ReadPom(context.Background(), strings.NewReader(app)), func(dep PomDependency, _ ...[]Repository) *Pom {
 		children := ""
@@ -84,8 +91,8 @@ func TestMavenSharedScopeContextsRemainIndependent(t *testing.T) {
 		return ReadPom(context.Background(), strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>%s</artifactId><version>1</version>%s</project>`, dep.ArtifactId, children)))
 	})
 	left, right := root.Children[0].Children[0], root.Children[1].Children[0]
-	if left == right || left.Expand.(*Pom).Scope != "provided" || right.Expand.(*Pom).Scope != "runtime" {
-		t.Fatal("shared scope contexts contaminated")
+	if left != right || left.Expand.(*Pom).Scope != "runtime" {
+		t.Fatal("shared references did not use Maven's effective runtime scope")
 	}
 }
 
@@ -109,7 +116,7 @@ func TestMavenRootManagementDoesNotInjectTransitiveOptional(t *testing.T) {
 func TestMavenCycleAcrossScopeContextsIsRejected(t *testing.T) {
 	ctx, diagnostics := model.WithDiagnostics(context.Background())
 	root := &model.DepGraph{Name: "app"}
-	state := mavenGraphState{ctx: ctx, root: root, nodes: map[mavenExpansionKey]*model.DepGraph{}, forced: map[string]string{}}
+	state := mavenGraphState{ctx: ctx, root: root, forced: map[string]string{}}
 	parent, ok := state.attach(root, &Pom{}, &PomDependency{GroupId: "g", ArtifactId: "a", Version: "1", Scope: "provided"}, "1")
 	if !ok {
 		t.Fatal("initial declaration missing")

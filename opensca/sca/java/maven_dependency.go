@@ -19,6 +19,7 @@ func prepareMavenDependency(root, owner *Pom, declaration *PomDependency, local,
 		}
 	}
 	dep.applyArtifactDefaults()
+	dep.declaredScope = dep.Scope
 	if !mavenDependencyScope(root, owner, dep) {
 		return nil
 	}

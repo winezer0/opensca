@@ -45,6 +45,7 @@ type PomDependency struct {
 	RelativePath     string `xml:"relativePath"`
 	Optional         bool   `xml:"optional"`
 	optionalDeclared bool
+	declaredScope    string
 	Exclusions       []*PomDependency `xml:"exclusions>exclusion"`
 	// 定义当前依赖的pom
 	Define *Pom `xml:"-"`

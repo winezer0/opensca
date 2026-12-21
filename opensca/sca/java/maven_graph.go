@@ -11,16 +11,18 @@ import (
 
 const cyclicMavenDependency = "cyclic Maven dependency: %s"
 
-// Version mediation belongs to the module, while expansion belongs to a path
-// context. Equal contexts share nodes; different exclusions/scopes/repositories
-// must not suppress each other's descendants. Every incoming edge is retained.
+// Version and occurrence selection belong to one source module. Incoming
+// declarations retain their path evidence, while only the nearest/first
+// occurrence contributes a POM expansion to the effective graph.
 type mavenGraphState struct {
-	ctx      context.Context
-	root     *model.DepGraph
-	versions map[string]string
-	forced   map[string]string
-	requests map[string][]mavenRequirement
-	nodes    map[mavenExpansionKey]*model.DepGraph
+	ctx             context.Context
+	root            *model.DepGraph
+	versions        map[string]string
+	forced          map[string]string
+	requests        map[string][]mavenRequirement
+	winners         map[string]*model.DepGraph
+	incoming        []mavenOccurrence
+	selectedParents map[*model.DepGraph]*model.DepGraph
 }
 
 type mavenExpansionKey struct {
@@ -48,16 +50,20 @@ func (g *mavenGraphState) mediate(dep *PomDependency, source *Pom) {
 
 func (g *mavenGraphState) attach(parent *model.DepGraph, source *Pom, dep *PomDependency, declaration string) (*model.DepGraph, bool) {
 	key := mavenContextKey(parent, source, dep)
-	// Path contexts may differ while their artifact identity is the same.
-	// Reject a back edge across contexts before allocating another node.
-	for candidate, node := range g.nodes {
-		if candidate.coordinate == key.coordinate && mavenReaches(node, parent) {
-			model.AddDiagnostic(g.ctx, fmt.Sprintf(cyclicMavenDependency, dep.GAV()))
+	if g.winners == nil {
+		g.winners = map[string]*model.DepGraph{}
+	}
+	if existing := g.winners[dep.Index2()]; existing != nil && dep.Check() {
+		if mavenReaches(existing, parent) {
+			// A reference joining two already selected branches is omitted,
+			// not evidence of an ancestor cycle in either original path.
+			if g.selectedAncestor(existing, parent) {
+				model.AddDiagnostic(g.ctx, fmt.Sprintf(cyclicMavenDependency, dep.GAV()))
+			}
 			return nil, false
 		}
-	}
-	if existing := g.nodes[key]; existing != nil {
 		parent.AppendChild(existing)
+		g.recordOccurrence(parent, existing, dep, key, declaration)
 		return existing, false
 	}
 	sub := &model.DepGraph{Vendor: dep.GroupId, Name: dep.ArtifactId, Version: dep.Version, DeclaredVersion: declaration, Language: model.Lan_Java, PackageType: dep.Type, Classifier: dep.Classifier, Develop: key.development, Direct: parent == g.root, DirectKnown: true}
@@ -71,9 +77,17 @@ func (g *mavenGraphState) attach(parent *model.DepGraph, source *Pom, dep *PomDe
 			sub.VersionSource = model.VersionSourceUnresolved
 		}
 	}
-	g.nodes[key] = sub
+	if g.selectedParents == nil {
+		g.selectedParents = map[*model.DepGraph]*model.DepGraph{}
+	}
+	g.selectedParents[sub] = parent
+	eligible := dep.Version == declaration || strings.ContainsAny(declaration, "[(")
+	if dep.Check() && eligible {
+		g.winners[dep.Index2()] = sub
+	}
 	parent.AppendChild(sub)
-	return sub, true
+	g.recordOccurrence(parent, sub, dep, key, declaration)
+	return sub, eligible
 }
 
 func mavenContextKey(parent *model.DepGraph, source *Pom, dep *PomDependency) mavenExpansionKey {
