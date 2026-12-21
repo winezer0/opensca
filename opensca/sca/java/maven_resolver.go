@@ -6,6 +6,7 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
@@ -22,6 +23,7 @@ type pomResolver struct {
 	ctx         context.Context
 	filesByGAV  map[string]*model.File
 	filesByPath map[string]*model.File
+	models      *mavenModelRequests
 }
 
 func (r pomResolver) resolve(dep PomDependency, repositories ...[]Repository) *Pom {
@@ -81,5 +83,65 @@ func (r pomResolver) load(dep PomDependency, repositories ...[]Repository) *Pom 
 	path := mergeMavenRepositoryPath(repositories...)
 	repos := repositoryConfigs(dep.Version, path)
 	ctx := context.WithValue(r.ctx, mavenRepositoryPathKey{}, path)
-	return mavenOrigin(ctx, dep.GroupId, dep.ArtifactId, dep.Version, repos...)
+	load := func() *Pom { return mavenOrigin(ctx, dep.GroupId, dep.ArtifactId, dep.Version, repos...) }
+	if r.models == nil {
+		return load()
+	}
+	key := mavenCachePath(ctx, dep, repos) + ";" + repositoryPathKey(path)
+	return r.models.load(ctx, key, load)
+}
+
+// mavenModelRequests shares accepted raw models across reactor roots only for
+// identical repository/cache contexts. Every caller owns a clone for inheritance.
+// Failures are not retained; a later resolution can recover. The store is owned
+// by one ParsePoms invocation, including mutable snapshot freshness.
+type mavenModelRequests struct {
+	mu       sync.Mutex
+	accepted map[string]*Pom
+	pending  map[string]*mavenModelRequest
+}
+
+type mavenModelRequest struct {
+	done  chan struct{}
+	model *Pom
+}
+
+func (requests *mavenModelRequests) load(ctx context.Context, key string, fetch func() *Pom) *Pom {
+	if ctx.Err() != nil {
+		return nil
+	}
+	if key == "" {
+		return fetch()
+	}
+	requests.mu.Lock()
+	if accepted := requests.accepted[key]; accepted != nil {
+		requests.mu.Unlock()
+		return cloneMavenModel(accepted)
+	}
+	if pending := requests.pending[key]; pending != nil {
+		requests.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-pending.done:
+			return cloneMavenModel(pending.model)
+		}
+	}
+	if requests.pending == nil {
+		requests.pending = make(map[string]*mavenModelRequest)
+		requests.accepted = make(map[string]*Pom)
+	}
+	pending := &mavenModelRequest{done: make(chan struct{})}
+	requests.pending[key] = pending
+	requests.mu.Unlock()
+	resolved := fetch()
+	requests.mu.Lock()
+	pending.model = cloneMavenModel(resolved)
+	if resolved != nil {
+		requests.accepted[key] = pending.model
+	}
+	delete(requests.pending, key)
+	close(pending.done)
+	requests.mu.Unlock()
+	return cloneMavenModel(resolved)
 }

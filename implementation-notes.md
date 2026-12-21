@@ -300,3 +300,11 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 
 - Live Rider logs exposed negative TLS timing when completion callbacks had no outstanding start. Connection acquisition, DNS and TLS completion now consume only an existing start, including duplicate completion paths; timings do not invent durations from the zero time. Existing retry limits, TLS verification, proxy and repository order are unchanged.
 - A deterministic callback regression covers unmatched completion, a normal pair, and duplicate completion for all three stages. Targeted common tests and static checks are recorded below before merge.
+
+- Timing correction verification: common package tests (34.784s), common vet and diff checks passed.
+
+## 2026-12-21: Reactor-owned Maven request sharing
+
+- Each ParsePoms invocation now owns accepted raw POM models and in-flight requests shared by its reactor roots. Keys retain the existing settings/credential-aware disk-cache identity plus repository-path identity; no repository or authentication boundary is removed. Each consumer receives a cloned model before inheritance and graph mutation. No process-global state or cross-task mutable snapshot reuse is introduced. Failed results are not retained; later resolution can recover. Waiting consumers observe cancellation.
+- Fixed regressions verify eight simultaneous snapshot consumers produce one HTTP request, distinct returned models remain immutable to one another, a new reactor refreshes the snapshot, repository paths remain separate, and failures/cancellation do not poison later accepted models. Java package tests passed (4.067s); final release package selection and vet follow.
+- Live acceptance root causes: the first three-case Go harness exhausted its 25-minute aggregate limit after Gateway CLI/SDK took about 15 minutes; two later Rider replays were interrupted by the session, not completed engine failures. A temporary active settings Profile put explicit Central before Aliyun and generated substantial 429 traffic. One Rider sample recorded 1,919 request timings (459 HTTP 429, 912 HTTP 404, 507 HTTP 200); JBoss response waits exhausted individual 30-second budgets. These are not proof of an engine TLS defect. Preserve all original failure records; do not treat a longer outer timeout alone as acceptance.

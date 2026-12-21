@@ -31,7 +31,7 @@ func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom
 		}
 	}
 
-	resolver := pomResolver{ctx: ctx, filesByGAV: gavMap, filesByPath: PathMap}
+	resolver := pomResolver{ctx: ctx, filesByGAV: gavMap, filesByPath: PathMap, models: &mavenModelRequests{}}
 
 	exclusionMap := map[*Pom]bool{}
 	for _, pom := range exclusion {
