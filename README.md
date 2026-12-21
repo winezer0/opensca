@@ -96,6 +96,8 @@ go build -o opensca.exe .
 
 本地仓库选择顺序：`-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → 合并 settings 的 `localRepository` → `~/.m2/repository`。全局配置来自 Maven 安装目录的 `conf/settings.xml`，用户配置默认 `~/.m2/settings.xml`；用户层优先。`-maven-settings` / `java.settings` 替换用户文件，`-maven-global-settings` / `java.global_settings` 替换全局文件；明确指定的文件无效时报告错误，不静默改用默认文件。离线扫描前需准备父 POM、BOM 和依赖元数据。
 
+Maven 审计会在任务内熔断 DNS 或连接失败的主机，新任务重新探测；HTTP、认证或文档错误不会触发熔断。显式启用 `--maven-audit-public-fallback`、配置 `java.audit_public_fallback` 或 SDK `java.Config.AuditPublicFallback`（默认关闭）后，原有仓库均失败时再尝试阿里云公共仓库、Maven Central 的 release 元数据。这条独立审计路由不受构建镜像替换，也不携带原仓库凭据。原仓库已有有效版本目录（包括空目录）时不回退；离线模式和可变 SNAPSHOT 不增加公网路由，无法解析的私有依赖保留并记录覆盖缺口。
+
 若希望尝试动态 Maven 解析，使用 `--build auto` 或 `--build on`；自定义命令可用 `-maven-command /path/to/mvn`。`-offline` 仅限制引擎内置请求，外部 Maven 沿用自身网络配置。动态路径的 profile 行为见[限制](#迁移说明与限制)。
 
 ### 3. npm 与 pnpm 锁文件【新增 / 修复】
