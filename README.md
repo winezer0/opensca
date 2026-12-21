@@ -48,12 +48,12 @@ Windows 将 ./opensca 换成 .\opensca.exe。
 
 | 生态 | 常见输入 |
 | --- | --- |
-| Java / Maven | pom.xml |
+| Java / Maven | pom.xml、`*.pom` |
 | JVM / Gradle | build.gradle、build.gradle.kts、.groovy 文件 |
-| JavaScript | package.json、package-lock.json、yarn.lock、pnpm-lock.yaml |
+| JavaScript | package.json、package-lock.json（v1/v2/v3）、yarn.lock、pnpm-lock.yaml（v5/v6/v9） |
 | .NET / NuGet | packages.config、*.csproj、*.fsproj、*.vbproj、*.sln、project.assets.json |
-| Go | go.mod（存在时读取 vendor/modules.txt）、go.sum（兜底）、Gopkg.toml、Gopkg.lock |
-| Python | requirements.txt、requirements.in、Pipfile、Pipfile.lock、setup.py |
+| Go | go.mod（存在时读取 vendor/modules.txt）、go.sum / go.work.sum（兜底）、Gopkg.toml、Gopkg.lock |
+| Python | requirements.txt、requirements.in、Pipfile、Pipfile.lock、setup.py（字面量 `install_requires` 项） |
 | PHP | composer.json、composer.lock |
 | Ruby | Gemfile.lock、gems.locked |
 | Rust | Cargo.lock |
@@ -74,7 +74,14 @@ Windows 将 ./opensca 换成 .\opensca.exe。
 ./opensca -path ./existing.cdx.json -input-type sbom -deps-only -out imported.cdx.json
 ~~~
 
-不同生态的锁文件、项目文件和外部工具覆盖范围不同。静态解析不等于完整执行构建；请检查报告诊断，确认清单是否完整。
+清单被识别不代表解析结果等同于完整构建。当前边界如下：
+
+- Maven 静态解析采用环境未知的保守审计策略：不读取审计服务端的 JDK、OS/架构、环境变量或文件状态来决定 Profile。显式配置的 `java.jdk`、`java.properties` 和 Profile 启停仍参与判断；其余环境条件保持未知，保留可能的依赖和默认 Profile，并记录诊断。
+- Gradle 可用时使用外部 Gradle 解析；不可用或失败时回退到静态解析。静态回退只识别有限的字面量依赖写法，不会执行任意 Gradle DSL 或单独解析版本目录。
+- `setup.py` 只读取直接写在 `install_requires` 列表中的字符串项。
+- 当前没有 `pyproject.toml`（包括 Poetry/uv 配置）、`poetry.lock`、`uv.lock` 或 `go.work` 解析器。
+
+服务端使用上述静态审计策略时，设置 <code>-build off</code>；默认的 <code>auto</code> 仍可能调用本机 Maven，外部构建按其运行环境激活 Profile。未知 Profile 保守合并后的属性、版本管理和依赖图不是某个目标环境的构建锁定结果。请检查报告诊断，确认本次扫描的依赖数据是否完整。
 
 ## 常用参数
 

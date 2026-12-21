@@ -13,17 +13,20 @@ Based on OpenSCA, we've built up a global community covering industries of telec
 
 | Language | Package Manager | File |
 | :--:| :--: | :-- |
-| Java | Maven | `pom.xml` |
-| | Gradle | `.gradle`, `.gradle.kts` |
-| JavaScripts | NPM | `package-lock.json`, `package.json`, `yarn.lock` |
+| Java | Maven | `pom.xml`, `*.pom` |
+| | Gradle | `.gradle`, `.gradle.kts`, `.groovy` |
+| JavaScript | npm | `package-lock.json` (v1/v2/v3), `package.json`, `yarn.lock` |
 | JavaScript | pnpm | `pnpm-lock.yaml` (lockfile v5, v6, v9; workspaces supported) |
-| .NET | NuGet | `packages.config`, `project.assets.json`, `.csproj` / `.fsproj` / `.vbproj` / `.sln` (automatic restore) |
+| .NET | NuGet | `packages.config`, `project.assets.json`, `.csproj` / `.fsproj` / `.vbproj` / `.sln` (optional `dotnet restore`) |
+| Go | Go modules / dep | `go.mod`, `vendor/modules.txt`, `go.sum` / `go.work.sum` (fallback), `Gopkg.toml`, `Gopkg.lock` |
 | PHP | Composer | `composer.json`, `composer.lock` |
-| Ruby | gem | `gemfile.lock` |
-| Golang | Go mod | `go.mod`, `go.sum` |
-| Python | Pip | `Pipfile`, `Pipfile.lock`, `setup.py`, `requirements.txt`(pipenv & internet needed), `requirements.in`(pipenv & internet needed) |
+| Ruby | RubyGems | `Gemfile.lock`, `gems.locked` |
+| Python | pip / Pipenv | `requirements.txt`, `requirements.in`, `Pipfile`, `Pipfile.lock`, `setup.py` |
 | Rust | cargo | `Cargo.lock` |
 | Erlang | Rebar | `rebar.lock` |
+| SBOM | CycloneDX / SPDX / SWID / DSDX | Supported JSON, XML, and tag-value inputs |
+
+Recognizing a manifest does not mean the result is equivalent to a full build. The Gradle static fallback recognizes a limited set of literal dependency forms; `setup.py` reads only string entries written directly in `install_requires`. Static Maven auditing does not decide profiles from the server JDK, OS, environment variables, or filesystem. Unknown conditions retain candidates with diagnostics; explicit configuration still applies. Set `-build off` to use this policy on a server. There is currently no parser for `pyproject.toml` (including Poetry/uv configuration), `poetry.lock`, `uv.lock`, or `go.work`. See the repository [README supported-input notes](../README.en.md#supported-inputs) for the remaining static/external-tool boundaries.
 
 # Work Flow
 

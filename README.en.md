@@ -48,12 +48,12 @@ Scan a directory for supported manifests, or point <code>-path</code> to a singl
 
 | Ecosystem | Common inputs |
 | --- | --- |
-| Java / Maven | pom.xml |
+| Java / Maven | pom.xml, *.pom |
 | JVM / Gradle | build.gradle, build.gradle.kts, .groovy files |
-| JavaScript | package.json, package-lock.json, yarn.lock, pnpm-lock.yaml |
+| JavaScript | package.json, package-lock.json (v1/v2/v3), yarn.lock, pnpm-lock.yaml (v5/v6/v9) |
 | .NET / NuGet | packages.config, *.csproj, *.fsproj, *.vbproj, *.sln, project.assets.json |
-| Go | go.mod (uses vendor/modules.txt when present), go.sum (fallback), Gopkg.toml, Gopkg.lock |
-| Python | requirements.txt, requirements.in, Pipfile, Pipfile.lock, setup.py |
+| Go | go.mod (uses vendor/modules.txt when present), go.sum / go.work.sum (fallback), Gopkg.toml, Gopkg.lock |
+| Python | requirements.txt, requirements.in, Pipfile, Pipfile.lock, setup.py (literal `install_requires` entries) |
 | PHP | composer.json, composer.lock |
 | Ruby | Gemfile.lock, gems.locked |
 | Rust | Cargo.lock |
@@ -74,7 +74,14 @@ To import an existing SBOM explicitly:
 ./opensca -path ./existing.cdx.json -input-type sbom -deps-only -out imported.cdx.json
 ~~~
 
-Manifest, lockfile, and external tool coverage differs by ecosystem. Static parsing does not execute the full build; check report diagnostics to assess coverage.
+Recognizing a manifest does not mean the result is equivalent to a full build. Current boundaries:
+
+- Static Maven parsing uses conservative audit semantics: it does not use the audit host JDK, OS/architecture, environment variables, or filesystem to decide profile activation. Explicit java.jdk, java.properties, and profile selections still apply; other environment conditions remain unknown, retaining possible dependencies and default profiles with diagnostics. With `-build auto/on` and Maven available, Maven performs native profile activation.
+- When Gradle is available, OpenSCA uses the external Gradle resolver. If it is unavailable or fails, parsing falls back to a limited set of literal dependency forms; the fallback does not execute arbitrary Gradle DSL or read version catalogs on its own.
+- `setup.py` parsing reads only string entries written directly in the `install_requires` list.
+- There is currently no parser for `pyproject.toml` (including Poetry/uv configuration), `poetry.lock`, `uv.lock`, or `go.work`.
+
+Set <code>-build off</code> to use these static audit semantics on a server. The default <code>auto</code> can still invoke local Maven; external builds activate profiles in their execution environment. Conservatively merged profile properties, dependency management, and graphs do not represent a locked build for any single target environment. Check report diagnostics to assess whether dependency data from a scan is complete.
 
 ## Common options
 

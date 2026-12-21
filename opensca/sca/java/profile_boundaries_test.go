@@ -63,7 +63,8 @@ func TestUnknownProfileConditionDoesNotOverrideKnownFalse(t *testing.T) {
 	activation := Activation{}
 	activation.OS.Version = "unknown"
 	activation.Property.Name = "missing-property-for-profile-test"
-	if pom.matchesActivation(ctx, activation) || len(pom.Issues) != 1 {
+	match, known := pom.profileActivation(ctx, activation)
+	if match || !known || len(pom.Issues) != 1 {
 		t.Fatalf("unknown AND false must remain inactive: %+v", pom.Issues)
 	}
 }

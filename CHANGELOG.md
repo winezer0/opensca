@@ -4,7 +4,8 @@
 
 ## [Unreleased]
 
-自 v3.1.13 发布以来，暂无后续未发布的产品代码变更。
+- Maven 静态 Profile 改用环境未知的保守审计策略，不再根据审计服务端的 JDK、OS、环境变量或文件状态排除依赖；显式配置仍有效，未知条件保留诊断和可能的默认 Profile。
+- 服务端审计使用 `-build off` 应用该策略；外部 Maven 构建仍按其运行环境激活 Profile。
 
 ## [v3.1.13](https://github.com/winezer0/opensca/releases/tag/v3.1.13)
 

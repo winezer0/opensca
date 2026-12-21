@@ -14,7 +14,8 @@ type Config struct {
 	GlobalSettings  string            `json:"global_settings"`
 	Profiles        []string          `json:"profiles"`
 	Properties      map[string]string `json:"properties"`
-	JDK             string            `json:"jdk"`
+	// JDK is the explicit target JDK for static profile activation; empty means unknown.
+	JDK string `json:"jdk"`
 }
 
 type configKey struct{}
@@ -24,12 +25,11 @@ func WithConfig(ctx context.Context, cfg Config) context.Context {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	ctx = context.WithValue(ctx, javaEnvironmentKey{}, &javaEnvironment{probe: probeJavaVersion})
 	return withMavenConfig(ctx, cfg)
 }
 
 // withMavenConfig updates settings-derived configuration in the same task,
-// retaining its environment snapshot. WithConfig starts a new task instead.
+// retaining explicitly configured target inputs.
 func withMavenConfig(ctx context.Context, cfg Config) context.Context {
 	cfg.Profiles = slices.Clone(cfg.Profiles)
 	cfg.Properties = maps.Clone(cfg.Properties)
