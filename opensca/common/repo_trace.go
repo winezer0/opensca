@@ -33,7 +33,9 @@ func (t *repositoryTrace) context(ctx context.Context) context.Context {
 		GotConn: func(info httptrace.GotConnInfo) {
 			t.mu.Lock()
 			defer t.mu.Unlock()
-			t.wait += time.Since(t.getConn)
+			if !t.getConn.IsZero() {
+				t.wait += time.Since(t.getConn)
+			}
 			t.getConn = time.Time{}
 			t.reused = info.Reused
 		},
@@ -41,7 +43,9 @@ func (t *repositoryTrace) context(ctx context.Context) context.Context {
 		DNSDone: func(httptrace.DNSDoneInfo) {
 			t.mu.Lock()
 			defer t.mu.Unlock()
-			t.dns += time.Since(t.dnsStart)
+			if !t.dnsStart.IsZero() {
+				t.dns += time.Since(t.dnsStart)
+			}
 			t.dnsStart = time.Time{}
 		},
 		ConnectStart: func(network, address string) {
@@ -62,7 +66,11 @@ func (t *repositoryTrace) context(ctx context.Context) context.Context {
 		TLSHandshakeDone: func(tls.ConnectionState, error) {
 			t.mu.Lock()
 			defer t.mu.Unlock()
-			t.handshake += time.Since(t.tlsStart)
+			// Transports and redirects can finish a stage without a matching
+			// outstanding start. An absent stage contributes no measurement.
+			if !t.tlsStart.IsZero() {
+				t.handshake += time.Since(t.tlsStart)
+			}
 			t.tlsStart = time.Time{}
 		},
 		WroteRequest: func(httptrace.WroteRequestInfo) { t.mu.Lock(); defer t.mu.Unlock(); t.wrote = time.Now() },

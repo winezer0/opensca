@@ -2,13 +2,51 @@ package common
 
 import (
 	"context"
+	"crypto/tls"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"testing"
 	"time"
 )
+
+func TestRepositoryTraceIgnoresUnmatchedAndDuplicateCompletion(t *testing.T) {
+	for _, stage := range []string{"connection", "dns", "tls"} {
+		t.Run(stage, func(t *testing.T) {
+			trace := newRepositoryTrace()
+			hooks := httptrace.ContextClientTrace(trace.context(context.Background()))
+			var start, done func()
+			var measured *time.Duration
+			switch stage {
+			case "connection":
+				start = func() { hooks.GetConn("fixture") }
+				done = func() { hooks.GotConn(httptrace.GotConnInfo{}) }
+				measured = &trace.wait
+			case "dns":
+				start = func() { hooks.DNSStart(httptrace.DNSStartInfo{}) }
+				done = func() { hooks.DNSDone(httptrace.DNSDoneInfo{}) }
+				measured = &trace.dns
+			case "tls":
+				start = hooks.TLSHandshakeStart
+				done = func() { hooks.TLSHandshakeDone(tls.ConnectionState{}, nil) }
+				measured = &trace.handshake
+			}
+			done()
+			if *measured != 0 {
+				t.Fatalf("unmatched completion produced %s", *measured)
+			}
+			start()
+			done()
+			first := *measured
+			done()
+			if first < 0 || *measured != first {
+				t.Fatalf("duplicate completion changed %s to %s", first, *measured)
+			}
+		})
+	}
+}
 
 func TestRepositoryTLSHandshakeTimeoutIsRetriedOnce(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

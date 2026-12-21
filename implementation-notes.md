@@ -294,3 +294,9 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 - Network snapshot consumption acceptance is tracked separately; no release has been created at this point.
 
 - Final release-workflow package selection passed (including root CLI, UI and context logs); deterministic concurrent RunTask test passed with two parsers overlapping, owned diagnostics and owned callbacks. No full-repository or race run was performed.
+
+
+## 2026-12-21: Repository timing merge correction
+
+- Live Rider logs exposed negative TLS timing when completion callbacks had no outstanding start. Connection acquisition, DNS and TLS completion now consume only an existing start, including duplicate completion paths; timings do not invent durations from the zero time. Existing retry limits, TLS verification, proxy and repository order are unchanged.
+- A deterministic callback regression covers unmatched completion, a normal pair, and duplicate completion for all three stages. Targeted common tests and static checks are recorded below before merge.
