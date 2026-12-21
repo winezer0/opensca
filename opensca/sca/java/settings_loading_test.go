@@ -15,6 +15,9 @@ func preparedSettings(t *testing.T, user, global string, cfg Config) context.Con
 	cfg.GlobalSettings = filepath.Join(base, "global.xml")
 	writePom(t, cfg.Settings, user)
 	writePom(t, cfg.GlobalSettings, global)
+	if cfg.DependencyCache.Directory == "" {
+		cfg.DependencyCache.Directory = t.TempDir()
+	}
 	ctx, err := PrepareSettings(WithConfig(context.Background(), cfg))
 	if err != nil {
 		t.Fatal(err)

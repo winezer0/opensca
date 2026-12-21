@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/cache"
 )
 
 func TestStaticMavenRepositoryFallback(t *testing.T) {
@@ -115,8 +113,8 @@ func TestStaticMavenCancellationStopsRepositoryFallback(t *testing.T) {
 	if pom != nil || ctx.Err() != context.Canceled || fallbackRequests.Load() != 0 {
 		t.Fatalf("canceled lookup: pom=%v context=%v fallback=%d", pom, ctx.Err(), fallbackRequests.Load())
 	}
-	cachePath := cache.Path(ctx, "example", "library", "1", model.Lan_Java)
-	if _, err := os.Stat(cachePath); !os.IsNotExist(err) {
-		t.Fatalf("canceled download wrote metadata cache %s: %v", filepath.Base(cachePath), err)
+	entries, err := filepath.Glob(filepath.Join(cfg.CacheDir, "remote-maven", "v1", "*", "*.json"))
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("cancellation persisted cache entries: %v %v", entries, err)
 	}
 }

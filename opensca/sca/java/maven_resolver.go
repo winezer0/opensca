@@ -87,7 +87,7 @@ func (r pomResolver) load(dep PomDependency, repositories ...[]Repository) *Pom 
 	if r.models == nil {
 		return load()
 	}
-	key := mavenCachePath(ctx, dep, repos) + ";" + repositoryPathKey(path)
+	key := mavenResolutionKey(ctx, dep, repos) + ";" + repositoryPathKey(path)
 	return r.models.load(ctx, key, load)
 }
 

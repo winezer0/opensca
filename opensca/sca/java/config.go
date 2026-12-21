@@ -4,18 +4,21 @@ import (
 	"context"
 	"maps"
 	"slices"
+
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 // Config configures local and external Maven resolution.
 type Config struct {
 	// AuditPublicFallback allows independent public release metadata after native routes fail.
-	AuditPublicFallback bool              `json:"audit_public_fallback"`
-	MavenCommand        string            `json:"maven_command"`
-	LocalRepository     string            `json:"local_repository"`
-	Settings            string            `json:"settings"`
-	GlobalSettings      string            `json:"global_settings"`
-	Profiles            []string          `json:"profiles"`
-	Properties          map[string]string `json:"properties"`
+	DependencyCache     dependencycache.Config `json:"dependency_cache"`
+	AuditPublicFallback bool                   `json:"audit_public_fallback"`
+	MavenCommand        string                 `json:"maven_command"`
+	LocalRepository     string                 `json:"local_repository"`
+	Settings            string                 `json:"settings"`
+	GlobalSettings      string                 `json:"global_settings"`
+	Profiles            []string               `json:"profiles"`
+	Properties          map[string]string      `json:"properties"`
 	// JDK is the explicit target JDK for static profile activation; empty means unknown.
 	JDK string `json:"jdk"`
 }

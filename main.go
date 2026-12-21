@@ -21,6 +21,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 var version = "3.1.11"
@@ -195,6 +196,9 @@ func args() error {
 		return nil
 	})
 	flag.StringVar(&cfg.InputType, "input-type", cfg.InputType, "auto, project, or sbom; auto excludes SBOMs when scanning directories")
+	flag.StringVar(&cfg.Java.DependencyCache.Directory, dependencycache.FlagDirectory, cfg.Java.DependencyCache.Directory, "persistent Maven download cache directory")
+	flag.Int64Var(&cfg.Java.DependencyCache.MaxBytes, dependencycache.FlagMaxBytes, cfg.Java.DependencyCache.MaxBytes, "download cache capacity in bytes; zero selects 5 GiB")
+	flag.BoolVar(&cfg.Java.DependencyCache.Refresh, dependencycache.FlagRefresh, cfg.Java.DependencyCache.Refresh, "refresh persistent Maven download cache")
 	flag.StringVar(&cfg.CacheDir, "cache-dir", cfg.CacheDir, "dependency metadata cache directory")
 	flag.StringVar(&cfg.Java.LocalRepository, "maven-repo", cfg.Java.LocalRepository, "Maven local repository")
 	flag.StringVar(&cfg.Java.Settings, "maven-settings", cfg.Java.Settings, "Maven user settings.xml")

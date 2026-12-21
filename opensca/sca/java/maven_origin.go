@@ -7,16 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"path/filepath"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/cache"
 )
 
 const invalidMavenPOMError = "invalid Maven POM for %s:%s:%s"
-const mavenCacheWriteWarning = "could not cache Maven POM for %s"
 
 func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
 	if origin, ok := ctx.Value(mavenOriginKey{}).(MavenOrigin); ok {
@@ -29,21 +25,7 @@ func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos
 	if p := loadFromM2(ctx, groupId, artifactId, version); p != nil {
 		return p
 	}
-	path := mavenCachePath(ctx, dep, repos)
-	if mavenOffline(ctx) || !isMutableSnapshot(version) {
-		var p *Pom
-		if path != "" {
-			cache.Load(path, func(reader io.Reader) { p = ReadPom(ctx, reader) })
-		}
-		if p != nil && matchesMavenPOM(p, dep) {
-			return p
-		}
-	}
-	if mavenOffline(ctx) {
-		return nil
-	}
 	var accepted *Pom
-	var content []byte
 	ok := DownloadPomFromRepo(ctx, dep, func(reader io.Reader) error {
 		data, err := io.ReadAll(reader)
 		if err != nil {
@@ -53,33 +35,34 @@ func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos
 		if !matchesMavenPOM(p, dep) {
 			return fmt.Errorf(invalidMavenPOMError, groupId, artifactId, version)
 		}
-		accepted, content = p, data
+		accepted = p
 		return nil
 	}, repos...)
 	if !ok || ctx.Err() != nil {
 		return nil
 	}
-	if path != "" && !cache.Save(path, bytes.NewReader(content)) {
-		logs.From(ctx).Warnf(mavenCacheWriteWarning, dep.GAV())
-	}
 	return accepted
 }
 
-func mavenCachePath(ctx context.Context, dep PomDependency, repositories []common.RepoConfig) string {
-	path := cache.Path(ctx, dep.GroupId, dep.ArtifactId, dep.Version, model.Lan_Java)
-	if state := settingsState(ctx); state != nil {
-		identity := struct {
-			Repositories []common.RepoConfig
-			Settings     mavenSettings
-		}{effectiveMavenRepositories(ctx, dep, repositories), state.model}
-		data, err := json.Marshal(identity)
-		if err != nil {
-			model.AddDiagnostic(ctx, "cannot encode Maven repository cache context")
-			return ""
-		}
-		path = filepath.Join(filepath.Dir(path), fmt.Sprintf("%x", sha256.Sum256(data)), filepath.Base(path))
+// mavenResolutionKey identifies task-local parsed-model sharing, not disk storage.
+func mavenResolutionKey(ctx context.Context, dep PomDependency, repositories []common.RepoConfig) string {
+	data, err := json.Marshal(struct {
+		GAV          string
+		Repositories []common.RepoConfig
+		Settings     mavenSettings
+		Config       Config
+	}{dep.GAV(), effectiveMavenRepositories(ctx, dep, repositories), settingsModel(ctx), ConfigFrom(ctx)})
+	if err != nil {
+		model.AddDiagnostic(ctx, "cannot encode Maven repository resolution context")
+		return ""
 	}
-	return path
+	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+func settingsModel(ctx context.Context) mavenSettings {
+	if state := settingsState(ctx); state != nil {
+		return state.model
+	}
+	return mavenSettings{}
 }
 
 func matchesMavenPOM(p *Pom, dep PomDependency) bool {

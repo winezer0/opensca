@@ -46,10 +46,10 @@ func TestMavenResolverSharesAcceptedModelsWithinReactor(t *testing.T) {
 	if calls.Load() != 1 || resolver.resolve(dep).ArtifactId != "library" {
 		t.Fatalf("accepted model fetched %d times or shared mutable state", calls.Load())
 	}
-	// A new reactor refreshes mutable snapshots instead of inheriting task state.
+	// A new reactor owns parsed models but may reuse a still-fresh raw snapshot.
 	other := pomResolver{ctx: ctx, models: &mavenModelRequests{}}
-	if other.resolve(dep) == nil || calls.Load() != 2 {
-		t.Fatalf("new reactor did not refresh: requests=%d", calls.Load())
+	if other.resolve(dep) == nil || calls.Load() != 1 {
+		t.Fatalf("new reactor did not reuse fresh shared metadata: requests=%d", calls.Load())
 	}
 }
 

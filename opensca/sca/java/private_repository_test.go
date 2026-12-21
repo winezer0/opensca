@@ -3,6 +3,7 @@ package java
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -14,7 +15,6 @@ import (
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/cache"
 )
 
 const privateLibraryPOM = `<project><parent><groupId>fixture</groupId><artifactId>private-parent</artifactId><version>1</version><relativePath/></parent><artifactId>library</artifactId><version>1</version><dependencies><dependency><groupId>fixture</groupId><artifactId>leaf</artifactId><version>${leaf.version}</version></dependency></dependencies></project>`
@@ -70,7 +70,10 @@ func TestPrivateRepositoryPathSurvivesPOMSources(t *testing.T) {
 			}
 			ctx, diagnostics := model.WithDiagnostics(javaContext(t, cfg))
 			if source == "engine cache" {
-				writePom(t, cache.Path(ctx, "fixture", "library", "1", model.Lan_Java), privateLibraryPOM)
+				if !DownloadPomFromRepo(ctx, PomDependency{GroupId: "fixture", ArtifactId: "library", Version: "1"}, func(r io.Reader) error { _, err := io.ReadAll(r); return err }, common.RepoConfig{Url: private.URL}) {
+					t.Fatal("prime shared cache")
+				}
+				privateRequests.Store(0)
 			}
 			if source == "local Maven repository" {
 				writePom(t, filepath.Join(cfg.Java.LocalRepository, "fixture", "library", "1", "library-1.pom"), privateLibraryPOM)

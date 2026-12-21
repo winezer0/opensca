@@ -106,7 +106,7 @@ func TestSettingsCacheContextSeparatesCredentials(t *testing.T) {
 	first := preparedSettings(t, `<settings><servers><server><id>private</id><password>one</password></server></servers></settings>`, `<settings/>`, Config{})
 	second := preparedSettings(t, `<settings><servers><server><id>private</id><password>two</password></server></servers></settings>`, `<settings/>`, Config{})
 	dep := PomDependency{GroupId: "g", ArtifactId: "a", Version: "1"}
-	if mavenCachePath(first, dep, nil) == mavenCachePath(second, dep, nil) {
+	if mavenResolutionKey(first, dep, nil) == mavenResolutionKey(second, dep, nil) {
 		t.Fatal("credential contexts share cache")
 	}
 }

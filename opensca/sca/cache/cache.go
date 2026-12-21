@@ -50,8 +50,6 @@ func Path(ctx context.Context, vendor, name, version string, language model.Lang
 	}
 	var path string
 	switch language {
-	case model.Lan_Java:
-		path = filepath.Join(base, "maven", vendor, name, version, fmt.Sprintf("%s-%s.pom", name, version))
 	case model.Lan_JavaScript:
 		path = filepath.Join(base, "npm", fmt.Sprintf("%s.json", name))
 	case model.Lan_Php:

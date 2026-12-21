@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 type auditTestTransport func(*http.Request) (*http.Response, error)
@@ -117,4 +119,15 @@ func TestRepositoryNetworkReconfigurationAndFailureKinds(t *testing.T) {
 		t.Fatalf("cancellation poisoned active task: %v", err)
 	}
 	response.Body.Close()
+}
+
+func TestRepositoryCacheReconfigurationDoesNotWrapItself(t *testing.T) {
+	n := &repositoryNetwork{hosts: map[string]*repositoryHost{}}
+	base := n.transport(http.DefaultTransport)
+	cached := dependencycache.New(base, dependencycache.Config{Directory: t.TempDir()})
+	again := n.transport(cached)
+	actual, ok := again.(repositoryTransport)
+	if !ok || actual.network != n || actual.base != http.DefaultTransport {
+		t.Fatalf("reconfiguration nested transport: %#v", again)
+	}
 }

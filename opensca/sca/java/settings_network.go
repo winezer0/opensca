@@ -6,11 +6,14 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v3/opensca/sca/cache"
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 const (
@@ -104,6 +107,16 @@ func mavenRepositoryClient(ctx context.Context) *http.Client {
 	if state := settingsState(ctx); state != nil && state.network != nil {
 		client.Transport = state.network.transport(base.Transport)
 	}
+	cacheConfig := ConfigFrom(ctx).DependencyCache
+	if cacheConfig.Directory == "" {
+		base := common.Execution(ctx).CacheDir
+		if base == "" {
+			base = cache.DefaultDirectory()
+		}
+		cacheConfig.Directory = filepath.Join(base, "remote-maven")
+	}
+	cacheConfig.Offline = mavenOffline(ctx)
+	client.Transport = dependencycache.New(client.Transport, cacheConfig)
 	previous := base.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
 		if len(via) > 0 && via[0].Header.Get("Authorization") != "" {

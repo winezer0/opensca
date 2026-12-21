@@ -20,7 +20,7 @@ func DownloadPomFromRepo(ctx context.Context, dep PomDependency, consume func(io
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if consume == nil || !validMavenCoordinates(dep) || mavenOffline(ctx) {
+	if consume == nil || !validMavenCoordinates(dep) {
 		return false
 	}
 	repos = effectiveMavenRepositories(ctx, dep, repos)

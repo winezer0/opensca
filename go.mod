@@ -59,3 +59,5 @@ require (
 	modernc.org/memory v1.7.2 // indirect
 	modernc.org/sqlite v1.27.0 // indirect
 )
+
+require github.com/winezer0/tanspec/dependencycache v0.0.0

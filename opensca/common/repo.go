@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/tanspec/dependencycache"
 )
 
 type RepoConfig struct {
@@ -98,6 +99,9 @@ func requestRepository(ctx context.Context, client *http.Client, route string, c
 	if err != nil {
 		result.err, result.retry = err, retryableRepositoryError(err)
 		return result
+	}
+	if outcome := response.Header.Get(dependencycache.OutcomeHeader); outcome != "" {
+		logs.From(ctx).Debugf(dependencycache.OutcomeLog, repositoryEndpoint(repo.Url, route), outcome)
 	}
 	result.status = response.StatusCode
 	if response.StatusCode != http.StatusOK {
