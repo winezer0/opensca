@@ -24,5 +24,15 @@ func Project(root *model.DepGraph, excludeDev bool) *model.DepGraph {
 			copies[node].AppendChild(copies[child])
 		}
 	}
+	for original, copy := range copies {
+		copy.Declarations = nil
+		for _, declaration := range original.Declarations {
+			if target := copies[declaration.Target]; target != nil {
+				declaration.Target = target
+				declaration.Exclusions = append([]string(nil), declaration.Exclusions...)
+				copy.Declarations = append(copy.Declarations, declaration)
+			}
+		}
+	}
 	return copies[root]
 }

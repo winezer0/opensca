@@ -11,10 +11,12 @@ import (
 	"github.com/winezer0/opensca/v3/cmd/config"
 	"github.com/winezer0/opensca/v3/cmd/detail"
 	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
 type Report struct {
-	TaskInfo TaskInfo `json:"task_info" xml:"task_info"`
+	NativeGraphs []*model.DepGraph `json:"-" xml:"-"`
+	TaskInfo     TaskInfo          `json:"task_info" xml:"task_info"`
 	*detail.DepDetailGraph
 }
 
@@ -43,7 +45,9 @@ func Save(report Report, output string) error {
 		case ".html":
 			Html(genReport(report), out)
 		case ".json":
-			if strings.HasSuffix(out, ".spdx.json") {
+			if strings.HasSuffix(out, inventorySuffix) {
+				saveErr = errors.Join(saveErr, InventoryJSON(report, out))
+			} else if strings.HasSuffix(out, ".spdx.json") {
 				SpdxJson(report, out)
 			} else if strings.HasSuffix(out, ".dsdx.json") {
 				DsdxJson(report, out)

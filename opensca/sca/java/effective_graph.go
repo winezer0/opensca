@@ -52,6 +52,19 @@ func (g *mavenGraphState) finalizeOccurrences() {
 		effective = append(effective, edge)
 	}
 	g.incoming = effective
+	for node := range nodes {
+		node.Declarations = nil
+	}
+	for _, edge := range effective {
+		optional := edge.dependency.Optional
+		declaration := model.DependencyDeclaration{Target: edge.target, Version: edge.declaration, Scope: edge.dependency.declaredScope, Optional: &optional}
+		for _, excluded := range edge.dependency.Exclusions {
+			if excluded != nil {
+				declaration.Exclusions = append(declaration.Exclusions, excluded.GroupId+":"+excluded.ArtifactId)
+			}
+		}
+		edge.parent.Declarations = append(edge.parent.Declarations, declaration)
+	}
 }
 
 // A direct declaration fixes scope. Otherwise Maven chooses the widest scope

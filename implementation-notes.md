@@ -474,3 +474,11 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 ## Shared cache formal release (2026-12-21)
 
 - Pin published scago v0.1.0; its Windows/Linux CI passes at minimum Go 1.24 and stable. Shared cache keeps release POM for 30 days, mutable POM/metadata for 1 hour, and 404 for 12 hours / 5 minutes. No local module replacement is required. Scoped native tests/vet pass with GOWORK=off before release.
+## 2026-12-22: Common inventory candidate
+
+- Baseline `bf37e3b6d74bdf4f8001c95874e0c8bef9440d2d`, isolated `feat/unified-inventory`. scago owns neutral identity/evidence/standard conversion; neither project imports TanSpec. Ecosystem parsers remain native.
+- `TaskResult.Inventory` and CLI `--format scago-inventory-json` consume original graphs before report flattening. CLI emits `.inventory.json`. Kept independent occurrences, modules, shared edges, missing-PURL facts and diagnostics. No `tanspec:*` intermediate properties are generated.
+- Native graphs expose actual input path separately from rendered dependency labels, per-parent Maven scope/optional/exclusion declarations, existing Go replacement directives and NuGet framework/restore-target context. npm v2/v3 lock declarations retain optionality separately from development. Selection/override algorithms are not rewritten or invented when evidence is unavailable.
+- Fixed a conversion error found during review: clearing generic declarations by package identity also erased another occurrence without native per-parent metadata. Clearance now targets only the native occurrence; a mixed graph regression covers this with qualified/framework identities and reference validation.
+- Scoped tests pass for inventory, formatter, task, endpoint, Java, Go, JavaScript and NuGet; scoped vet passes. New inventory coverage 83.5%, JavaScript 77.6%. No full suite or race run is claimed.
+- Consumer builds use the coordinated local Go workspace until scago and the engine candidate are published/pinned. Fresh native CLI builds and TanSpec four-adapter regressions pass; the executable needs no running platform service. No published version, production binary replacement, main merge or local-path replace is included.

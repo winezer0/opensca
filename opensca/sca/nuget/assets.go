@@ -143,7 +143,7 @@ func appendAssetsTarget(root *model.DepGraph, doc *assetsDocument, target, sourc
 			return fmt.Errorf("invalid resolved identity %q", key)
 		}
 		n := &model.DepGraph{Name: name, Version: version, Project: pkg.Type == "project", Language: model.Lan_DotNet,
-			Path: source + "/" + target + "/" + key}
+			Path: source + "/" + target + "/" + key, SourcePath: source, Context: map[string]string{"target_framework": frameworkKey(strings.SplitN(target, "/", 2)[0]), "restore_target": target}}
 		lower := strings.ToLower(name)
 		if byName[lower] != nil {
 			return fmt.Errorf("ambiguous resolved package %q", name)

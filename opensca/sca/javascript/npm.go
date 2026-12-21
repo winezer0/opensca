@@ -382,22 +382,22 @@ func ParsePackageJsonWithLockV3(pkgjson *PackageJson, pkglock *PackageLock) *mod
 			return false
 		}
 
-		for name := range njs.js.Dependencies {
-			n.AppendChild(findDep(name, njs.path))
+		for name, version := range njs.js.Dependencies {
+			appendNpmDeclaration(n, findDep(name, njs.path), version, npmDependencies, false)
 		}
 
-		for name := range njs.js.PeerDependencies {
-			n.AppendChild(findDep(name, njs.path))
+		for name, version := range njs.js.PeerDependencies {
+			appendNpmDeclaration(n, findDep(name, njs.path), version, npmPeerDependencies, njs.js.PeerDependenciesMeta[name].Optional)
 		}
 
-		for name := range njs.js.OptionalDependencies {
-			n.AppendChild(findDep(name, njs.path))
+		for name, version := range njs.js.OptionalDependencies {
+			appendNpmDeclaration(n, findDep(name, njs.path), version, npmOptionalDependencies, true)
 		}
 
-		for name := range njs.js.DevDependencies {
+		for name, version := range njs.js.DevDependencies {
 			dep := findDep(name, njs.path)
 			if dep != nil {
-				n.AppendChild(dep)
+				appendNpmDeclaration(n, dep, version, npmDevDependencies, false)
 			}
 		}
 

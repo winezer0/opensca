@@ -302,7 +302,7 @@ func taskReport(r opensca.TaskResult) format.Report {
 
 	logs.Info("prepare report")
 
-	report := format.Report{}
+	report := format.Report{NativeGraphs: r.Deps}
 	report.TaskInfo.ToolVersion = version
 	report.TaskInfo.AppName = appName
 	report.TaskInfo.Size = r.Size

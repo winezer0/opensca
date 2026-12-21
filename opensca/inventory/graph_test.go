@@ -1,0 +1,89 @@
+package inventory
+
+import (
+	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/sbom"
+	"testing"
+)
+
+func TestIndependentModulePathsAndLimits(t *testing.T) {
+	first := &model.DepGraph{PackageURL: "pkg:maven/fixture/first@1", Name: "first", Project: true, Path: "first/pom.xml"}
+	second := &model.DepGraph{PackageURL: "pkg:maven/fixture/second@1", Name: "second", Project: true, Path: "second/pom.xml"}
+	left := &model.DepGraph{PackageURL: "pkg:maven/fixture/library@1?classifier=tests", Name: "library", Version: "1", DeclaredVersion: "[1,2)", Develop: true, Direct: true, Path: "first/pom.xml"}
+	right := *left
+	right.Path = "second/pom.xml"
+	first.AppendChild(left)
+	second.AppendChild(&right)
+	doc, err := FromGraphs([]*model.DepGraph{first, second}, inventory.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Components) != 1 || len(doc.ProjectComponents) != 2 || len(doc.Nodes) != 4 || len(doc.Relations) != 2 {
+		t.Fatalf("graph counts: components=%d roots=%d nodes=%d relations=%d", len(doc.Components), len(doc.ProjectComponents), len(doc.Nodes), len(doc.Relations))
+	}
+	if len(doc.Components[0].Declarations) != 2 || !inventory.DevelopmentOnly(doc.Components[0]) {
+		t.Fatalf("declarations=%+v", doc.Components[0].Declarations)
+	}
+	if err := inventory.ValidateReferences(doc); err != nil {
+		t.Fatal(err)
+	}
+	data, err := inventory.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = inventory.Unmarshal(data); err != nil {
+		t.Fatal(err)
+	}
+	standard, err := sbom.MarshalCycloneDX(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imported, err := sbom.Parse(standard, "", "", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(imported.Document.Relations) != 2 || len(imported.Document.Nodes) != 4 {
+		t.Fatal("standard graph collapsed module paths")
+	}
+	if _, err := FromGraphs([]*model.DepGraph{first, second}, inventory.Limits{Nodes: 3}); err == nil {
+		t.Fatal("node budget ignored")
+	}
+}
+
+func TestNativeDeclarationsKeepOtherOccurrencesAndFrameworkContexts(t *testing.T) {
+	optional := true
+	first := &model.DepGraph{Name: "first", Project: true, SourcePath: "first/pom.xml"}
+	second := &model.DepGraph{Name: "second", Project: true, SourcePath: "second/pom.xml"}
+	left := &model.DepGraph{Name: "library", PackageURL: "pkg:maven/a/library@2", Version: "2"}
+	right := &model.DepGraph{Name: "library", PackageURL: left.PackageURL, Version: "2", DeclaredVersion: "[1,3)"}
+	first.AppendChild(left)
+	second.AppendChild(right)
+	first.Declarations = []model.DependencyDeclaration{{Target: left, Version: "1", Scope: "compile", Optional: &optional, Exclusions: []string{"a:excluded"}}}
+	doc, err := FromGraphs([]*model.DepGraph{first, second}, inventory.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Components) != 1 || len(doc.Components[0].Declarations) != 2 || len(doc.Decisions) != 1 {
+		t.Fatalf("lost independent syntax: %+v", doc)
+	}
+	found := false
+	for _, declaration := range doc.Components[0].Declarations {
+		if declaration.Version == "1" {
+			found = declaration.Optional != nil && *declaration.Optional && len(declaration.Exclusions) == 1 && declaration.DeclaredScope == "compile"
+		}
+	}
+	if !found {
+		t.Fatal("optional/exclusion evidence missing")
+	}
+	if err := inventory.ValidateReferences(doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, framework := range []string{"net6.0", "net8.0"} {
+		first.AppendChild(&model.DepGraph{Name: "json", Version: "1", PackageURL: "pkg:nuget/json@1", Context: map[string]string{"target_framework": framework}})
+	}
+	doc, err = FromGraphs([]*model.DepGraph{first}, inventory.Limits{})
+	if err != nil || len(doc.Components) != 3 {
+		t.Fatalf("framework identity collapsed: components=%+v err=%v", doc.Components, err)
+	}
+}

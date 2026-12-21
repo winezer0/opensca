@@ -11,6 +11,7 @@ import (
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/inventory"
 )
 
 // GomodModuleName 读取 go.mod 的 module 声明。
@@ -89,6 +90,7 @@ func ParseGomod(file *model.File) *model.DepGraph {
 			return
 		}
 		right := strings.Fields(strings.TrimSpace(line[i+2:]))
+		root.Decisions = append(root.Decisions, inventory.Decision{Kind: inventory.DecisionReplacement, Original: strings.Join(old, " "), Effective: strings.Join(right, " "), Context: map[string]string{"module": file.Relpath()}})
 		if len(right) < 2 {
 			// `=> ./local`：源码换成本地目录，模块路径与版本都不变。
 			// 原来的代码在这里把 deps 删了又不补回去，等于让这个组件消失。

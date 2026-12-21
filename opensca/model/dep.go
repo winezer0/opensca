@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -20,6 +21,14 @@ const VersionSourceGradleBOM = "gradle_bom_declaration"
 
 // DepGraph 依赖关系图
 type DepGraph struct {
+	Context   map[string]string
+	Decisions []inventory.Decision
+
+	// Declarations retain dependency syntax on its original parent edge.
+	Declarations []DependencyDeclaration
+
+	// SourcePath preserves the input location before Build appends graph labels.
+	SourcePath string
 	// DeclaredVersion preserves manifest syntax until endpoint selection.
 	DeclaredVersion string
 	// VersionSource records version evidence, including static BOM declarations;
@@ -200,6 +209,14 @@ func (dep *DepGraph) Flush() {
 func (dep *DepGraph) Build(deep bool, lan Language) {
 	dep.Flush()
 	dep.ForEach(deep, false, false, func(p, n *DepGraph) bool {
+		// Preserve source evidence separately from the constructed dependency path.
+		if n.SourcePath == "" {
+			if n.Path != "" {
+				n.SourcePath = n.Path
+			} else if p != nil {
+				n.SourcePath = p.SourcePath
+			}
+		}
 		// 补全路径
 		if p != nil && n.Path == "" {
 			n.Path = p.Path
@@ -387,4 +404,13 @@ func (s *DepGraphMap) LoadOrStore(words ...string) *DepGraph {
 		s.m[key] = dep
 	}
 	return dep
+}
+
+// DependencyDeclaration preserves native per-edge evidence before winner nodes are shared.
+type DependencyDeclaration struct {
+	Target     *DepGraph
+	Version    string
+	Scope      string
+	Optional   *bool
+	Exclusions []string
 }
