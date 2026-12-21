@@ -6,10 +6,10 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
-	"regexp"
-	"strings"
+	"path/filepath"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/logs"
@@ -18,89 +18,66 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
 )
 
-// ParseGradle 解析gradle脚本
+// ParseGradle extracts a bounded inventory without executing Gradle.
+// Maven metadata expansion is approximate and always carries a diagnostic.
 func ParseGradle(ctx context.Context, files []*model.File) []*model.DepGraph {
-
-	v := Variable{}
-	gradle := []*model.File{}
-	for _, f := range files {
-		if filter.GroovyGradle(f.Relpath()) {
-			v.Scan(f)
-			gradle = append(gradle, f)
-		}
+	if ctx == nil {
+		ctx = context.Background()
 	}
-
+	inputs := gradleInputs{}
+	var readIssues []string
+	for _, f := range files {
+		name := filepath.ToSlash(f.Relpath())
+		data, err := os.ReadFile(f.Abspath())
+		if err != nil {
+			readIssues = append(readIssues, staticGradleIssue(name, 1, gradleReadIssue))
+		}
+		inputs[name] = string(data)
+	}
 	var roots []*model.DepGraph
-
-	for _, f := range gradle {
-
-		_dep := model.NewDepGraphMap(nil, func(s ...string) *model.DepGraph {
-			return &model.DepGraph{
-				Vendor:  s[0],
-				Name:    s[1],
-				Version: s[2],
-				Develop: s[3] == "dev",
-			}
-		}).LoadOrStore
-
-		root := &model.DepGraph{Path: f.Relpath()}
-
-		f.ReadLineNoComment(model.CTypeComment, func(line string) {
-
-			line = v.Replace(line)
-
-			for _, re := range regexs {
-				match := re.FindStringSubmatch(line)
-				if len(match) < 4 {
-					continue
-				}
-
-				vendor := match[1]
-				name := match[2]
-				version := match[3]
-				index := strings.Index(version, "@")
-				if index != -1 {
-					version = version[:index]
-				}
-
-				if version == "" || strings.Contains(version, "$") {
-					continue
-				}
-
-				dev := ""
-				if strings.Contains(strings.ToLower(line), "testimplementation") {
-					dev = "dev"
-				}
-
-				root.AppendChild(_dep(vendor, name, version, dev))
-			}
-
-		})
-
+	for _, f := range files {
+		if !filter.GroovyGradle(f.Relpath()) {
+			continue
+		}
+		name := filepath.ToSlash(f.Relpath())
+		parser := &gradleStatic{path: name, variables: gradleVariables{}}
+		inputs.configure(parser)
+		parser.parse(inputs[name])
+		root := &model.DepGraph{Path: f.Relpath(), Language: model.Lan_Java, Issues: append(parser.issues, readIssues...)}
+		for _, declaration := range parser.declarations {
+			expandGradleDeclaration(ctx, f, root, declaration)
+		}
+		if len(parser.declarations) > 0 {
+			root.Issues = append(root.Issues, staticGradleIssue(name, 1, gradleMetadataIssue))
+		}
 		roots = append(roots, root)
 	}
-
-	// 借助java模块解析间接依赖
-	for i, root := range roots {
-		virPom := &java.Pom{File: model.NewFile(root.Path, root.Path)}
-		for _, dep := range root.Children {
-			virPom.Dependencies = append(virPom.Dependencies, &java.PomDependency{GroupId: dep.Vendor, ArtifactId: dep.Name, Version: dep.Version})
-		}
-		java.ParsePoms(ctx, []*java.Pom{virPom}, nil, func(pom *java.Pom, pomResult *model.DepGraph) {
-			roots[i] = pomResult
-		})
-	}
-
 	return roots
 }
 
-// TODO: 优化gradle解析
-// 依赖冲突 https://docs.gradle.org/current/userguide/dependency_management.html
-// 依赖定义 https://docs.gradle.org/current/userguide/dependency_downgrade_and_exclude.html#sec:enforcing_dependency_version
-var regexs = []*regexp.Regexp{
-	regexp.MustCompile(`group: ?['"]([a-zA-Z]+[^\s"']+)['"], ?name: ?['"]([a-zA-Z]+[^\s"']+)['"], ?version: ?['"]([^\s"']+)['"]`),
-	regexp.MustCompile(`group: ?['"]([a-zA-Z]+[^\s"']+)['"], ?module: ?['"]([a-zA-Z]+[^\s"']+)['"], ?version: ?['"]([^\s"']+)['"]`),
-	regexp.MustCompile(`['"]([a-zA-Z]+[^\s:'"]+):([a-zA-Z]+[^\s:'"]+):([^\s:'"]+)['"]`),
+func staticGradleIssue(filename string, line int, reason string) string {
+	return fmt.Sprintf(gradleIssue, filename, line, reason)
+}
+
+// Separate expansion contexts preserve Gradle versions and development flags
+// across configurations instead of applying Maven mediation between them.
+func expandGradleDeclaration(ctx context.Context, file *model.File, root *model.DepGraph, d gradleDeclaration) {
+	dependency := &java.PomDependency{GroupId: d.group, ArtifactId: d.name, Version: d.version, Classifier: d.classifier, Type: d.packaging, Start: d.line, End: d.line}
+	pom := &java.Pom{File: file, Dependencies: []*java.PomDependency{dependency}}
+	java.ParsePoms(ctx, []*java.Pom{pom}, nil, func(_ *java.Pom, expanded *model.DepGraph) {
+		root.Issues = append(root.Issues, expanded.Issues...)
+		children := append([]*model.DepGraph(nil), expanded.Children...)
+		for _, child := range children {
+			expanded.RemoveChild(child)
+			child.Path = file.Relpath()
+			child.DeclaredVersion = d.version
+			// Development is Gradle declaration evidence, not a Maven scope.
+			if d.development {
+				child.ForEachNode(func(_, n *model.DepGraph) bool { n.Develop = true; return true })
+			}
+			root.AppendChild(child)
+		}
+	})
 }
 
 //go:embed opensca.gradle

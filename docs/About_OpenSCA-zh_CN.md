@@ -32,7 +32,7 @@ OpenSCA 是 SCA 技术原理的开源实现。作为[悬镜安全](https://www.x
 | Erlang | Rebar | `rebar.lock` |
 | SBOM | CycloneDX / SPDX / SWID / DSDX | 支持的 JSON、XML、tag-value 等输入格式 |
 
-清单识别不代表完整构建解析：Gradle 静态回退只识别有限的字面量依赖写法；`setup.py` 只读取直接写在 `install_requires` 列表中的字符串项。Maven 静态审计不以服务端 JDK、OS、环境变量或文件状态决定 Profile；环境未知时保守纳入并记录诊断，显式配置仍有效。服务端使用该策略需设置 `-build off`。当前未实现 `pyproject.toml`（含 Poetry/uv 配置）、`poetry.lock`、`uv.lock` 和 `go.work` 解析。其余静态/外部工具边界见仓库 [README 支持范围](../README.md#支持的输入)。
+清单识别不代表完整构建解析：Gradle 静态回退支持依赖块中的常见字面量声明、多行命名参数、局部字面量变量、项目属性和常规版本目录库别名；未解析声明会输出诊断，Maven 元数据扩展不等同于 Gradle 变体和冲突解析。`setup.py` 只读取直接写在 `install_requires` 列表中的字符串项。Maven 静态审计不以服务端 JDK、OS、环境变量或文件状态决定 Profile；环境未知时保守纳入并记录诊断，显式配置仍有效。服务端使用该策略需设置 `-build off`。当前未实现 `pyproject.toml`（含 Poetry/uv 配置）、`poetry.lock`、`uv.lock` 和 `go.work` 解析。其余静态/外部工具边界见仓库 [README 支持范围](../README.md#支持的输入)。
 
 # 检测流程
 

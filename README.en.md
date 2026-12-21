@@ -77,7 +77,7 @@ To import an existing SBOM explicitly:
 Recognizing a manifest does not mean the result is equivalent to a full build. Current boundaries:
 
 - Static Maven parsing uses conservative audit semantics: it does not use the audit host JDK, OS/architecture, environment variables, or filesystem to decide profile activation. Explicit java.jdk, java.properties, and profile selections still apply; other environment conditions remain unknown, retaining possible dependencies and default profiles with diagnostics. With `-build auto/on` and Maven available, Maven performs native profile activation.
-- When Gradle is available, OpenSCA uses the external Gradle resolver. If it is unavailable or fails, parsing falls back to a limited set of literal dependency forms; the fallback does not execute arbitrary Gradle DSL or read version catalogs on its own.
+- External Gradle resolution requires `-build on`. The static fallback recognizes common configurations inside `dependencies` blocks, literal coordinates, multiline named arguments, file-local literal variables, project `gradle.properties`, and conventional `gradle/libs.versions.toml` library aliases. Direct/development flags survive metadata expansion. Unresolved expressions, dynamic versions and unsupported declarations produce diagnostics. Maven metadata expansion is approximate, without Gradle variant, constraint or conflict resolution; arbitrary DSL and server Gradle user configuration are not evaluated.
 - `setup.py` parsing reads only string entries written directly in the `install_requires` list.
 - There is currently no parser for `pyproject.toml` (including Poetry/uv configuration), `poetry.lock`, `uv.lock`, or `go.work`.
 

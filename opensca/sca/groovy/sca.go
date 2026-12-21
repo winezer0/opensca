@@ -2,6 +2,7 @@ package groovy
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
@@ -14,14 +15,22 @@ func (sca Sca) Language() model.Language {
 }
 
 func (sca Sca) Filter(relpath string) bool {
-	return filter.GroovyGradle(relpath) || filter.GroovyFile(relpath)
+	name := filepath.Base(relpath)
+	return filter.GroovyGradle(relpath) || filter.GroovyFile(relpath) || name == gradleProperties || name == gradleCatalog
 }
 
 func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File, call model.ResCallback) {
 
-	roots := GradleTree(ctx, parent)
-	if len(roots) == 0 {
-		roots = ParseGradle(ctx, files)
+	var roots []*model.DepGraph
+	for _, f := range files {
+		if !filter.GroovyGradle(f.Relpath()) {
+			continue
+		}
+		roots = GradleTree(ctx, parent)
+		if len(roots) == 0 {
+			roots = ParseGradle(ctx, files)
+		}
+		break
 	}
 	if len(roots) > 0 {
 		call(parent, roots...)

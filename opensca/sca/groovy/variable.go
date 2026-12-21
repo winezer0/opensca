@@ -1,97 +1,82 @@
 package groovy
 
 import (
-	"fmt"
-	"io"
 	"regexp"
 	"strings"
-
-	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
-// groovy 变量表
-type Variable map[string]string
+type gradleVariables map[string][]gradleToken
 
-var (
-	refReg = regexp.MustCompile(`((\w+)\[['"](\w+)['"]\])|(\$\{?[^{}"']*\}?)`)
-)
+var gradleInterpolation = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_.]*)\}|\$([A-Za-z_][A-Za-z0-9_.]*)`)
 
-// Replace 使用当前变量表中的变量替换文本中的变量值
-func (v Variable) Replace(text string) string {
+const gradleExpressionLimit = 64
+const gradleValueLimit = 1 << 20
 
-	if text == "" {
-		return text
-	}
-
-	for exist := map[string]bool{}; !exist[text]; {
-		exist[text] = true
-		check := func(k, v string) bool {
-			return len(v) > 0 && !strings.Contains(v, k)
-		}
-		text = refReg.ReplaceAllStringFunc(text, func(s string) string {
-			if strings.HasPrefix(s, "$") {
-				k := strings.Trim(s[1:], "{}")
-				if value, ok := v[k]; ok {
-					if check(s, value) {
-						s = value
-					}
-				}
-			} else {
-				l := strings.Index(s, "[")
-				if l > 0 {
-					if value, ok := v[fmt.Sprintf("%s.%s", s[:l], s[l+2:len(s)-2])]; ok {
-						if check(s, value) {
-							s = value
-						}
-					}
-				}
-			}
-			return s
-		})
-	}
-
-	return text
+// Only literal expressions and references are evaluated; no host properties,
+// environment, function calls or build scripts execute here.
+func (v gradleVariables) value(tokens []gradleToken) (string, bool) {
+	return v.evaluate(compactGradle(tokens), map[string]bool{})
 }
 
-var startReg = regexp.MustCompile(`\s*(\w+)\s*=?\s*[\[\{]`)
-var varReg = regexp.MustCompile(`([\w]+)\s*[=:][\s\n]*['"]?([^\s()/'"]+)['"]?`)
-
-// Scan 提取文件中的变量
-func (v Variable) Scan(file *model.File) {
-
-	if file == nil {
-		return
+func (v gradleVariables) evaluate(tokens []gradleToken, active map[string]bool) (string, bool) {
+	if len(tokens) != 1 {
+		return "", false
 	}
-
-	var text string
-	file.OpenReader(func(reader io.Reader) {
-		data, _ := io.ReadAll(reader)
-		text = string(data)
+	t := tokens[0]
+	if len(t.text) > gradleValueLimit {
+		return "", false
+	}
+	if t.quote == 0 {
+		return v.reference(t.text, active)
+	}
+	if t.quote == '\'' {
+		return t.text, !strings.ContainsRune(t.text, 0)
+	}
+	valid := true
+	size := len(t.text)
+	result := gradleInterpolation.ReplaceAllStringFunc(t.text, func(s string) string {
+		key := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(s, "$"), "{"), "}")
+		value, ok := v.reference(key, active)
+		if !ok || size+len(value)-len(s) > gradleValueLimit {
+			valid = false
+			return s
+		}
+		size += len(value) - len(s)
+		return value
 	})
+	return result, valid && len(result) <= gradleValueLimit && !strings.ContainsAny(result, "$\x00")
+}
 
-	blockIndex := startReg.FindAllStringIndex(text, -1)
-	for i, bi := range blockIndex {
-		end := len(text)
-		if i+1 < len(blockIndex) {
-			end = blockIndex[i+1][0]
-		}
-		m := startReg.FindStringSubmatch(text[bi[0]:bi[1]])
-		var object string
-		if len(m) == 2 {
-			object = m[1]
-		}
-		if object == "" {
-			continue
-		}
-		for line := range strings.SplitSeq(text[bi[1]:end], "\n") {
-			match := varReg.FindStringSubmatch(line)
-			if len(match) == 3 {
-				if object == "ext" {
-					v[match[1]] = match[2]
-				}
-				v[fmt.Sprintf("%s.%s", object, match[1])] = match[2]
-			}
+func (v gradleVariables) reference(key string, active map[string]bool) (string, bool) {
+	key = strings.TrimPrefix(key, gradleProject+".")
+	key = strings.TrimPrefix(key, gradleExt+".")
+	if strings.Contains(key, ".") {
+		return "", false
+	}
+	if active[key] || len(active) >= gradleExpressionLimit {
+		return "", false
+	}
+	expression, ok := v[key]
+	if !ok {
+		return "", false
+	}
+	active[key] = true
+	defer delete(active, key)
+	return v.evaluate(expression, active)
+}
+
+func (v gradleVariables) assignment(tokens []gradleToken) bool {
+	tokens = compactGradle(tokens)
+	if len(tokens) > 0 && (tokens[0].text == gradleVal || tokens[0].text == gradleVar || tokens[0].text == gradleDef) {
+		tokens = tokens[1:]
+		if len(tokens) > 0 {
+			v[tokens[0].text] = nil
 		}
 	}
-
+	if len(tokens) < 3 || tokens[0].quote != 0 || tokens[1].text != "=" {
+		return false
+	}
+	key := strings.TrimPrefix(tokens[0].text, gradleExt+".")
+	v[key] = tokens[2:]
+	return true
 }
