@@ -277,6 +277,11 @@ func TestOSVCompatibility(t *testing.T) {
 				if !ok || exitErr.ExitCode() != 2 {
 					t.Fatalf("invalid manifest without a usable inventory should return exit code 2 (err=%v): %s", runErr, out)
 				}
+			} else if scenario.name == "gradle-groovy" || scenario.name == "npm-workspaces-monorepo" {
+				exitErr, ok := runErr.(*exec.ExitError)
+				if !ok || exitErr.ExitCode() != scanExitPartial {
+					t.Fatalf("manifest coverage diagnostics should retain discovered components and return partial status for %s (err=%v): %s", scenario.name, runErr, out)
+				}
 			} else if runErr != nil {
 				t.Fatalf("OpenSCA: %v\n%s", runErr, out)
 			}

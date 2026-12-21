@@ -48,6 +48,8 @@ type TaskArg struct {
 }
 
 type TaskResult struct {
+	// TaskDiagnostics excludes node issues so output scopes never lose task-level failures.
+	TaskDiagnostics []string
 	// Diagnostics contains sorted, unique task and graph-node issues.
 	// A nonempty list means coverage may be incomplete even if Error is nil.
 	Diagnostics []string
@@ -104,6 +106,7 @@ func RunTask(ctx context.Context, arg *TaskArg) (result TaskResult) {
 	// Finalize before releasing the task context; cleanup cancellation is not a
 	// scan failure. Finalization preserves diagnostic evidence on every exit.
 	defer func() {
+		result.TaskDiagnostics = diagnostics.List()
 		diagnostics.AddGraphs(result.Deps...)
 		result.Diagnostics = diagnostics.List()
 		if ctx.Err() != nil {

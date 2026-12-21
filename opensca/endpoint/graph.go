@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/versionaudit"
 )
 
-const missingConcreteVersionDiagnostic = "component has no concrete version; vulnerability matching is incomplete: "
+const missingConcreteVersionDiagnostic = "actual dependency version is undetermined: "
 
 // Expand preserves graph identity and expands range nodes into audit candidates.
 // Candidates have no inferred transitive edges: a declaration is insufficient

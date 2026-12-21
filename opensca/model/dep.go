@@ -14,11 +14,16 @@ const VersionSourceResolved = "resolved"
 // VersionSourceUnresolved identifies a declaration without a selected version.
 const VersionSourceUnresolved = "unresolved"
 
+// VersionSourceGradleBOM is an unambiguous version declared by applicable Maven
+// BOM metadata. It is static declaration evidence, not Gradle conflict selection.
+const VersionSourceGradleBOM = "gradle_bom_declaration"
+
 // DepGraph 依赖关系图
 type DepGraph struct {
 	// DeclaredVersion preserves manifest syntax until endpoint selection.
 	DeclaredVersion string
-	// VersionSource records actual, declared_exact, published_endpoint or boundary_fallback.
+	// VersionSource records version evidence, including static BOM declarations;
+	// it does not by itself claim a native build selected this version.
 	VersionSource string
 	PackageURL    string
 	PackageType   string

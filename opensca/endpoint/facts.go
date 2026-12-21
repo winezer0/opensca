@@ -50,7 +50,12 @@ func fact(n *model.DepGraph) *model.DepGraph {
 	}
 	if base.Version == "" {
 		base.VersionSource = model.VersionSourceUnresolved
-		base.Issues = append(base.Issues, missingConcreteVersionDiagnostic+nameForDiagnostic(n))
+		declaration, err := versionaudit.ParseDeclaration(versionaudit.Declaration{Ecosystem: string(base.Language), Name: base.Name, Constraint: base.DeclaredVersion})
+		if err == nil && declaration.Exact != "" {
+			base.VersionSource = string(versionaudit.DeclaredExact)
+		} else {
+			base.Issues = append(base.Issues, missingConcreteVersionDiagnostic+nameForDiagnostic(n))
+		}
 	} else if base.VersionSource == "" {
 		base.VersionSource = string(versionaudit.Actual)
 	}

@@ -17,6 +17,7 @@ import (
 )
 
 const invalidNpmMetadataError = "invalid npm metadata for %s@%s"
+const npmManifestOnlyDiagnostic = "npm_manifest_only: no lockfile or installed version evidence for some declarations; transitive dependencies may be missing"
 
 type PackageJson struct {
 	Name    string `json:"name"`
@@ -181,6 +182,7 @@ func ParsePackageJsonWithNode(pkgjson *PackageJson, nodeMap map[string]*PackageJ
 			dep = _dep(subjs.Name, subjs.Version)
 		}
 		if declared {
+			dep.Version = ""
 			dep.DeclaredVersion = version
 		}
 		if dep.Expand == nil {
@@ -208,7 +210,15 @@ func ParsePackageJsonWithNode(pkgjson *PackageJson, nodeMap map[string]*PackageJ
 		return true
 	})
 
-	root.ForEachNode(func(p, n *model.DepGraph) bool { n.Expand = nil; return true })
+	manifestOnly := false
+	root.ForEachNode(func(p, n *model.DepGraph) bool {
+		n.Expand = nil
+		manifestOnly = manifestOnly || n.DeclaredVersion != ""
+		return true
+	})
+	if manifestOnly {
+		root.Issues = append(root.Issues, npmManifestOnlyDiagnostic)
+	}
 
 	return root
 }

@@ -291,6 +291,7 @@ func taskReport(r opensca.TaskResult) format.Report {
 
 	path := config.Conf().Path
 	optional := config.Conf().Optional
+	r = r.ForScope(opensca.DependencyScope{ExcludeDev: !optional.SaveDev})
 
 	absPath, _ := filepath.Abs(path)
 	appName := filepath.Base(absPath)
@@ -335,10 +336,6 @@ func taskReport(r opensca.TaskResult) format.Report {
 	}
 
 	// 去掉dev组件
-	if !optional.SaveDev {
-		logs.Info("remove dev component")
-		report.RemoveDev()
-	}
 
 	// 查询组件详情(漏洞/许可证)
 	var err error

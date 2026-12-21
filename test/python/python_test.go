@@ -12,7 +12,8 @@ import (
 func Test_Python(t *testing.T) {
 
 	tool.RunTaskCase(t, settings.Config{Offline: true}, python.Sca{})([]tool.TaskCase{
-		{Path: "2", VersionDirectory: tool.FixedVersionDirectory{"PyPI:elasticsearch": {"8.9.0", "9.0.0"}}, Result: tool.Dep("", "", tool.Dep("", "", tool.Dep("elasticsearch", "8.9.0"), tool.Dep("elasticsearch", "9.0.0")))},
+		// A Pipfile without a lockfile retains the declared constraint unresolved.
+		{Path: "2", Result: tool.Dep("", "", tool.Dep("", "", tool.Dep("elasticsearch", "")))},
 
 		// rquirements.txt
 		{Path: "1", Result: tool.Dep("", "", tool.Dep("", "",

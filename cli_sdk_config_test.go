@@ -155,6 +155,8 @@ func TestCLIAndSDKConfigurationParity(t *testing.T) {
 		{name: "pinned timestamp uses SNAPSHOT directory", repos: []common.RepoConfig{trustedRepo}, libraryVersion: "1-20261219.000000-1", uniqueSnapshot: true, wantRepository: 2},
 		{name: "node issues are task diagnostics", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2, wantPartial: true, wantNodes: 3,
 			libraryPOM: strings.Replace(parityLibraryPOM, "</project>", `<profiles><profile><id>external-file</id><activation><file><exists>marker</exists></file></activation></profile></profiles></project>`, 1)},
+		{name: "unknown target environment stays partial in CLI and SDK", repos: []common.RepoConfig{trustedRepo}, wantRepository: 2, wantPartial: true, wantNodes: 3,
+			libraryPOM: strings.Replace(parityLibraryPOM, "</project>", `<profiles><profile><id>target</id><activation><jdk>99</jdk><os><family>windows</family><arch>unknown-target</arch></os><property><name>env.OPENSCA_PROFILE_TARGET</name><value>target</value></property></activation></profile></profiles></project>`, 1)},
 		{name: "HTTP error fallback", repos: []common.RepoConfig{{Url: failed.URL}, trustedRepo}, wantRepository: 2},
 		{name: "invalid POM fallback", repos: []common.RepoConfig{{Url: invalid.URL}, trustedRepo}, wantRepository: 2},
 		{name: "malformed URL fallback", repos: []common.RepoConfig{{Url: "http://[bad"}, trustedRepo}, wantRepository: 2},

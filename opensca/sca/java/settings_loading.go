@@ -39,7 +39,7 @@ const (
 // No credentials or file contents are included in returned errors.
 func PrepareSettings(ctx context.Context) (context.Context, error) {
 	cfg := ConfigFrom(ctx)
-	if ctx == nil || ctx.Value(javaEnvironmentKey{}) == nil {
+	if ctx == nil {
 		ctx = WithConfig(ctx, cfg)
 	}
 	home, err := os.UserHomeDir()

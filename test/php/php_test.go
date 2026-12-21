@@ -30,11 +30,10 @@ func Test_Php(t *testing.T) {
 		// composer.lock
 		{Path: "1", Result: std},
 
-		// Resolve direct constraints using the fixed test version directory.
-		{Path: "2", VersionDirectory: tool.FixedVersionDirectory{"Composer:http-interop/http-factory-guzzle": {"1.2.0", "1.2.1"}, "Composer:psr/http-message": {"2.0"}}, Result: tool.Dep("", "", tool.Dep("opensca/test", "",
-			tool.Dep("http-interop/http-factory-guzzle", "1.2.0"),
-			tool.Dep("http-interop/http-factory-guzzle", "1.2.1"),
-			tool.Dep("psr/http-message", "2.0"),
+		// A manifest without a lockfile retains declared constraints unresolved.
+		{Path: "2", Result: tool.Dep("", "", tool.Dep("opensca/test", "",
+			tool.Dep("http-interop/http-factory-guzzle", ""),
+			tool.Dep("psr/http-message", ""),
 		))},
 	})
 

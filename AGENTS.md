@@ -1,6 +1,6 @@
 # Project Collaboration Guidelines
 
-This file is the entry point for repository collaboration. For general engineering requirements, see [AGENTS.common.md](AGENTS.common.en.md). A project may add, in this file, the paths to its project-specific guidelines on architecture, data contracts, build and testing, deployment, and so on. An `AGENTS.md` in a subdirectory only supplements its scope of applicability and local differences.
+This file is the entry point for repository collaboration. For general engineering requirements, see [AGENTS.common.md](AGENTS.common.md). A project may add, in this file, the paths to its project-specific guidelines on architecture, data contracts, build and testing, deployment, and so on. An `AGENTS.md` in a subdirectory only supplements its scope of applicability and local differences.
 
 ## Task Startup
 
@@ -25,4 +25,4 @@ This file is the entry point for repository collaboration. For general engineeri
 
 ## Acceptance and Delivery
 
-Run verification according to [the testing requirements of the general development guidelines](AGENTS.common.en.md#vi-testing-and-acceptance). The delivery notes must state what changed, the key decisions, the scope of impact, what was actually verified, and what remains to be verified. Long-term decisions not covered by the guidelines are recorded in the project's existing implementation notes.
+Run verification according to [the testing requirements of the general development guidelines](AGENTS.common.md#vi-testing-and-acceptance). The delivery notes must state what changed, the key decisions, the scope of impact, what was actually verified, and what remains to be verified. Long-term decisions not covered by the guidelines are recorded in the project's existing implementation notes.
