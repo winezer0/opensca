@@ -203,6 +203,11 @@ func TestCLISDKMavenRangeContract(t *testing.T) {
 					if test.partial {
 						source = model.VersionSourceUnresolved
 					}
+					if test.name == "conflict" {
+						// The conflicting exact pin remains declaration provenance;
+						// the empty Version and absent children show no selection.
+						source = "declared_exact"
+					}
 					if !test.models && node.VersionSource != source {
 						t.Errorf("CLI source=%s want=%s", node.VersionSource, source)
 					}
