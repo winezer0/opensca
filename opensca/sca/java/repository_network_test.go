@@ -88,3 +88,33 @@ func TestRepositoryNetworkDoesNotLatchHTTPOrCancellation(t *testing.T) {
 		})
 	}
 }
+
+func TestRepositoryNetworkReconfigurationAndFailureKinds(t *testing.T) {
+	for _, failure := range []error{&net.DNSError{Name: "unreachable.test", Err: "no such host", IsNotFound: true}, &net.OpError{Op: "dial", Net: "tcp", Err: context.DeadlineExceeded}} {
+		calls := 0
+		network := &repositoryNetwork{hosts: map[string]*repositoryHost{}}
+		base := auditTestTransport(func(r *http.Request) (*http.Response, error) { calls++; return nil, failure })
+		client := &http.Client{Transport: network.transport(network.transport(base))}
+		for i := 0; i < 2; i++ {
+			client.Get("http://unreachable.test/a")
+		}
+		if calls != 1 {
+			t.Fatalf("connection failure not shared or wrapper nested: calls=%d error=%v", calls, failure)
+		}
+	}
+	calls := 0
+	network := &repositoryNetwork{hosts: map[string]*repositoryHost{}}
+	client := &http.Client{Transport: network.transport(auditTestTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if calls == 1 {
+			return nil, &net.OpError{Op: "dial", Net: "tcp", Err: context.Canceled}
+		}
+		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(""))}, nil
+	}))}
+	client.Get("http://fixture.test/a")
+	response, err := client.Get("http://fixture.test/b")
+	if err != nil {
+		t.Fatalf("cancellation poisoned active task: %v", err)
+	}
+	response.Body.Close()
+}

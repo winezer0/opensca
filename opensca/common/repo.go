@@ -2,6 +2,7 @@ package common
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +17,10 @@ type RepoConfig struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
+
+// ErrRepositoryHostUnavailable means task routing skipped a previously failed host.
+// It is distinct from artifact, HTTP and document failures and is not retried.
+var ErrRepositoryHostUnavailable = errors.New("repository host unavailable for this scan")
 
 func TrimRepo(repos ...RepoConfig) []RepoConfig {
 	var newRepos []RepoConfig
@@ -50,6 +55,9 @@ func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string
 		}
 		seen[repo.Url] = true
 		if err := consumeRepository(ctx, client, route, consume, repo); err != nil {
+			if errors.Is(err, ErrRepositoryHostUnavailable) {
+				continue
+			}
 			logs.From(ctx).Warnf(repositoryFailureLog, repositoryEndpoint(repo.Url, route), repositoryErrorKind(err))
 			continue
 		}

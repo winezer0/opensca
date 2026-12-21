@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-)
 
-var errRepositoryHostUnavailable = errors.New("Maven repository host unavailable for this scan")
+	"github.com/winezer0/opensca/v3/opensca/common"
+)
 
 // repositoryNetwork retains only connection failures, never artifact, HTTP,
 // authentication or document errors. Its lifetime is one assembled task.
@@ -45,7 +45,7 @@ func (t repositoryTransport) RoundTrip(request *http.Request) (*http.Response, e
 		ready, failed := host.ready, host.failed
 		t.network.mu.Unlock()
 		if failed {
-			return nil, errRepositoryHostUnavailable
+			return nil, common.ErrRepositoryHostUnavailable
 		}
 		if ready == nil {
 			return t.probe(request, host)
@@ -76,6 +76,9 @@ func (t repositoryTransport) probe(request *http.Request, host *repositoryHost) 
 }
 
 func (n *repositoryNetwork) transport(base http.RoundTripper) http.RoundTripper {
+	if current, ok := base.(repositoryTransport); ok && current.network == n {
+		return base
+	}
 	if base == nil {
 		base = http.DefaultTransport
 	}

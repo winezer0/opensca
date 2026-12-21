@@ -14,7 +14,8 @@ import (
 // Mutable snapshots try the base filename, then metadata and its POM from the
 // same repository. Errors permit the next repository; cancellation stops work.
 // Consume must be nonnil and reject invalid data. True means it accepted a POM.
-// Built-in defaults precede repos; offline mode makes no network requests.
+// Native routes retain settings policy. Explicit public audit fallback follows
+// those routes for releases only; offline mode makes no network requests.
 func DownloadPomFromRepo(ctx context.Context, dep PomDependency, consume func(io.Reader) error, repos ...common.RepoConfig) bool {
 	if ctx == nil {
 		ctx = context.Background()

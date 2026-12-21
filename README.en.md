@@ -96,6 +96,8 @@ Examples below use `./opensca`; use `.\opensca.exe` on Windows. Dependency-only 
 
 Local repository precedence: `-maven-repo` / `java.local_repository` → `MAVEN_REPO_LOCAL` → merged settings `localRepository` → `~/.m2/repository`. Global settings come from Maven's installation `conf/settings.xml`; user settings default to `~/.m2/settings.xml` and dominate the global layer. `-maven-settings` / `java.settings` replace the user file; `-maven-global-settings` / `java.global_settings` replace the global file. Invalid explicit files fail clearly instead of silently using a default file.
 
+Maven audits latch DNS/dial failures for the current task and probe fresh in the next task. Explicitly enable public audit fallback with `--maven-audit-public-fallback`, JSON `java.audit_public_fallback`, or SDK `java.Config.AuditPublicFallback` (default false). After native routes fail, this separate audit route tries Aliyun public then Maven Central release metadata, independently of build mirrors and without native server credentials. Valid native catalogs, including empty catalogs, suppress fallback. Offline and mutable snapshots do not gain public routes; unresolved private facts remain with coverage diagnostics.
+
 To attempt dynamic Maven resolution, use `--build auto` or `--build on`. Select a custom executable with `-maven-command /path/to/mvn`. `-offline` only restricts built-in requests; external Maven uses its own network configuration. See [limitations](#migration-and-limitations) for dynamic profile behavior.
 
 ### 3. npm and pnpm lockfiles [Added / Fixed]

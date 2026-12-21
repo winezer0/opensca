@@ -89,8 +89,20 @@ func (catalog *mavenVersionCatalog) readRepositories(ctx context.Context, reques
 			allowed[repository.Url][snapshot] = true
 		}
 	}
-	route := strings.ReplaceAll(dep.GroupId, ".", "/") + "/" + dep.ArtifactId + "/maven-metadata.xml"
+	// Snapshot-only native routes must also precede audit release fallbacks.
+	var nativeRepositories, auditRepositories []common.RepoConfig
 	for _, repository := range repositories {
+		if repository.ID == auditPublicRepositoryID {
+			auditRepositories = append(auditRepositories, repository)
+		} else {
+			nativeRepositories = append(nativeRepositories, repository)
+		}
+	}
+	route := strings.ReplaceAll(dep.GroupId, ".", "/") + "/" + dep.ArtifactId + "/maven-metadata.xml"
+	for _, repository := range append(nativeRepositories, auditRepositories...) {
+		if repository.ID == auditPublicRepositoryID && result.available {
+			continue
+		}
 		if ctx.Err() != nil {
 			return
 		}
