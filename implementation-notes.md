@@ -470,3 +470,7 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - User requested README first, then migration of the shared cache folder to public winezer0/scago. The independent root Go module is github.com/winezer0/scago; the package is github.com/winezer0/scago/dependencycache. Source and tests were transferred unchanged. Consumers pin the remotely available commit pseudo-version v0.0.0-20261221144039-58c70d0c649c. No v0.1.0 tag or engine release is implied. Original TanSpec nested module is removed after migration; existing cache data format and TTLs are unchanged.
 
 - Migration acceptance: scago cache tests (79.4% statements) and vet pass; both native engines pass scoped tests/vet and readonly Windows/Linux builds under GOWORK=off against the remote scago pseudo-version. Platform five analyzer packages pass in the local engine workspace; fresh independent CLI restart/redirect/refresh and cross-engine sharing controls pass. No new engine versions were remotely published.
+
+## Shared cache formal release (2026-12-21)
+
+- Pin published scago v0.1.0; its Windows/Linux CI passes at minimum Go 1.24 and stable. Shared cache keeps release POM for 30 days, mutable POM/metadata for 1 hour, and 404 for 12 hours / 5 minutes. No local module replacement is required. Scoped native tests/vet pass with GOWORK=off before release.

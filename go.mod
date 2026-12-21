@@ -60,4 +60,4 @@ require (
 	modernc.org/sqlite v1.27.0 // indirect
 )
 
-require github.com/winezer0/scago v0.0.0-20261221144039-58c70d0c649c
+require github.com/winezer0/scago v0.1.0
