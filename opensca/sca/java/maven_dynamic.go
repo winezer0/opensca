@@ -206,20 +206,19 @@ func parseMvnTree(lines []string) *model.DepGraph {
 		if versionIndex == 4 {
 			classifier = tags[3]
 		}
-		dep := _dep(tags[0], tags[1], tags[versionIndex], tags[2], classifier)
-		dep.PackageType = tags[2]
-		if versionIndex == 4 {
-			dep.Classifier = tags[3]
-		}
+		artifact := PomDependency{Type: tags[2], Classifier: classifier}
+		artifact.applyArtifactDefaults()
+		scope := tags[len(tags)-1]
+		development := scope == mavenScopeTest || (level > 0 && tops[level-1].Develop)
+		dep := _dep(tags[0], tags[1], tags[versionIndex], artifact.Type, artifact.Classifier, scope, fmt.Sprint(development))
+		dep.PackageType = artifact.Type
+		dep.Classifier = artifact.Classifier
 
 		if dep == nil {
 			continue
 		}
 
-		scope := tags[len(tags)-1]
-		if scope == "test" || scope == "provided" {
-			dep.Develop = true
-		}
+		dep.Develop = development
 
 		if level > 0 {
 			tops[level-1].AppendChild(dep)

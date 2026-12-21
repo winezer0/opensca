@@ -25,6 +25,7 @@ type mavenGraphState struct {
 
 type mavenExpansionKey struct {
 	coordinate, exclusions, repositories string
+	scope                                string
 	development                          bool
 }
 
@@ -47,11 +48,15 @@ func (g *mavenGraphState) mediate(dep *PomDependency, source *Pom) {
 
 func (g *mavenGraphState) attach(parent *model.DepGraph, source *Pom, dep *PomDependency, declaration string) (*model.DepGraph, bool) {
 	key := mavenContextKey(parent, source, dep)
-	if existing := g.nodes[key]; existing != nil {
-		if mavenReaches(existing, parent) {
+	// Path contexts may differ while their artifact identity is the same.
+	// Reject a back edge across contexts before allocating another node.
+	for candidate, node := range g.nodes {
+		if candidate.coordinate == key.coordinate && mavenReaches(node, parent) {
 			model.AddDiagnostic(g.ctx, fmt.Sprintf(cyclicMavenDependency, dep.GAV()))
 			return nil, false
 		}
+	}
+	if existing := g.nodes[key]; existing != nil {
 		parent.AppendChild(existing)
 		return existing, false
 	}
@@ -83,7 +88,7 @@ func mavenContextKey(parent *model.DepGraph, source *Pom, dep *PomDependency) ma
 		exclusions = append(exclusions, exclusion)
 	}
 	sort.Strings(exclusions)
-	return mavenExpansionKey{coordinate: dep.Index3(), exclusions: strings.Join(exclusions, "\x00"), repositories: repositoryPathKey(mergeMavenRepositoryPath(source.Repositories, source.Mirrors)), development: parent.Develop || dep.Scope == "test"}
+	return mavenExpansionKey{coordinate: dep.Index3(), exclusions: strings.Join(exclusions, "\x00"), repositories: repositoryPathKey(mergeMavenRepositoryPath(source.Repositories, source.Mirrors)), scope: dep.Scope, development: parent.Develop || dep.Scope == mavenScopeTest}
 }
 
 // Reject an invalid cyclic edge before it reaches consumers that assume an

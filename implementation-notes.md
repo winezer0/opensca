@@ -331,3 +331,14 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 - Regression coverage includes child field precedence and graph reachability, declaration/source immutability, version-only management, explicit optional false, Profile presence, and exclusion union/isolation.
 
 - Verification passed: go test . ./opensca/sca/java ./cmd/format -count=1 -timeout=4m; focused CLI/SDK defaults, range contract and execution-policy tests; go vet ./opensca/sca/java ./cmd/format; git diff --check. No Rider public-repository acceptance, TanSpec integration change, merge, push or release was performed. Original main remains clean.
+
+
+## 2026-12-21: Maven audit scopes and artifact defaults
+
+- User confirmed A: retain every root dependency declaration, including optional/provided; apply transitive scope/optional rules, stop remote system expansion, and use Maven artifact defaults.
+- Isolated implementation starts from merged 5b34bcf in fix/maven-audit-scopes-20261221; no existing uncommitted code was carried over.
+- Reproduced root omissions, transitive system/import leakage and absent default classifiers before implementation. Effective scope now propagates along each path and participates in expansion identity; test remains a separate development context while provided remains auditable.
+- Root management changes transitive version/scope without injecting optional from the root management declaration. The dependency's own local management remains responsible for optional defaults.
+- Static and native-tree parsing share artifact defaults; native provided is no longer marked development. No public graph scope field or platform-specific engine dependency was introduced.
+- Initial Themis consumption found CLI/SDK differing by two Netty self-reference edges while the candidate was still changing. Investigation also exposed pointer-only cycle detection across different scope contexts. Added a fixed regression and artifact-identity ancestor cycle rejection. Keep the initial failure as evidence, and rerun both routes from the final candidate.
+- Package responsibility remains Maven model/graph resolution within the existing Java package. maven_scope.go owns scope/default semantics; no shared cross-engine library or new exported API is introduced.

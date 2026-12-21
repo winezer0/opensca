@@ -18,7 +18,8 @@ func prepareMavenDependency(root, owner *Pom, declaration *PomDependency, local,
 			root.Update(dep)
 		}
 	}
-	if dep.Scope == "provided" || dep.Optional || (owner != root && dep.Scope == "test") {
+	dep.applyArtifactDefaults()
+	if !mavenDependencyScope(root, owner, dep) {
 		return nil
 	}
 	if owner.NeedExclusion(*dep) {

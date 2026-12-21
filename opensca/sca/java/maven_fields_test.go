@@ -27,8 +27,8 @@ func TestMavenOptionalPresenceSurvivesManagement(t *testing.T) {
 			declaration := pom.Dependencies[0]
 			got := prepareMavenDependency(pom, pom, declaration, map[string]*PomDependency{declaration.Index2(): pom.DependencyManagement[0]}, nil)
 			if optional != "<optional>false</optional>" {
-				if got != nil {
-					t.Fatalf("effective optional dependency was retained: %+v", got)
+				if got == nil || !got.Optional {
+					t.Fatalf("root optional declaration was lost: %+v", got)
 				}
 				return
 			}

@@ -300,9 +300,15 @@ settings, credential decryption, key authentication, non-HTTP(S) repositories, p
 repositories and complete update/checksum policy emulation remain outside this scope.
 
 Static Maven parsing separates module-wide nearest/first version mediation from
-dependency edges. Equal exclusion/development/repository contexts share expansion;
+dependency edges. Equal exclusion/effective-scope/development/repository contexts share expansion;
 different contexts remain independent. Cyclic edges are rejected with diagnostics.
-Existing provided/optional/test policies remain unchanged. CLI JSON keeps its tree
+Root declarations, including optional/provided, remain audit facts. Transitive
+optional/provided/test/system/import declarations are excluded; compile/runtime
+children inherit their parent path scope. Root system dependencies remain visible
+without remote POM expansion. Only test paths are development dependencies;
+provided is not a development marker. Standard Maven type/classifier defaults
+apply, with explicit classifiers taking precedence. Inheritance and management
+merge individual fields, distinguishing omitted optional from explicit false. CLI JSON keeps its tree
 shape: shared descendants expand on their first occurrence and later occurrences
 retain component references. CycloneDX/SPDX preserve component edges without duplicate
 packages; component counts and indirect vulnerability reachability use identity rather

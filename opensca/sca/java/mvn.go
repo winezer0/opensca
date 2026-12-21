@@ -278,6 +278,10 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 func replacePomDependency(old, new *PomDependency, indirect bool) (replaced *PomDependency) {
 	replaced = mergeMavenFields(old, new)
 	if indirect {
+		// Root management controls transitive versions/scopes, not whether
+		// the dependency's own declaration is optional to its consumer.
+		replaced.Optional = old.Optional
+		replaced.optionalDeclared = old.optionalDeclared
 		if new.Version != "" {
 			replaced.Version = new.Version
 			replaced.RefProperty = new.RefProperty
@@ -370,7 +374,7 @@ func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced ma
 				continue
 			}
 
-			if strings.ContainsAny(dep.Version, "[(") {
+			if dep.Scope == mavenScopeSystem || strings.ContainsAny(dep.Version, "[(") {
 				continue
 			}
 			if subpom := getpom(*dep, np.Repositories, np.Mirrors); subpom != nil {

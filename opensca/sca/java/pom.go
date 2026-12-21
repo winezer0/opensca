@@ -120,7 +120,8 @@ func (pd PomDependency) GAV() string {
 
 // Index2 is groupId:artifactId:classifier:type
 func (pd PomDependency) Index2() string {
-	if pd.Type == "jar" {
+	pd.applyArtifactDefaults()
+	if pd.Type == mavenTypeJar {
 		pd.Type = ""
 	}
 	return fmt.Sprintf("%s:%s:%s:%s", pd.GroupId, pd.ArtifactId, pd.Classifier, pd.Type)
