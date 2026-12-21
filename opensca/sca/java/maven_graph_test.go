@@ -29,6 +29,9 @@ func TestMavenRepeatedDependencyEdges(t *testing.T) {
 			}
 			if scenario == "exclusion" {
 				routes["a:1"] = child("1", `<exclusions><exclusion><groupId>g</groupId><artifactId>d</artifactId></exclusion></exclusions>`)
+				// Maven 3.9.11 selects a's occurrence at equal depth; b's
+				// omitted occurrence cannot restore its excluded descendants.
+				want = []string{"a:1->c:1", "app:1->a:1", "app:1->b:1", "b:1->c:1"}
 			}
 			if scenario == "classifier" {
 				routes["b:1"] = child("1", `<classifier>tests</classifier>`)
@@ -60,8 +63,8 @@ func TestMavenRepeatedDependencyEdges(t *testing.T) {
 			}
 			if scenario == "exclusion" {
 				a, b := root.Children[0].Children[0], root.Children[1].Children[0]
-				if a == b || len(a.Children) != 0 || len(b.Children) != 1 {
-					t.Fatalf("path exclusions contaminated the other branch")
+				if a != b || len(a.Children) != 0 {
+					t.Fatalf("omitted occurrence restored excluded descendants")
 				}
 			}
 			root.Build(false, model.Lan_Java)
@@ -129,8 +132,11 @@ func TestMavenDirectVersionWinsAndDevelopmentPathsStaySeparate(t *testing.T) {
 		return ReadPom(context.Background(), strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>%s</artifactId><version>%s</version>%s</project>`, dep.ArtifactId, dep.Version, children)))
 	}
 	root := parsePom(context.Background(), ReadPom(context.Background(), strings.NewReader(app)), getpom)
+	if root.Children[0].Children[0] != root.Children[2] || root.Children[1].Children[0] != root.Children[2] || root.Children[2].Develop || !root.Children[2].Direct {
+		t.Fatal("effective direct node or incoming references lost")
+	}
 	root.Build(false, model.Lan_Java)
-	if root.Children[0].Children[0].Version != "2" || !root.Children[0].Children[0].Develop || !root.Children[1].Children[0].Direct || root.Children[1].Children[0].Develop {
+	if len(root.Children[0].Children) != 0 || root.Children[1].Children[0].Version != "2" || !root.Children[1].Children[0].Direct || root.Children[1].Children[0].Develop {
 		t.Fatal("nearest/direct mediation or development context lost")
 	}
 	root.RemoveDevelop()

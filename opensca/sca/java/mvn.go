@@ -318,7 +318,7 @@ func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced ma
 	root.Expand = pom
 
 	// 解析子依赖构建依赖关系
-	state := mavenGraphState{ctx: ctx, root: root, versions: map[string]string{}, forced: forced, requests: map[string][]mavenRequirement{}, nodes: map[mavenExpansionKey]*model.DepGraph{}}
+	state := mavenGraphState{ctx: ctx, root: root, versions: map[string]string{}, forced: forced, requests: map[string][]mavenRequirement{}}
 	root.ForEachNode(func(p, n *model.DepGraph) bool {
 
 		select {
@@ -391,5 +391,7 @@ func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced ma
 		return true
 	})
 
+	state.finalizeOccurrences()
+	state.finalizeScopes()
 	return root, state.requests
 }

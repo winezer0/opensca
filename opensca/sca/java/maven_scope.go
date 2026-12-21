@@ -53,11 +53,19 @@ func mavenDependencyScope(root, owner *Pom, dep *PomDependency) bool {
 	case mavenScopeProvided, mavenScopeTest, mavenScopeSystem, mavenScopeImport:
 		return false
 	}
-	switch owner.Scope {
-	case mavenScopeSystem:
-		return false
-	case mavenScopeRuntime, mavenScopeProvided, mavenScopeTest:
-		dep.Scope = owner.Scope
+	dep.Scope = deriveMavenScope(owner.Scope, dep.Scope)
+	return dep.Scope != ""
+}
+
+func deriveMavenScope(parent, declaration string) string {
+	if declaration == "" {
+		declaration = mavenScopeCompile
 	}
-	return true
+	switch parent {
+	case mavenScopeSystem:
+		return ""
+	case mavenScopeRuntime, mavenScopeProvided, mavenScopeTest:
+		return parent
+	}
+	return declaration
 }
