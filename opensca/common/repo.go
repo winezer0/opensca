@@ -66,7 +66,10 @@ func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string
 	return false
 }
 
-const repositoryAttemptTimeout = 30 * time.Second
+const (
+	repositoryAttemptTimeout  = 30 * time.Second
+	repositoryErrorDrainBytes = 64 * 1024
+)
 
 func consumeRepository(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) error {
 	ctx, cancel := context.WithTimeout(ctx, repositoryAttemptTimeout)
@@ -90,11 +93,7 @@ func requestRepository(ctx context.Context, client *http.Client, route string, c
 	defer func() { trace.log(ctx, request.URL, &result) }()
 	response, err := client.Do(request)
 	if response != nil && response.Body != nil {
-		defer func() {
-			if err := response.Body.Close(); err != nil {
-				logs.From(ctx).Warn(err)
-			}
-		}()
+		defer closeRepositoryResponse(ctx, response)
 	}
 	if err != nil {
 		result.err, result.retry = err, retryableRepositoryError(err)
@@ -123,4 +122,18 @@ func requestRepository(ctx context.Context, client *http.Client, route string, c
 	}
 	result.err = ctx.Err()
 	return result
+}
+
+func closeRepositoryResponse(ctx context.Context, response *http.Response) {
+	// Small HTTP error pages must reach EOF before closing to reuse the connection.
+	// Bound cleanup by both size and the existing request deadline; large bodies
+	// are closed directly and never postpone fallback merely to preserve a socket.
+	if response.StatusCode != http.StatusOK && response.ContentLength <= repositoryErrorDrainBytes {
+		if _, err := io.Copy(io.Discard, io.LimitReader(response.Body, repositoryErrorDrainBytes)); err != nil && ctx.Err() == nil {
+			logs.From(ctx).Warn(err)
+		}
+	}
+	if err := response.Body.Close(); err != nil {
+		logs.From(ctx).Warn(err)
+	}
 }
