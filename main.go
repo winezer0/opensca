@@ -200,6 +200,7 @@ func args() error {
 	flag.StringVar(&cfg.Java.Settings, "maven-settings", cfg.Java.Settings, "Maven user settings.xml")
 	flag.StringVar(&cfg.Java.GlobalSettings, "maven-global-settings", cfg.Java.GlobalSettings, "Maven global settings.xml")
 	flag.StringVar(&cfg.Java.MavenCommand, "maven-command", cfg.Java.MavenCommand, "Maven executable path")
+	flag.BoolVar(&cfg.Java.AuditPublicFallback, "maven-audit-public-fallback", cfg.Java.AuditPublicFallback, "allow public release metadata after configured Maven audit routes fail; independent of build settings")
 	flag.StringVar(&profiles, "profiles", "", "comma-separated Maven profiles; prefix ! to disable")
 	flag.StringVar(&cfg.Java.JDK, "java-version", cfg.Java.JDK, "JDK version used for profile activation")
 	flag.BoolVar(&cfg.DependenciesOnly, "deps-only", cfg.DependenciesOnly, "resolve dependencies and export reports without vulnerability lookup")

@@ -21,6 +21,7 @@ type effectiveSettings struct {
 	diagnostics          []string
 	explicitRepositories bool
 	client               *http.Client
+	network              *repositoryNetwork
 }
 
 const (
@@ -61,7 +62,7 @@ func PrepareSettings(ctx context.Context) (context.Context, error) {
 	if err != nil {
 		return ctx, err
 	}
-	state := &effectiveSettings{model: mergeSettings(global, user)}
+	state := &effectiveSettings{model: mergeSettings(global, user), network: &repositoryNetwork{hosts: map[string]*repositoryHost{}}}
 	cfg.Profiles = append(append([]string(nil), state.model.Active...), cfg.Profiles...)
 	ctx = withMavenConfig(ctx, cfg)
 	pom := &Pom{PomDependency: PomDependency{ArtifactId: settingsProfileArtifact}}

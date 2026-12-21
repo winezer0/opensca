@@ -14,6 +14,7 @@ const (
 	blockedMirrorDiagnostic                = "Maven mirror blocks repository: "
 	mavenCentralID                         = "central"
 	unsupportedKeyAuthenticationDiagnostic = "Maven server key authentication unsupported; repository disabled: "
+	auditPublicRepositoryID                = "audit-public-fallback"
 )
 
 func effectiveMavenRepositories(ctx context.Context, dep PomDependency, path []common.RepoConfig) []common.RepoConfig {
@@ -35,7 +36,7 @@ func effectiveMavenRepositories(ctx context.Context, dep PomDependency, path []c
 	base = allowedBase
 	state := settingsState(ctx)
 	if state == nil {
-		return append(append([]common.RepoConfig(nil), base...), path...)
+		return appendAuditPublicRepositories(ctx, dep, append(append([]common.RepoConfig(nil), base...), path...))
 	}
 	selected := repositoryConfigs(dep.Version, state.repositories)
 	selected = append(selected, path...)
@@ -93,7 +94,20 @@ func effectiveMavenRepositories(ctx context.Context, dep PomDependency, path []c
 			routed = append(routed, repository)
 		}
 	}
-	return routed
+	return appendAuditPublicRepositories(ctx, dep, routed)
+}
+
+func appendAuditPublicRepositories(ctx context.Context, dep PomDependency, repositories []common.RepoConfig) []common.RepoConfig {
+	if !ConfigFrom(ctx).AuditPublicFallback || isMutableSnapshot(dep.Version) || mavenOffline(ctx) {
+		return repositories
+	}
+	// Explicit audit routing is independent of build mirrors and server credentials.
+	// It never replaces a successful native route or invents private dependencies.
+	for _, repository := range DefaultRepositories() {
+		repository.ID = auditPublicRepositoryID
+		repositories = append(repositories, repository)
+	}
+	return repositories
 }
 
 func encryptedCredential(value string) bool {

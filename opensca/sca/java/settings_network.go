@@ -101,6 +101,9 @@ func mavenRepositoryClient(ctx context.Context) *http.Client {
 		base = state.client
 	}
 	client := *base
+	if state := settingsState(ctx); state != nil && state.network != nil {
+		client.Transport = state.network.transport(base.Transport)
+	}
 	previous := base.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
 		if len(via) > 0 && via[0].Header.Get("Authorization") != "" {
