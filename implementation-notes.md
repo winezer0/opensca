@@ -318,3 +318,16 @@ Validation: affected endpoint/parser/config/detail/format packages passed (170 t
 - Rider current source acceptance passed in 221.40 seconds (opensca-release-acceptance-l1ao9xb7): CLI/SDK agree on 277 third-party components, 61 direct dependencies, 3 real project roots and 648 edges, with Worker/SQLite/API reread and SBOM/report export checks. CLI reports no missing POM, TLS handshake timeout or negative timings; both routes retain four known conservative Profile diagnostics and partial status. Native CLI total 280 includes the three project roots.
 - Current Themis/Gateway acceptance also passed (opensca-release-acceptance-fl3f48cq and opensca-release-acceptance-2a9xeiuh): 235/1/523 and 192/1/457 dependency components/project roots/edges. Engine counts are not forced to match another resolver. All 505 source snapshot hashes are unchanged.
 - Targeted pre-merge release-workflow selection and vet, post-merge common/Java/RunTask/UI tests, and Linux/amd64 CGO=0 startup under Ubuntu/WSL passed. Publication v3.1.12 is authorized. No full repository, race, browser, Maven lifecycle or real-advisory-accuracy claim.
+
+
+## 2026-12-21: Maven inheritance and dependency-management field merging
+
+- Baseline main dbb93b0 was clean; no pre-existing changes needed a commit. Implementation is isolated in fix/maven-inheritance-fields-20261221.
+- Reproduced two failures before implementation: a parent provided declaration replaced a child compile declaration, and root version management erased a transitive runtime scope.
+- Replaced whole-record substitution with dominant-field merging for dependencies and dependencyManagement. Child declarations keep their fields while missing version/scope/optional values inherit; exclusions merge without sharing mutable records.
+- Optional XML presence is tracked separately from its boolean value, including active Profile declarations, so explicit false overrides inherited or managed true. The public Optional bool representation remains unchanged.
+- Local dependency management fills missing fields even when the dependency already declares a version. Transitive root management retains its version/scope precedence, and scope eligibility is evaluated after the effective declaration is assembled.
+- Existing shared-node, cycle, range mediation, and CycloneDX implementations are retained. This change does not redesign the existing root optional/provided audit policy.
+- Regression coverage includes child field precedence and graph reachability, declaration/source immutability, version-only management, explicit optional false, Profile presence, and exclusion union/isolation.
+
+- Verification passed: go test . ./opensca/sca/java ./cmd/format -count=1 -timeout=4m; focused CLI/SDK defaults, range contract and execution-policy tests; go vet ./opensca/sca/java ./cmd/format; git diff --check. No Rider public-repository acceptance, TanSpec integration change, merge, push or release was performed. Original main remains clean.

@@ -36,15 +36,16 @@ type Pom struct {
 
 // PomDependency pom依赖
 type PomDependency struct {
-	ArtifactId   string           `xml:"artifactId"`
-	GroupId      string           `xml:"groupId"`
-	Version      string           `xml:"version"`
-	Type         string           `xml:"type"`
-	Scope        string           `xml:"scope"`
-	Classifier   string           `xml:"classifier"`
-	RelativePath string           `xml:"relativePath"`
-	Optional     bool             `xml:"optional"`
-	Exclusions   []*PomDependency `xml:"exclusions>exclusion"`
+	ArtifactId       string `xml:"artifactId"`
+	GroupId          string `xml:"groupId"`
+	Version          string `xml:"version"`
+	Type             string `xml:"type"`
+	Scope            string `xml:"scope"`
+	Classifier       string `xml:"classifier"`
+	RelativePath     string `xml:"relativePath"`
+	Optional         bool   `xml:"optional"`
+	optionalDeclared bool
+	Exclusions       []*PomDependency `xml:"exclusions>exclusion"`
 	// 定义当前依赖的pom
 	Define *Pom `xml:"-"`
 	// 当前依赖引用的属性
@@ -155,6 +156,10 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 	}
 	if filename != "" {
 		p.File = model.NewFile(filename, filename)
+	}
+	var fields mavenFieldPresence
+	if stdxml.Unmarshal(data, &fields) == nil {
+		fields.apply(p)
 	}
 	var presence struct {
 		Parent *struct {

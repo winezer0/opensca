@@ -201,10 +201,10 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 		}
 
 		// 继承dependencyManagement
-		pom.DependencyManagement = append(pom.DependencyManagement, parentPom.DependencyManagement...)
+		pom.DependencyManagement = inheritMavenDependencies(pom.DependencyManagement, parentPom.DependencyManagement)
 
 		// 继承dependencies
-		pom.Dependencies = append(pom.Dependencies, parentPom.Dependencies...)
+		pom.Dependencies = inheritMavenDependencies(pom.Dependencies, parentPom.Dependencies)
 
 		// 继承repo&mirror
 		pom.Repositories = mergeMavenRepositoryPath(pom.Repositories, parentPom.Repositories)
@@ -276,17 +276,15 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 }
 
 func replacePomDependency(old, new *PomDependency, indirect bool) (replaced *PomDependency) {
-	originVersion := old.Version
-	originScope := old.Scope
-	dep := *new
-	replaced = &dep
-	// 间接依赖优先使用新的version
-	if indirect && replaced.Version == "" {
-		replaced.Version = originVersion
-	}
-	// 直接依赖优先保留原始scope
-	if !indirect && originScope != "" {
-		replaced.Scope = originScope
+	replaced = mergeMavenFields(old, new)
+	if indirect {
+		if new.Version != "" {
+			replaced.Version = new.Version
+			replaced.RefProperty = new.RefProperty
+		}
+		if new.Scope != "" {
+			replaced.Scope = new.Scope
+		}
 	}
 	return
 }
