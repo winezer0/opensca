@@ -1,3 +1,8 @@
+## Cache lifetime option B and main integration (2026-12-21)
+
+- User approved release POM success TTL 30 days, snapshot POM and version metadata success TTL 1 hour. Negative cache lifetimes remain release POM 12 hours and mutable resources 5 minutes. Forced refresh remains available. Earlier 7-day / 10-minute entries below describe the previous candidate, not current policy.
+- TTL decisions remain in the shared dependencycache package; all native CLI and SDK adapters use it. Updated the platform policy assertion and shared documentation; boundary/expiry tests exercise the authoritative constants. User authorized local main integration after targeted checks pass.
+
 ## Persistent remote Maven cache (2026-12-21, candidate)
 
 - Approved option B: one independent cache module, release POM TTL 7 days; snapshot POM and version metadata TTL 10 minutes. Authoritative policy and CLI examples: [shared cache README](../tanspec-dependency-cache/dependencycache/README.md).
