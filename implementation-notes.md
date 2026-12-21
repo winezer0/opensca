@@ -5,7 +5,7 @@
 
 ## Persistent remote Maven cache (2026-12-21, candidate)
 
-- Approved option B: one independent cache module, release POM TTL 7 days; snapshot POM and version metadata TTL 10 minutes. Authoritative policy and CLI examples: [shared cache README](../tanspec-dependency-cache/dependencycache/README.md).
+- Approved option B: one independent cache module, release POM TTL 7 days; snapshot POM and version metadata TTL 10 minutes. Authoritative policy and CLI examples: [shared cache README](https://github.com/winezer0/scago#readme).
 - Shared module lives in TanSpec's separately versioned dependencycache submodule. Neither engine imports the TanSpec application; compiled CLIs run without its service. CLI and SDK callers configure the same directory and refresh policy.
 - Cache runs after repository/credential routing, outside the task-local breaker; it never bypasses release/snapshot, mirror or authorization rules. Release-POM 404s have an explicitly approved 12-hour negative lifetime; snapshot/metadata 404s remain 5 minutes; DNS/TCP/TLS/timeout/authentication errors remain task-local or uncached.
 - Per user direction, removed OpenSCA's legacy Maven file-cache reads, writes, and Java-specific generic cache.Path branch. All Maven remote persistence now uses the shared core. Without --dependency-cache-dir, OpenSCA derives remote-maven under its existing --cache-dir (or OS default). Legacy cached files are not migrated/read. Other ecosystems and local .m2 inputs are unchanged; per-task parsed-model deduplication remains.
@@ -464,3 +464,9 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 
 - Integration checks after incorporating current main passed: shared cache 79.4%, OpenSCA Java 87.0% / common 78.7% / settings 91.8%, MurphySec Maven 86.3% / SDK 91.1% / scan CLI 69.4%, platform analyzer 93.9% and four adapters 88.7% / 82.7% / 90.2% / 82.1% statements. Independent CLI restart/redirect/refresh and SDK sharing controls passed. Windows/Linux native builds passed. No full suite or race run is claimed.
 - Prepared immutable dependency versions: dependencycache v0.1.0, OpenSCA v3.1.16, MurphySec v3.22.8. Candidate checks resolve local modules through an ignored Go workspace; remote source publication is separate from the user-authorized local main merge. Published-module GOWORK=off verification requires publishing those versions in dependency order. No workstation replacement is committed to go.mod.
+
+## scago source migration (2026-12-21)
+
+- User requested README first, then migration of the shared cache folder to public winezer0/scago. The independent root Go module is github.com/winezer0/scago; the package is github.com/winezer0/scago/dependencycache. Source and tests were transferred unchanged. Consumers pin the remotely available commit pseudo-version v0.0.0-20261221144039-58c70d0c649c. No v0.1.0 tag or engine release is implied. Original TanSpec nested module is removed after migration; existing cache data format and TTLs are unchanged.
+
+- Migration acceptance: scago cache tests (79.4% statements) and vet pass; both native engines pass scoped tests/vet and readonly Windows/Linux builds under GOWORK=off against the remote scago pseudo-version. Platform five analyzer packages pass in the local engine workspace; fresh independent CLI restart/redirect/refresh and cross-engine sharing controls pass. No new engine versions were remotely published.

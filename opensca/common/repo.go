@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/winezer0/opensca/v3/opensca/logs"
-	"github.com/winezer0/tanspec/dependencycache"
+	"github.com/winezer0/scago/dependencycache"
 )
 
 // RepositoryClient executes a checked HTTP request and owns redirect behavior.

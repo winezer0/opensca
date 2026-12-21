@@ -13,7 +13,7 @@ import (
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/sca/cache"
-	"github.com/winezer0/tanspec/dependencycache"
+	"github.com/winezer0/scago/dependencycache"
 )
 
 const (

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/tanspec/dependencycache"
+	"github.com/winezer0/scago/dependencycache"
 )
 
 func TestSharedCacheOwnsMavenPersistenceAndRefresh(t *testing.T) {

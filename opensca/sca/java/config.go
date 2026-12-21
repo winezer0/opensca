@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/winezer0/tanspec/dependencycache"
+	"github.com/winezer0/scago/dependencycache"
 )
 
 // Config configures local and external Maven resolution.
