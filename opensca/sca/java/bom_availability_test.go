@@ -61,7 +61,7 @@ func TestBOMTimeoutAndExplicitBackupKeepCoverageTruthful(t *testing.T) {
 				repositories = append(repositories, common.RepoConfig{ID: "backup", Url: backup.URL})
 			}
 			ctx := settingsNetworkContext(t, preparedSettings(t, settings, `<settings/>`, Config{LocalRepository: repo}), repositories)
-			client := *mavenRepositoryClient(ctx)
+			client := *common.Client(ctx)
 			client.Timeout = 50 * time.Millisecond
 			ctx, closeClient, err := ConfigureNetwork(ctx, &client, true, true)
 			if err != nil {

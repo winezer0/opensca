@@ -72,7 +72,7 @@ func repositoryEndpoint(base, route string) string {
 	return u.String()
 }
 
-func retryRepository(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) error {
+func retryRepository(ctx context.Context, client RepositoryClient, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) error {
 	var result repositoryAttempt
 	for attempt := 0; attempt < repositoryMaxAttempts; attempt++ {
 		if err := ctx.Err(); err != nil {

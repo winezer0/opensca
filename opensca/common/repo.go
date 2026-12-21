@@ -12,6 +12,11 @@ import (
 	"github.com/winezer0/tanspec/dependencycache"
 )
 
+// RepositoryClient executes a checked HTTP request and owns redirect behavior.
+type RepositoryClient interface {
+	Do(*http.Request) (*http.Response, error)
+}
+
 type RepoConfig struct {
 	ID       string `json:"id,omitempty"`
 	Url      string `json:"url"`
@@ -39,7 +44,7 @@ func TrimRepo(repos ...RepoConfig) []RepoConfig {
 // Each repository has a shared 30-second budget including at most one retry,
 // backoff, headers and body consumption. Parent cancellation stops the sequence.
 // Nil ctx uses Background; nil client uses HttpDownloadClient. No client is mutated.
-func DownloadUrlFromRepos(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repos ...RepoConfig) bool {
+func DownloadUrlFromRepos(ctx context.Context, client RepositoryClient, route string, consume func(RepoConfig, io.Reader) error, repos ...RepoConfig) bool {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -72,14 +77,14 @@ const (
 	repositoryErrorDrainBytes = 64 * 1024
 )
 
-func consumeRepository(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) error {
+func consumeRepository(ctx context.Context, client RepositoryClient, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) error {
 	ctx, cancel := context.WithTimeout(ctx, repositoryAttemptTimeout)
 	defer cancel()
 
 	return retryRepository(ctx, client, route, consume, repo)
 }
 
-func requestRepository(ctx context.Context, client *http.Client, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) repositoryAttempt {
+func requestRepository(ctx context.Context, client RepositoryClient, route string, consume func(RepoConfig, io.Reader) error, repo RepoConfig) repositoryAttempt {
 	address := repositoryAddress(repo.Url, route)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {

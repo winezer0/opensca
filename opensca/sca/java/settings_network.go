@@ -98,7 +98,7 @@ func settingsProxyRouting(proxy settingsProxy) (func(*http.Request) (*url.URL, e
 	}, nil
 }
 
-func mavenRepositoryClient(ctx context.Context) *http.Client {
+func mavenRepositoryClient(ctx context.Context) common.RepositoryClient {
 	base := common.Client(ctx)
 	if state := settingsState(ctx); state != nil && state.client != nil {
 		base = state.client
@@ -116,7 +116,6 @@ func mavenRepositoryClient(ctx context.Context) *http.Client {
 		cacheConfig.Directory = filepath.Join(base, "remote-maven")
 	}
 	cacheConfig.Offline = mavenOffline(ctx)
-	client.Transport = dependencycache.New(client.Transport, cacheConfig)
 	previous := base.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
 		if len(via) > 0 && via[0].Header.Get("Authorization") != "" {
@@ -133,5 +132,5 @@ func mavenRepositoryClient(ctx context.Context) *http.Client {
 		}
 		return nil
 	}
-	return &client
+	return dependencycache.New(&client, cacheConfig)
 }

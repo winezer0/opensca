@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/tanspec/dependencycache"
 )
 
 // repositoryNetwork retains only connection failures, never artifact, HTTP,
@@ -77,9 +76,6 @@ func (t repositoryTransport) probe(request *http.Request, host *repositoryHost) 
 }
 
 func (n *repositoryNetwork) transport(base http.RoundTripper) http.RoundTripper {
-	if cached, ok := base.(*dependencycache.Transport); ok {
-		base = cached.Unwrap()
-	}
 	if current, ok := base.(repositoryTransport); ok && current.network == n {
 		return base
 	}
