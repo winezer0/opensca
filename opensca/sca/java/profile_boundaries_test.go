@@ -64,7 +64,26 @@ func TestUnknownProfileConditionDoesNotOverrideKnownFalse(t *testing.T) {
 	activation.OS.Version = "unknown"
 	activation.Property.Name = "missing-property-for-profile-test"
 	match, known := pom.profileActivation(ctx, activation)
-	if match || !known || len(pom.Issues) != 1 {
+	if match || !known || len(pom.Issues) != 0 {
 		t.Fatalf("unknown AND false must remain inactive: %+v", pom.Issues)
+	}
+}
+
+func TestProfileActivationDiagnosticsIdentifyIncludedProfiles(t *testing.T) {
+	for _, test := range []struct {
+		name, activation string
+		want             []string
+		included         bool
+	}{
+		{"unknown included", `<os><version>unknown</version></os>`, []string{`profile "target": profile target OS unknown; activation unknown, conservatively included`}, true},
+		{"unknown excluded", `<os><version>unknown</version></os><property><name>absent</name></property>`, nil, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			data := `<project><artifactId>app</artifactId><profiles><profile><id>target</id><activation>` + test.activation + `</activation><modules><module>target</module></modules></profile></profiles></project>`
+			pom := ReadPom(WithConfig(context.Background(), Config{}), strings.NewReader(data))
+			if !reflect.DeepEqual(pom.Issues, test.want) || (len(pom.Modules) > 0) != test.included {
+				t.Fatalf("modules=%v diagnostics=%v", pom.Modules, pom.Issues)
+			}
+		})
 	}
 }

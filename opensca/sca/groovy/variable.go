@@ -77,6 +77,12 @@ func (v gradleVariables) assignment(tokens []gradleToken) bool {
 		return false
 	}
 	key := strings.TrimPrefix(tokens[0].text, gradleExt+".")
-	v[key] = tokens[2:]
+	value, known := v.value(tokens[2:])
+	if !known {
+		v[key] = nil
+		return true
+	}
+	// Gradle literal assignments capture the current value, not a future lookup.
+	v[key] = []gradleToken{{text: value, quote: '\''}}
 	return true
 }

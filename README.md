@@ -77,7 +77,8 @@ Windows 将 ./opensca 换成 .\opensca.exe。
 清单被识别不代表解析结果等同于完整构建。当前边界如下：
 
 - Maven 静态解析采用环境未知的保守审计策略：不读取审计服务端的 JDK、OS/架构、环境变量或文件状态来决定 Profile。显式配置的 `java.jdk`、`java.properties` 和 Profile 启停仍参与判断；其余环境条件保持未知，保留可能的依赖和默认 Profile，并记录诊断。
-- Gradle 外部解析仅在 `-build on` 时启用；静态回退识别 `dependencies` 块内常见配置的字面量坐标、多行命名参数、文件内字面量变量、项目 `gradle.properties` 和常规 `gradle/libs.versions.toml` 库别名。保留直接/开发依赖标记，未解析表达式、动态版本和不支持的声明会产生诊断。Maven 元数据扩展只是近似清单，不等同于 Gradle 的变体、约束和冲突解析；不会执行任意 DSL 或读取服务端 Gradle 用户配置。
+- Gradle 外部解析仅在 `-build on` 时启用；静态回退识别依赖块内的字面量坐标、多行命名参数、按赋值时取值的文件局部变量、项目属性、常规版本目录的库别名和 bundle。支持字面量自定义配置及显式 `extendsFrom`、静态 `include`/`projectDir` 下的项目依赖，以及 Maven BOM 的 `platform`/`enforcedPlatform` 包装。保留直接/开发依赖标记；源码模块按项目关系输出，不编造发布坐标。
+- BOM 仅在同一配置或显式继承链内提供管理版本，来源标记为 `gradle_bom_declaration`，不代表 Gradle 最终选择。冲突、元数据不完整或无可用管理版本时保留无版本组件并诊断。项目引用采用目标模块运行依赖声明的近似并集，排除测试、compile-only 和注解处理配置；不推断插件隐式继承、变体、发布映射、复合构建或冲突胜出版本。自定义版本目录、rich version、动态表达式和任意 DSL 仍不覆盖；Maven 元数据扩展明确标记为近似清单，不要求服务端安装 Java/Gradle，也不读取其 Gradle 用户配置。
 - `setup.py` 只读取直接写在 `install_requires` 列表中的字符串项。
 - 当前没有 `pyproject.toml`（包括 Poetry/uv 配置）、`poetry.lock`、`uv.lock` 或 `go.work` 解析器。
 

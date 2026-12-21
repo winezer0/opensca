@@ -34,7 +34,7 @@ func ParseGradle(ctx context.Context, files []*model.File) []*model.DepGraph {
 		}
 		inputs[name] = string(data)
 	}
-	var roots []*model.DepGraph
+	inventory := gradleInventory{ctx: ctx, inputs: inputs, documents: map[string]*gradleDocument{}}
 	for _, f := range files {
 		if !filter.GroovyGradle(f.Relpath()) {
 			continue
@@ -43,14 +43,16 @@ func ParseGradle(ctx context.Context, files []*model.File) []*model.DepGraph {
 		parser := &gradleStatic{path: name, variables: gradleVariables{}}
 		inputs.configure(parser)
 		parser.parse(inputs[name])
-		root := &model.DepGraph{Path: f.Relpath(), Language: model.Lan_Java, Issues: append(parser.issues, readIssues...)}
-		for _, declaration := range parser.declarations {
-			expandGradleDeclaration(ctx, f, root, declaration)
+		parser.resolvePlatforms(ctx)
+		parser.issues = append(parser.issues, readIssues...)
+		inventory.documents[name] = &gradleDocument{file: f, parser: parser, layout: inputs.projectLayout(name)}
+	}
+	var roots []*model.DepGraph
+	for _, f := range files {
+		name := filepath.ToSlash(f.Relpath())
+		if inventory.documents[name] != nil {
+			roots = append(roots, inventory.graph(name, gradleGraphContext{traversal: &gradleProjectTraversal{seen: map[string]bool{}}}))
 		}
-		if len(parser.declarations) > 0 {
-			root.Issues = append(root.Issues, staticGradleIssue(name, 1, gradleMetadataIssue))
-		}
-		roots = append(roots, root)
 	}
 	return roots
 }
@@ -71,6 +73,10 @@ func expandGradleDeclaration(ctx context.Context, file *model.File, root *model.
 			expanded.RemoveChild(child)
 			child.Path = file.Relpath()
 			child.DeclaredVersion = d.version
+			if d.versionSource != "" {
+				child.DeclaredVersion = ""
+				child.VersionSource = d.versionSource
+			}
 			// Development is Gradle declaration evidence, not a Maven scope.
 			if d.development {
 				child.ForEachNode(func(_, n *model.DepGraph) bool { n.Develop = true; return true })

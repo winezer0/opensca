@@ -2,6 +2,7 @@ package groovy
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -52,7 +53,7 @@ const (
 	gradleExternalIssue        = "applied scripts are not evaluated"
 )
 
-func lexGradle(source string) ([]gradleToken, error) {
+func lexGradle(source, filename string) ([]gradleToken, error) {
 	var tokens []gradleToken
 	line := 1
 	for i := 0; i < len(source); {
@@ -85,7 +86,7 @@ func lexGradle(source string) ([]gradleToken, error) {
 			continue
 		}
 		if c == '\'' || c == '"' {
-			token, next, err := gradleString(source, i, line)
+			token, next, err := gradleString(source, i, line, strings.HasSuffix(filename, ".kts"))
 			if err != nil {
 				return tokens, err
 			}
@@ -129,31 +130,74 @@ func gradleCommentEnd(source string, start int) int {
 	return -1
 }
 
-func gradleString(source string, start, line int) (gradleToken, int, error) {
+func gradleString(source string, start, line int, kotlin bool) (gradleToken, int, error) {
 	quote := source[start]
+	width := 1
 	if strings.HasPrefix(source[start:], strings.Repeat(string(quote), 3)) {
-		return gradleToken{}, start, fmt.Errorf(gradleSyntaxIssue)
-	}
-	var value strings.Builder
-	for i := start + 1; i < len(source); i++ {
-		if source[i] == quote {
-			return gradleToken{text: value.String(), quote: quote, line: line}, i + 1, nil
-		}
-		if source[i] == '\\' && i+1 < len(source) {
-			i++
-			switch source[i] {
-			case '\\', '\'', '"':
-				value.WriteByte(source[i])
-			case '$':
-				value.WriteByte(0) // Escaped dollars must not become interpolation.
-			default:
+		width = 3
+		if kotlin {
+			delimiter := strings.Repeat(string(quote), 3)
+			end := strings.Index(source[start+3:], delimiter)
+			if end < 0 {
 				return gradleToken{}, start, fmt.Errorf(gradleSyntaxIssue)
 			}
+			// Kotlin raw strings are scanned as one literal. Dollar-based
+			// expressions still pass through the bounded evaluator before use.
+			return gradleToken{text: source[start+3 : start+3+end], quote: quote, line: line}, start + end + 6, nil
+		}
+	}
+	closing := strings.Repeat(string(quote), width)
+	var value strings.Builder
+	for i := start + width; i < len(source); i++ {
+		if strings.HasPrefix(source[i:], closing) {
+			return gradleToken{text: value.String(), quote: quote, line: line}, i + width, nil
+		}
+		if source[i] == '\\' && i+1 < len(source) {
+			escaped, next, err := gradleEscape(source, i+1)
+			if err != nil {
+				return gradleToken{}, start, err
+			}
+			value.WriteString(escaped)
+			i = next - 1
 		} else {
 			value.WriteByte(source[i])
 		}
 	}
 	return gradleToken{}, start, fmt.Errorf(gradleSyntaxIssue)
+}
+
+func gradleEscape(source string, index int) (string, int, error) {
+	next := index + 1
+	switch source[index] {
+	case '\\', '\'', '"':
+		return source[index:next], next, nil
+	case 'n':
+		return "\n", next, nil
+	case 'r':
+		return "\r", next, nil
+	case 't':
+		return "\t", next, nil
+	case 'b':
+		return "\b", next, nil
+	case 'f':
+		return "\f", next, nil
+	case 'u':
+		if index+4 >= len(source) {
+			return "", index, fmt.Errorf(gradleSyntaxIssue)
+		}
+		decoded, err := strconv.ParseUint(source[index+1:index+5], 16, 16)
+		if err != nil {
+			return "", index, fmt.Errorf(gradleSyntaxIssue)
+		}
+		if decoded == '$' || decoded >= 0xd800 && decoded <= 0xdfff {
+			return "\x00", index + 5, nil
+		}
+		return string(rune(decoded)), index + 5, nil
+	default:
+		// Escaped dollars and unsupported escapes stay opaque; finish the string
+		// without turning them into interpolation or hiding later declarations.
+		return "\x00", next, nil
+	}
 }
 
 func gradleClose(tokens []gradleToken, start int) int {

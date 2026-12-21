@@ -62,7 +62,7 @@ func TestExplicitTargetInputsAndUnknownConditions(t *testing.T) {
 	}{
 		{"unknown", Config{}, []string{"target-module", "default-module"}, 2},
 		{"explicit target", Config{JDK: "21", Properties: map[string]string{"env.OPENSCA_PROFILE_TARGET": "yes"}}, []string{"target-module"}, 0},
-		{"known false vetoes unknown", Config{JDK: "17"}, []string{"default-module"}, 1},
+		{"known false vetoes unknown", Config{JDK: "17"}, []string{"default-module"}, 0},
 		{"explicit enable", Config{Profiles: []string{"target"}}, []string{"target-module"}, 0},
 		{"explicit disable", Config{Profiles: []string{"!target"}}, []string{"default-module"}, 0},
 	} {

@@ -2,6 +2,7 @@ package java
 
 import (
 	"context"
+	"fmt"
 	"strings"
 )
 
@@ -30,11 +31,11 @@ const (
 	unknownTargetOS               = "profile target OS unknown"
 	unknownTargetEnvironment      = "profile target environment property unknown: "
 	unknownTargetFile             = "profile target file state unknown: "
+	profileActivationDiagnostic   = "profile %q: %s"
 )
 
-func (p *Pom) unknownActivation(reason string) bool {
+func (p *Pom) unknownActivation(reason string) {
 	p.Issues = append(p.Issues, reason+conservativeProfileDiagnostic)
-	return true
 }
 
 func (p *Pom) applyProfiles(ctx context.Context) {
@@ -60,7 +61,11 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 			definiteActive = true
 			continue
 		}
+		issueStart := len(p.Issues)
 		match, known := p.profileActivation(ctx, profile.Activation)
+		for i := issueStart; i < len(p.Issues); i++ {
+			p.Issues[i] = fmt.Sprintf(profileActivationDiagnostic, profile.ID, p.Issues[i])
+		}
 		if match {
 			active = append(active, profile)
 			definiteActive = definiteActive || known
@@ -96,10 +101,12 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 // known is false only when the final decision depends on unknown target conditions.
 func (p *Pom) profileActivation(ctx context.Context, a Activation) (match, known bool) {
 	conditions := []bool{}
+	var reasons []string
 	known = true
 	unknown := func(reason string) bool {
 		known = false
-		return p.unknownActivation(reason)
+		reasons = append(reasons, reason)
+		return true
 	}
 	if a.JDK != "" {
 		v := configuredJavaVersion(ctx)
@@ -147,6 +154,9 @@ func (p *Pom) profileActivation(ctx context.Context, a Activation) (match, known
 		if !condition {
 			return false, true
 		}
+	}
+	for _, reason := range reasons {
+		p.unknownActivation(reason)
 	}
 	return true, known
 }

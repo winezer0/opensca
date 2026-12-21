@@ -10,33 +10,42 @@ type gradleDeclaration struct {
 	configuration                               string
 	line                                        int
 	development                                 bool
+	project, platform, versionSource            string
 }
 
 type gradleStatic struct {
-	path         string
-	variables    gradleVariables
-	catalog      map[string]gradleDeclaration
-	declarations []gradleDeclaration
-	issues       []string
+	path           string
+	variables      gradleVariables
+	catalog        map[string]gradleDeclaration
+	bundles        map[string][]gradleDeclaration
+	configurations gradleConfigurationGraph
+	declarations   []gradleDeclaration
+	issues         []string
 }
 
 var gradleConfigurations = map[string]bool{
-	"api": false, "implementation": false, "compile": false, "compileOnly": false,
-	"runtime": false, "runtimeOnly": false, "annotationProcessor": false,
+	"api": false, "implementation": false, "compile": false, gradleCompileOnly: false,
+	"runtime": false, "runtimeOnly": false, gradleAnnotationProcessor: false,
 	"testImplementation": true, "testCompile": true, "testCompileOnly": true,
 	"testRuntime": true, "testRuntimeOnly": true, "testAnnotationProcessor": true,
 	"androidTestImplementation": true, "testFixturesApi": true, "testFixturesImplementation": true,
 }
+
+const (
+	gradleCompileOnly         = "compileOnly"
+	gradleAnnotationProcessor = "annotationProcessor"
+)
 
 func (s *gradleStatic) issue(line int, reason string) {
 	s.issues = append(s.issues, fmt.Sprintf(gradleIssue, s.path, line, reason))
 }
 
 func (s *gradleStatic) parse(source string) {
-	tokens, err := lexGradle(source)
+	tokens, err := lexGradle(source, s.path)
 	if err != nil {
 		s.issue(1, gradleSyntaxIssue)
 	}
+	s.prepareConfigurations(tokens)
 	s.scan(tokens, false)
 }
 
@@ -57,6 +66,12 @@ func (s *gradleStatic) scan(tokens []gradleToken, ext bool) {
 
 func (s *gradleStatic) statement(tokens []gradleToken, ext bool) {
 	if len(tokens) == 0 {
+		return
+	}
+	if tokens[0].text == gradleConfigurationContainer || strings.HasPrefix(tokens[0].text, gradleConfigurationContainer+".") {
+		return
+	}
+	if len(tokens) > 3 && (tokens[0].text == gradleVal || tokens[0].text == gradleVar || tokens[0].text == gradleDef) && strings.HasPrefix(tokens[3].text, gradleConfigurationContainer+".") {
 		return
 	}
 	if tokens[0].quote == 0 && s.variables.assignment(tokens) {
@@ -125,9 +140,13 @@ func (s *gradleStatic) dependency(tokens []gradleToken) {
 		return
 	}
 	first := tokens[0]
-	development, supported := gradleConfigurations[first.text]
+	_, supported := s.configurations.parents[first.text]
 	_, shadowed := s.variables[first.text]
-	if !supported || shadowed || first.quote != 0 {
+	if first.text == gradleAdd && first.quote == 0 {
+		s.addDependency(tokens)
+		return
+	}
+	if !supported || shadowed && first.quote == 0 {
 		s.issue(first.line, gradleConfigIssue+first.text)
 		return
 	}
@@ -146,13 +165,16 @@ func (s *gradleStatic) dependency(tokens []gradleToken) {
 		s.issue(first.line, gradleModifierIssue)
 		args = args[:index]
 	}
-	d, reason := s.coordinate(args)
+	declarations, reason := s.coordinates(args)
 	if reason != "" {
 		s.issue(first.line, reason)
 		return
 	}
-	d.configuration, d.line, d.development = first.text, first.line, development
-	s.declarations = append(s.declarations, d)
+	development := s.classifyConfiguration(first.text, first.line)
+	for _, d := range declarations {
+		d.configuration, d.line, d.development = first.text, first.line, development
+		s.declarations = append(s.declarations, d)
+	}
 }
 
 func gradleModifierStart(tokens []gradleToken) int {
@@ -245,10 +267,13 @@ func parseGradleCoordinate(value string) (gradleDeclaration, string) {
 }
 
 func validateGradleDeclaration(d gradleDeclaration) (gradleDeclaration, string) {
+	if strings.IndexFunc(d.group+d.name+d.version+d.classifier+d.packaging, func(r rune) bool { return r <= ' ' || r == 127 }) >= 0 {
+		return d, gradleExpressionIssue
+	}
 	if d.group == "" || d.name == "" || strings.ContainsAny(d.group+d.name+d.classifier+d.packaging, " \t\r\n:$@/\\\x00") {
 		return d, gradleExpressionIssue
 	}
-	if d.version == "" || strings.ContainsAny(d.version, " \t\r\n$+*[](),:@/\\\x00") || strings.HasPrefix(d.version, gradleLatestPrefix) {
+	if strings.ContainsAny(d.version, " \t\r\n$+*[](),:@/\\\x00") || strings.HasPrefix(d.version, gradleLatestPrefix) {
 		return d, gradleVersionIssue
 	}
 	return d, ""

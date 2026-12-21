@@ -44,7 +44,7 @@ func (in gradleInputs) configure(s *gradleStatic) {
 	name := path.Join(root, "gradle", gradleCatalog)
 	if data, ok := in[name]; ok {
 		var valid bool
-		s.catalog, valid = readGradleCatalog(data)
+		s.catalog, s.bundles, valid = readGradleCatalogEntries(data)
 		if !valid {
 			s.issue(1, gradleCatalogIssue+name)
 		}
@@ -64,7 +64,7 @@ func (in gradleInputs) standaloneRoot(dirs []string) string {
 
 func (in gradleInputs) customCatalog(root string) bool {
 	for _, file := range []string{gradleSettings, gradleKotlinSettings} {
-		tokens, err := lexGradle(in[path.Join(root, file)])
+		tokens, err := lexGradle(in[path.Join(root, file)], file)
 		if err != nil {
 			return true
 		}
@@ -102,17 +102,23 @@ func (s *gradleStatic) properties(filename, source string) {
 }
 
 func readGradleCatalog(source string) (map[string]gradleDeclaration, bool) {
+	libraries, _, valid := readGradleCatalogEntries(source)
+	return libraries, valid
+}
+
+func readGradleCatalogEntries(source string) (map[string]gradleDeclaration, map[string][]gradleDeclaration, bool) {
 	var catalog struct {
-		Versions  map[string]any `toml:"versions"`
-		Libraries map[string]any `toml:"libraries"`
+		Versions  map[string]any      `toml:"versions"`
+		Libraries map[string]any      `toml:"libraries"`
+		Bundles   map[string][]string `toml:"bundles"`
 	}
 	if _, err := toml.Decode(source, &catalog); err != nil {
-		return nil, false
+		return nil, nil, false
 	}
 	out := map[string]gradleDeclaration{}
 	seen := map[string]bool{}
 	for alias, value := range catalog.Libraries {
-		key := strings.NewReplacer("-", ".", "_", ".").Replace(alias)
+		key := gradleCatalogAccessor(alias)
 		if seen[key] {
 			delete(out, key)
 			continue
@@ -123,12 +129,50 @@ func readGradleCatalog(source string) (map[string]gradleDeclaration, bool) {
 			out[key] = d
 		}
 	}
-	return out, true
+	bundles := map[string][]gradleDeclaration{}
+	seen = map[string]bool{}
+	for alias, members := range catalog.Bundles {
+		key := gradleCatalogAccessor(alias)
+		if seen[key] {
+			delete(bundles, key)
+			continue
+		}
+		seen[key] = true
+		entries, valid := gradleBundleMembers(members, catalog.Libraries, out)
+		if valid {
+			bundles[key] = entries
+		}
+	}
+	return out, bundles, true
+}
+
+func gradleCatalogAccessor(alias string) string {
+	return strings.NewReplacer("-", ".", "_", ".").Replace(alias)
+}
+
+func gradleBundleMembers(members []string, libraries map[string]any, parsed map[string]gradleDeclaration) ([]gradleDeclaration, bool) {
+	var entries []gradleDeclaration
+	seen := map[string]bool{}
+	for _, member := range members {
+		if _, exists := libraries[member]; !exists {
+			return nil, false
+		}
+		d, ok := parsed[gradleCatalogAccessor(member)]
+		if !ok {
+			return nil, false
+		}
+		if !seen[member] {
+			entries = append(entries, d)
+			seen[member] = true
+		}
+	}
+	return entries, true
 }
 
 func gradleCatalogLibrary(value any, versions map[string]any) (gradleDeclaration, bool) {
 	if text, ok := value.(string); ok {
-		if len(strings.Split(text, ":")) != 3 || strings.Contains(text, "@") {
+		parts := strings.Split(text, ":")
+		if len(parts) != 3 || parts[2] == "" || strings.Contains(text, "@") {
 			return gradleDeclaration{}, false
 		}
 		d, reason := parseGradleCoordinate(text)
@@ -153,12 +197,22 @@ func gradleCatalogLibrary(value any, versions map[string]any) (gradleDeclaration
 		d.group, d.name = parts[0], parts[1]
 	}
 	d.version, _ = table[gradleVersion].(string)
+	if value, present := table[gradleVersion]; present {
+		_, literal := value.(string)
+		_, reference := value.(map[string]any)
+		if !literal && !reference || literal && d.version == "" {
+			return d, false
+		}
+	}
 	if ref, ok := table[gradleVersion].(map[string]any); ok {
 		name, _ := ref[gradleVersionRef].(string)
 		if len(ref) != 1 || name == "" {
 			return d, false
 		}
 		d.version, _ = versions[name].(string)
+		if d.version == "" {
+			return d, false
+		}
 	}
 	d, reason := validateGradleDeclaration(d)
 	return d, reason == ""
