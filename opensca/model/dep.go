@@ -211,18 +211,8 @@ func (dep *DepGraph) Flush() {
 		return true
 	})
 
-	// 去除非实际引用的关系
-	dep.ForEachNode(func(p, n *DepGraph) bool {
-		// 非开发组件的父组件为开发组件时 删除和开发父组件依赖关系
-		if !n.Develop {
-			for _, p := range n.Parents {
-				if p.Develop {
-					p.RemoveChild(n)
-				}
-			}
-		}
-		return true
-	})
+	// 共享组件被生产路径引用，不会使开发路径上的原始声明失效。
+	// 保留完整事实图；按作用域过滤由端点投影负责。
 }
 
 // Build 构建依赖图路径

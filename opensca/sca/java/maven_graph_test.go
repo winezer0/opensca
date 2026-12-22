@@ -136,7 +136,7 @@ func TestMavenDirectVersionWinsAndDevelopmentPathsStaySeparate(t *testing.T) {
 		t.Fatal("effective direct node or incoming references lost")
 	}
 	root.Build(false, model.Lan_Java)
-	if len(root.Children[0].Children) != 0 || root.Children[1].Children[0].Version != "2" || !root.Children[1].Children[0].Direct || root.Children[1].Children[0].Develop {
+	if len(root.Children[0].Children) != 1 || root.Children[0].Children[0] != root.Children[2] || root.Children[1].Children[0].Version != "2" || !root.Children[1].Children[0].Direct || root.Children[1].Children[0].Develop {
 		t.Fatal("nearest/direct mediation or development context lost")
 	}
 	root.RemoveDevelop()

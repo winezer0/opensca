@@ -34,3 +34,27 @@ func TestGraphCopiesPreserveOccurrenceMetadata(t *testing.T) {
 		})
 	}
 }
+
+func TestScopeProjectionKeepsCompleteFactsReusable(t *testing.T) {
+	root := &model.DepGraph{Name: "app"}
+	development := &model.DepGraph{Name: "tests", Develop: true}
+	production := &model.DepGraph{Name: "production"}
+	shared := &model.DepGraph{Name: "shared", Version: "1"}
+	root.AppendChild(development)
+	root.AppendChild(production)
+	development.AppendChild(shared)
+	production.AppendChild(shared)
+	development.Declarations = []model.DependencyDeclaration{{Target: shared, Version: "1", Scope: "test"}}
+	root.Build(false, model.Lan_Java)
+	facts := Facts(root)
+	if len(facts.Children[0].Children) != 1 || facts.Children[0].Children[0] != facts.Children[1].Children[0] {
+		t.Fatal("facts lost the shared development reference")
+	}
+	projected := Project(facts, true)
+	if len(projected.Children) != 1 || projected.Children[0].Name != "production" || len(projected.Children[0].Children) != 1 {
+		t.Fatal("runtime projection lost production reachability or retained the development root")
+	}
+	if len(facts.Children) != 2 || len(facts.Children[0].Children) != 1 || facts.Children[0].Declarations[0].Target != facts.Children[0].Children[0] {
+		t.Fatal("runtime projection mutated the independent facts")
+	}
+}
