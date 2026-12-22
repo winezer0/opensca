@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/endpoint"
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/versionaudit"
+	"github.com/winezer0/scago/versionaudit"
 )
 
 // AuditCandidates explicitly projects dependency declarations into audit
@@ -25,7 +25,7 @@ func AuditCandidates(ctx context.Context, arg *TaskArg, facts ...*model.DepGraph
 	if arg.VersionDirectory != nil {
 		directory = versionDirectoryAdapter{source: arg.VersionDirectory}
 	} else {
-		cfg, err := arg.Config.VersionAudit.Environment()
+		cfg, err := arg.Config.VersionAudit.Environment("opensca")
 		if err != nil {
 			return nil, err
 		}

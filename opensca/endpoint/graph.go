@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/versionaudit"
+	"github.com/winezer0/scago/versionaudit"
 )
 
 const missingConcreteVersionDiagnostic = "actual dependency version is undetermined: "

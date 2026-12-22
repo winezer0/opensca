@@ -2,7 +2,7 @@ package endpoint
 
 import (
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/versionaudit"
+	"github.com/winezer0/scago/versionaudit"
 )
 
 // Facts copies a parser graph without catalog access or candidate substitution.

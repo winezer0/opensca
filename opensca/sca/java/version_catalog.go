@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"github.com/winezer0/scago/versionaudit"
 	"io"
 	"os"
 	"path/filepath"
@@ -138,7 +139,7 @@ func readMavenCatalog(reader io.Reader, dep PomDependency) ([]string, error) {
 	}
 	var valid []string
 	for _, version := range metadata.Versions {
-		if mavenSatisfies(version, nil) {
+		if (versionaudit.MavenConstraints{}).Matches(version) {
 			valid = append(valid, version)
 		}
 	}

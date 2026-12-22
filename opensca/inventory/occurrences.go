@@ -134,7 +134,7 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 				}
 				relation.DeclarationIDs = append(relation.DeclarationIDs, declaration.ID)
 				if native.Version != "" && child.Version != "" && native.Version != child.Version {
-					document.Decisions = append(document.Decisions, inventory.Decision{ID: relation.ID + "/" + declaration.ID, Kind: inventory.DecisionMediation, Original: native.Version, Effective: child.Version, Context: node.Context, Evidence: []inventory.Reference{evidence}})
+					document.Decisions = append(document.Decisions, inventory.Decision{ID: relation.ID + "/" + declaration.ID, Kind: inventory.DecisionMediation, NodeID: target.ID, DeclarationIDs: []string{declaration.ID}, Original: native.Version, Effective: child.Version, Context: target.Context, Evidence: []inventory.Reference{evidence}})
 				}
 			}
 			document.Relations = append(document.Relations, relation)

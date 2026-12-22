@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"deps.dev/util/semver"
+	"github.com/winezer0/scago/versionaudit"
 
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
@@ -116,8 +116,8 @@ func matchesParent(p *Pom, dep PomDependency) bool {
 		return false
 	}
 	if strings.ContainsAny(dep.Version, "[](),") {
-		constraint, err := semver.Maven.ParseConstraint(dep.Version)
-		return err == nil && mavenSatisfies(identity.Version, []*semver.Constraint{constraint})
+		constraint, err := versionaudit.ParseMavenConstraints([]string{dep.Version})
+		return err == nil && constraint.Matches(identity.Version)
 	}
 	return identity.Version == dep.Version || strings.Contains(identity.Version, "${") || strings.Contains(dep.Version, "${")
 }

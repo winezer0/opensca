@@ -9,6 +9,7 @@ import (
 
 	"deps.dev/util/semver"
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/versionaudit"
 )
 
 const (
@@ -120,23 +121,23 @@ func chooseMavenVersions(requests map[string][]mavenRequirement, catalogs *maven
 }
 
 func selectMavenVersion(hard []string, requests []mavenRequirement, catalogs *mavenVersionCatalog) (string, error) {
-	var constraints []*semver.Constraint
-	var pin string
-	for _, raw := range hard {
-		constraint, err := semver.Maven.ParseConstraint(raw)
-		if err != nil {
-			return "", fmt.Errorf(mavenInvalidRange)
-		}
-		constraints = append(constraints, constraint)
-		if strings.HasPrefix(raw, "[") && strings.HasSuffix(raw, "]") && !strings.Contains(raw, ",") {
-			pin = strings.TrimSuffix(strings.TrimPrefix(raw, "["), "]")
-		}
+	constraints, err := versionaudit.ParseMavenConstraints(hard)
+	if err != nil {
+		return "", fmt.Errorf(mavenInvalidRange)
 	}
+	pin := constraints.Pin
 	if pin != "" {
-		if mavenSatisfies(pin, constraints) {
+		if constraints.Matches(pin) {
 			return pin, nil
 		}
 		return "", fmt.Errorf(mavenHardConflict)
+	}
+	var preferred []string
+	for _, request := range requests {
+		preferred = append(preferred, request.declaration)
+	}
+	if version := constraints.Preferred(preferred); version != "" {
+		return version, nil
 	}
 	var candidates []string
 	available := false
@@ -150,27 +151,11 @@ func selectMavenVersion(hard []string, requests []mavenRequirement, catalogs *ma
 	}
 	sort.Slice(candidates, func(i, j int) bool { return semver.Maven.Compare(candidates[i], candidates[j]) > 0 })
 	for _, version := range candidates {
-		if mavenSatisfies(version, constraints) {
+		if constraints.Matches(version) {
 			return version, nil
 		}
 	}
 	return "", fmt.Errorf(mavenNoMatchingVersion)
-}
-
-func mavenSatisfies(raw string, constraints []*semver.Constraint) bool {
-	if !model.IsConcreteVersion(raw) || strings.ContainsAny(raw, "/\\:$") || strings.HasPrefix(raw, "latest.") || strings.HasSuffix(raw, "+") {
-		return false
-	}
-	version, err := semver.Maven.Parse(raw)
-	if err != nil {
-		return false
-	}
-	for _, constraint := range constraints {
-		if !constraint.MatchVersion(version) {
-			return false
-		}
-	}
-	return true
 }
 
 func mavenSelectionKey(selection map[string]string) string {

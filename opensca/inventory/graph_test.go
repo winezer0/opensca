@@ -67,6 +67,9 @@ func TestNativeDeclarationsKeepOtherOccurrencesAndFrameworkContexts(t *testing.T
 	if len(doc.Components) != 1 || len(doc.Components[0].Declarations) != 2 || len(doc.Decisions) != 1 {
 		t.Fatalf("lost independent syntax: %+v", doc)
 	}
+	if len(inventory.DeclarationResolutions(doc)) != 1 {
+		t.Fatal("mediation lost declaration/occurrence references")
+	}
 	found := false
 	for _, declaration := range doc.Components[0].Declarations {
 		if declaration.Version == "1" {

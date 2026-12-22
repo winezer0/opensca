@@ -44,6 +44,47 @@ func rangeContext(t *testing.T, versions []string) (context.Context, *model.Diag
 	return model.WithDiagnostics(ctx)
 }
 
+// Expected selections were checked with Maven 3.9.9 dependency:tree against a
+// file repository containing exactly these versions and the same bridge range.
+func TestMavenDirectVersionWithTransitiveRange(t *testing.T) {
+	for _, tc := range []struct{ name, declaration, want string }{
+		{"ordinary", "33.7.2-jre", "33.7.2-jre"},
+		{"strict", "[33.7.2-jre]", "33.7.2-jre"},
+		{"outside range", "9.0", "33.8.0-jre"},
+	} {
+		for _, reversed := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/reverse=%t", tc.name, reversed), func(t *testing.T) {
+				ctx, diagnostics := rangeContext(t, []string{"9.0", "33.7.2-jre", "33.8.0-jre"})
+				deps := rangeDependency("target", tc.declaration) + rangeDependency("bridge", "1")
+				if reversed {
+					deps = rangeDependency("bridge", "1") + rangeDependency("target", tc.declaration)
+				}
+				get := func(dep PomDependency, _ ...[]Repository) *Pom {
+					children := ""
+					if dep.ArtifactId == "bridge" {
+						children = rangeDependency("target", "[10.+,)")
+					}
+					return ReadPom(ctx, strings.NewReader(rangePom(dep.ArtifactId, dep.Version, children)))
+				}
+				graph := parsePom(ctx, ReadPom(ctx, strings.NewReader(rangePom("app", "1", deps))), get)
+				count := 0
+				graph.ForEachNode(func(_, node *model.DepGraph) bool {
+					if node.Name == "target" {
+						count++
+						if node.Version != tc.want {
+							t.Errorf("version=%s want=%s", node.Version, tc.want)
+						}
+					}
+					return true
+				})
+				if count != 1 || len(diagnostics.List()) != 0 {
+					t.Fatalf("targets=%d diagnostics=%v", count, diagnostics.List())
+				}
+			})
+		}
+	}
+}
+
 func TestMavenHardRequirementsAndSelectedSubgraph(t *testing.T) {
 	for _, scenario := range []struct {
 		name, left, right, want string
@@ -54,9 +95,13 @@ func TestMavenHardRequirementsAndSelectedSubgraph(t *testing.T) {
 		{"intersection", "[1,4)", "[2,3]", "3", []string{"1", "2", "3", "4"}, false},
 		{"union", "(,1],[3,)", "[2,4)", "3", []string{"1", "2", "3", "4"}, false},
 		{"qualifiers", "[1,2)", "[1,)", "1.5", []string{"1", "1.5-rc1", "1.5", "2"}, false},
+		{"ordinary version satisfies range", "1.5", "[1,2)", "1.5", []string{"1", "1.5", "1.9"}, false},
+		{"ordinary version outside range", "1", "[2,4)", "3", []string{"1", "2", "3"}, false},
+		{"guava literal plus lower bound", "33.7.2-jre", "[10.+,)", "33.7.2-jre", []string{"33.7.2-jre", "33.8.0-jre"}, false},
 		{"pin conflict", "[2]", "[3]", "", nil, true},
 		{"empty intersection", "[1,2)", "[3,4)", "", []string{"1", "2", "3"}, true},
-		{"unavailable catalog", "[1,3]", "1", "", nil, true},
+		{"ordinary preference needs no catalog", "[1,3]", "1", "1", nil, false},
+		{"unavailable catalog", "[2,3]", "1", "", nil, true},
 		{"malformed", "[broken", "1", "", nil, true},
 	} {
 		for _, reversed := range []bool{false, true} {

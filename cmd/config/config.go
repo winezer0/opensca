@@ -15,7 +15,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
 	"github.com/winezer0/opensca/v3/opensca/settings"
-	"github.com/winezer0/opensca/v3/opensca/versionaudit"
+	"github.com/winezer0/scago/versionaudit"
 )
 
 type Config struct {
