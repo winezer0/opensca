@@ -54,7 +54,7 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 			refs[current.node] = ref
 		}
 		node := inventory.Occurrence(component, document.Origin, ref, map[string]string{moduleContext: current.node.Path})
-		node.Project = current.node.Project || current.node.Name == "" && component.PURL == ""
+		node.Project = current.node.Project && !current.node.ProjectDependency || current.node.Name == "" && component.PURL == ""
 		nodes[current.node] = node
 		sourcePath := current.node.SourcePath
 		if sourcePath == "" {

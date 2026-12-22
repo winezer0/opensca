@@ -40,7 +40,7 @@ func Expand(ctx context.Context, root *model.DepGraph, directory versionaudit.Di
 			if unresolvedDeclaration || candidate.VersionSource == string(versionaudit.PublishedEndpoint) || candidate.VersionSource == string(versionaudit.BoundaryFallback) {
 				continue
 			}
-			connect(candidate, n.Children, variants)
+			connect(candidate, n, variants)
 		}
 	}
 	return variants[root]
@@ -48,7 +48,7 @@ func Expand(ctx context.Context, root *model.DepGraph, directory versionaudit.Di
 
 // candidates resolves one declaration while retaining manifest evidence.
 func candidates(ctx context.Context, n *model.DepGraph, directory versionaudit.Directory) []*model.DepGraph {
-	base := clone(n)
+	base := n.CloneMetadata()
 	if n.Project {
 		// Reactor modules may also be reached through dependency edges. Their
 		// project version is model evidence, not that incoming declaration.
@@ -93,7 +93,7 @@ func candidates(ctx context.Context, n *model.DepGraph, directory versionaudit.D
 	}
 	var nodes []*model.DepGraph
 	for _, item := range result.Candidates {
-		node := clone(n)
+		node := n.CloneMetadata()
 		node.Version, node.VersionSource, node.PackageURL = item.Version, string(item.Source), ""
 		nodes = append(nodes, node)
 	}
@@ -107,19 +107,19 @@ func nameForDiagnostic(n *model.DepGraph) string {
 	return n.Name
 }
 
-// clone copies metadata without copying graph indexes or edges.
-func clone(n *model.DepGraph) *model.DepGraph {
-	return &model.DepGraph{PackageURL: n.PackageURL, PackageType: n.PackageType, Classifier: n.Classifier, Project: n.Project,
-		DeclaredVersion: n.DeclaredVersion, VersionSource: n.VersionSource, Vendor: n.Vendor, Name: n.Name, Version: n.Version,
-		Language: n.Language, Path: n.Path, Licenses: append([]string(nil), n.Licenses...), Issues: append([]string(nil), n.Issues...),
-		Develop: n.Develop, Direct: n.Direct, DirectKnown: n.DirectKnown}
-}
-
 // connect binds candidate nodes using the original graph's verified edges.
-func connect(parent *model.DepGraph, children []*model.DepGraph, variants map[*model.DepGraph][]*model.DepGraph) {
-	for _, child := range children {
+func connect(parent, original *model.DepGraph, variants map[*model.DepGraph][]*model.DepGraph) {
+	for _, child := range original.Children {
 		for _, target := range variants[child] {
 			parent.AppendChild(target)
+		}
+	}
+	for _, declaration := range original.Declarations {
+		for _, target := range variants[declaration.Target] {
+			copy := declaration
+			copy.Target = target
+			copy.Exclusions = append([]string(nil), declaration.Exclusions...)
+			parent.Declarations = append(parent.Declarations, copy)
 		}
 	}
 }

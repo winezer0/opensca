@@ -3,7 +3,9 @@ package model
 import (
 	"fmt"
 	"github.com/winezer0/scago/inventory"
+	"maps"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -38,7 +40,9 @@ type DepGraph struct {
 	PackageType   string
 	Classifier    string
 	Project       bool
-	Issues        []string
+	// ProjectDependency identifies a consumed reactor artifact, rather than a source module occurrence.
+	ProjectDependency bool
+	Issues            []string
 	// 厂商
 	Vendor string
 	// 名称
@@ -66,6 +70,25 @@ type DepGraph struct {
 	cset     map[*DepGraph]bool
 	// 附加信息
 	Expand any
+}
+
+// CloneMetadata copies node metadata with independent maps and slices, omitting
+// graph links, edge declarations and traversal state. Graph transformations must
+// reconnect children and remap declaration targets to their own copied nodes.
+func (dep *DepGraph) CloneMetadata() *DepGraph {
+	copy := *dep
+	copy.Parents, copy.Children, copy.Declarations = nil, nil, nil
+	copy.pset, copy.cset, copy.licenseMap, copy.Expand = nil, nil, nil, nil
+	copy.Context = maps.Clone(dep.Context)
+	copy.Licenses, copy.Issues = slices.Clone(dep.Licenses), slices.Clone(dep.Issues)
+	copy.Decisions = slices.Clone(dep.Decisions)
+	for i := range copy.Decisions {
+		decision := &copy.Decisions[i]
+		decision.Context = maps.Clone(decision.Context)
+		decision.Native = slices.Clone(decision.Native)
+		decision.Evidence = slices.Clone(decision.Evidence)
+	}
+	return &copy
 }
 
 // AppendChild 添加子依赖

@@ -9,32 +9,11 @@ import (
 // Every verified edge is retained, including shared nodes and cycles. The
 // parser's graph and its scratch state remain owned by the parser.
 func Facts(root *model.DepGraph) *model.DepGraph {
-	if root == nil {
-		return nil
-	}
-	copies := map[*model.DepGraph]*model.DepGraph{}
-	queue := []*model.DepGraph{root}
-	var originals []*model.DepGraph
-	for len(queue) > 0 {
-		n := queue[0]
-		queue = queue[1:]
-		if n == nil || copies[n] != nil {
-			continue
-		}
-		copies[n] = fact(n)
-		originals = append(originals, n)
-		queue = append(queue, n.Children...)
-	}
-	for _, n := range originals {
-		for _, child := range n.Children {
-			copies[n].AppendChild(copies[child])
-		}
-	}
-	return copies[root]
+	return copyGraph(root, false, fact)
 }
 
 func fact(n *model.DepGraph) *model.DepGraph {
-	base := clone(n)
+	base := n.CloneMetadata()
 	if n.Project {
 		base.DeclaredVersion = ""
 		return base

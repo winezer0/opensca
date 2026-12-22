@@ -5,10 +5,14 @@ import "github.com/winezer0/opensca/v3/opensca/model"
 // Project copies a graph while excluding development-only paths when requested.
 // Metadata, shared identities and cycles are preserved without aliasing edges.
 func Project(root *model.DepGraph, excludeDev bool) *model.DepGraph {
+	return copyGraph(root, excludeDev, (*model.DepGraph).CloneMetadata)
+}
+
+func copyGraph(root *model.DepGraph, excludeDev bool, transform func(*model.DepGraph) *model.DepGraph) *model.DepGraph {
 	if root == nil || excludeDev && root.Develop {
 		return nil
 	}
-	copies := map[*model.DepGraph]*model.DepGraph{root: clone(root)}
+	copies := map[*model.DepGraph]*model.DepGraph{root: transform(root)}
 	queue := []*model.DepGraph{root}
 	for len(queue) > 0 {
 		node := queue[0]
@@ -18,7 +22,7 @@ func Project(root *model.DepGraph, excludeDev bool) *model.DepGraph {
 				continue
 			}
 			if copies[child] == nil {
-				copies[child] = clone(child)
+				copies[child] = transform(child)
 				queue = append(queue, child)
 			}
 			copies[node].AppendChild(copies[child])

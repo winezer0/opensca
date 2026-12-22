@@ -51,13 +51,14 @@ func FromGraphs(deps []*model.DepGraph, limits inventory.Limits) (sbom.Document,
 		// Keep native development declarations in the independent inventory.
 
 		purl := graphPURL(current)
-		if current.Project && purl != "" && !projects[purl] {
+		project := current.Project && !current.ProjectDependency
+		if project && purl != "" && !projects[purl] {
 			document.ProjectComponents = append(document.ProjectComponents, graphComponent(purl, current))
 			projects[purl] = true
 		}
-		if !current.Project && purl != "" {
+		if !project && purl != "" {
 			addGraphComponent(&document, components, purl, current)
-		} else if !current.Project && strings.TrimSpace(current.Name) != "" {
+		} else if !project && strings.TrimSpace(current.Name) != "" {
 			identityIssues = append(identityIssues, fmt.Sprintf("component has no complete package URL: %s@%s", current.Name, current.Version))
 		}
 		// The shared SBOM limit includes real project roots as well as libraries.
@@ -130,12 +131,13 @@ func graphPURL(node *model.DepGraph) string {
 
 func addGraphComponent(document *sbom.Document, indexes map[string]int, purl string, node *model.DepGraph) {
 	component := graphComponent(purl, node)
-	if index, exists := indexes[purl]; exists {
+	key := inventory.ComponentID(component, document.Origin)
+	if index, exists := indexes[key]; exists {
 		sbom.MergeVersionEvidence(&document.Components[index], component)
 		document.Components[index].Direct = document.Components[index].Direct || component.Direct
 		return
 	}
-	indexes[purl] = len(document.Components)
+	indexes[key] = len(document.Components)
 	document.Components = append(document.Components, component)
 }
 

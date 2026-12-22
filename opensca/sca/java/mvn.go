@@ -53,6 +53,7 @@ func ParsePoms(ctx context.Context, poms []*Pom, exclusion []*Pom, call func(pom
 			root.ForEachNode(func(_, n *model.DepGraph) bool {
 				if _, ok := gavMap[n.Vendor+":"+n.Name+":"+n.Version]; ok {
 					n.Project = true
+					n.ProjectDependency = n != root
 				}
 				return true
 			})
