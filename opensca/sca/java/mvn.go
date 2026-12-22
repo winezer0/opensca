@@ -2,6 +2,7 @@ package java
 
 import (
 	"context"
+	"github.com/winezer0/scago/inventory"
 	"strings"
 	"sync"
 
@@ -192,6 +193,7 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 		}
 		parentPom.PomDependency = parent
 		pom.Issues = append(pom.Issues, parentPom.Issues...)
+		pom.Diagnostics = append(pom.Diagnostics, parentPom.Diagnostics...)
 		parent = parentPom.Parent
 
 		// 继承properties
@@ -263,6 +265,7 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 		// import引入的pom需要继承parent
 		inheritPomSeen(ipom, getpom, imports)
 		pom.Issues = append(pom.Issues, ipom.Issues...)
+		pom.Diagnostics = append(pom.Diagnostics, ipom.Diagnostics...)
 
 		// 复制dependencyManagement内容
 		for _, idep := range ipom.DependencyManagement {
@@ -315,7 +318,7 @@ func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced ma
 		}
 	}
 
-	root := &model.DepGraph{Vendor: pom.GroupId, Name: pom.ArtifactId, Version: pom.Version, Path: pom.File.Relpath(), Language: model.Lan_Java, Project: true, Direct: true, DirectKnown: true, Issues: append([]string(nil), pom.Issues...)}
+	root := &model.DepGraph{Vendor: pom.GroupId, Name: pom.ArtifactId, Version: pom.Version, Path: pom.File.Relpath(), Language: model.Lan_Java, Project: true, Direct: true, DirectKnown: true, Issues: append([]string(nil), pom.Issues...), Diagnostics: append([]inventory.Diagnostic(nil), pom.Diagnostics...)}
 	root.Expand = pom
 
 	// 解析子依赖构建依赖关系
@@ -385,6 +388,7 @@ func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced ma
 				// 依赖继承parent
 				inheritPom(subpom, getpom)
 				sub.Issues = append(sub.Issues, subpom.Issues...)
+				sub.Diagnostics = append(sub.Diagnostics, subpom.Diagnostics...)
 				sub.Expand = subpom
 			}
 		}

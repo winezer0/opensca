@@ -4,6 +4,7 @@ import (
 	"context"
 	stdxml "encoding/xml"
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 	"io"
 	"regexp"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 // Pom pom信息
 type Pom struct {
+	Diagnostics []inventory.Diagnostic `xml:"-"`
 	PomDependency
 	Parent               PomDependency    `xml:"parent"`
 	Properties           PomProperties    `xml:"properties"`

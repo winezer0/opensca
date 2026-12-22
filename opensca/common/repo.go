@@ -3,13 +3,13 @@ package common
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
 
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/scago/dependencycache"
+	"github.com/winezer0/scago/inventory"
 )
 
 // RepositoryClient executes a checked HTTP request and owns redirect behavior.
@@ -61,6 +61,7 @@ func DownloadUrlFromRepos(ctx context.Context, client RepositoryClient, route st
 		}
 		seen[repo.Url] = true
 		if err := consumeRepository(ctx, client, route, consume, repo); err != nil {
+			recordRepositoryFailure(ctx, err)
 			if errors.Is(err, ErrRepositoryHostUnavailable) {
 				continue
 			}
@@ -110,7 +111,7 @@ func requestRepository(ctx context.Context, client RepositoryClient, route strin
 	}
 	result.status = response.StatusCode
 	if response.StatusCode != http.StatusOK {
-		result.err = fmt.Errorf(repositoryStatusError, response.StatusCode)
+		result.err = inventory.MetadataHTTPError{Status: response.StatusCode}
 		result.retry = retryableRepositoryStatus(response.StatusCode)
 		result.delay = repositoryRetryAfter(response.Header.Get("Retry-After"), time.Now())
 		return result

@@ -3,6 +3,8 @@ package java
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 	"strings"
 )
 
@@ -26,6 +28,7 @@ type Activation struct {
 }
 
 const (
+	unknownJDKActivation          = "unsupported or unresolved profile JDK activation"
 	conservativeProfileDiagnostic = "; activation unknown, conservatively included"
 	unknownTargetJDK              = "profile target JDK unknown; configure java.jdk or select profiles explicitly"
 	unknownTargetOS               = "profile target OS unknown"
@@ -36,6 +39,18 @@ const (
 
 func (p *Pom) unknownActivation(reason string) {
 	p.Issues = append(p.Issues, reason+conservativeProfileDiagnostic)
+	pom := p.File.Relpath()
+	if pom == "" {
+		owner := p.PomDependency
+		if owner.GroupId == "" {
+			owner.GroupId = p.Parent.GroupId
+		}
+		if owner.Version == "" {
+			owner.Version = p.Parent.Version
+		}
+		pom = owner.GAV()
+	}
+	p.Diagnostics = append(p.Diagnostics, inventory.Diagnostic{Code: inventory.DiagnosticProfileActivationUnknown, Message: reason + conservativeProfileDiagnostic, Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete, POM: pom, UnknownConditions: []string{reason}})
 }
 
 func (p *Pom) applyProfiles(ctx context.Context) {
@@ -62,9 +77,14 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 			continue
 		}
 		issueStart := len(p.Issues)
+		diagnosticStart := len(p.Diagnostics)
 		match, known := p.profileActivation(ctx, profile.Activation)
 		for i := issueStart; i < len(p.Issues); i++ {
 			p.Issues[i] = fmt.Sprintf(profileActivationDiagnostic, profile.ID, p.Issues[i])
+		}
+		for i := diagnosticStart; i < len(p.Diagnostics); i++ {
+			p.Diagnostics[i].Profile = profile.ID
+			p.Diagnostics[i].Message = fmt.Sprintf(profileActivationDiagnostic, profile.ID, p.Diagnostics[i].Message)
 		}
 		if match {
 			active = append(active, profile)
@@ -113,7 +133,7 @@ func (p *Pom) profileActivation(ctx context.Context, a Activation) (match, known
 		if v == "" {
 			conditions = append(conditions, unknown(unknownTargetJDK))
 		} else {
-			matched, resolved := matchJDK(a.JDK, v)
+			matched, resolved := mavenversion.MatchJDK(a.JDK, v)
 			if !resolved {
 				matched = unknown(unknownJDKActivation)
 			}

@@ -1,3 +1,10 @@
+## 2026-12-22: Structured Maven diagnostics and typed metadata failures
+
+- Native POM/graph diagnostics preserve stable code, category, coverage impact, owning POM, Profile and unknown conditions. Inherited graph diagnostics survive scope projection; identical records are deduplicated by scago without removing different owners. Remote models retain their coordinates when no source file is available.
+- Repository failures are observed per lookup using safe typed codes. They are published only if every fallback route fails, so recovered route failures do not create false incomplete coverage. Known failure classes include missing, authentication, connection, timeout, cancellation and invalid POM; components remain available when transitive metadata is absent.
+- SDK and CLI share opensca/inventory.FromAnalysis for native graphs and task diagnostics. An initial CLI converter imported the root SDK package and created a test import cycle; the shared native conversion package removes that dependency direction. Legacy strings remain intact and are not split on semicolons.
+- JDK matching is owned by scago/versionaudit/mavenversion; explicit target configuration retains existing conservative handling of unknown OS, file and environment conditions. Tests cover repository typed status/parser failures, Java profiles, native inventory, SDK and CLI format conversion. No release is included.
+
 ## Cache lifetime option B and main integration (2026-12-21)
 
 - User approved release POM success TTL 30 days, snapshot POM and version metadata success TTL 1 hour. Negative cache lifetimes remain release POM 12 hours and mutable resources 5 minutes. Forced refresh remains available. Earlier 7-day / 10-minute entries below describe the previous candidate, not current policy.

@@ -307,6 +307,7 @@ func taskReport(r opensca.TaskResult) format.Report {
 	report.TaskInfo.AppName = appName
 	report.TaskInfo.Size = r.Size
 	report.TaskInfo.Diagnostics = append([]string(nil), r.Diagnostics...)
+	report.TaskInfo.StructuredDiagnostics = r.StructuredDiagnostics
 
 	if r.Error != nil {
 		report.TaskInfo.ErrorString = r.Error.Error()

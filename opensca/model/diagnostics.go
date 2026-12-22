@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"github.com/winezer0/scago/inventory"
 	"sort"
 	"strings"
 	"sync"
@@ -9,8 +10,26 @@ import (
 
 type diagnosticsKey struct{}
 type Diagnostics struct {
-	mu     sync.Mutex
-	issues map[string]bool
+	structured []inventory.Diagnostic
+	mu         sync.Mutex
+	issues     map[string]bool
+}
+
+// AddStructuredDiagnostic records native metadata without inferring codes from text.
+func AddStructuredDiagnostic(ctx context.Context, diagnostic inventory.Diagnostic) {
+	if d, ok := ctx.Value(diagnosticsKey{}).(*Diagnostics); ok {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.structured = append(d.structured, diagnostic)
+		d.issues[diagnostic.Message] = true
+	}
+}
+
+// Structured returns an independent snapshot of native task diagnostics.
+func (d *Diagnostics) Structured() []inventory.Diagnostic {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]inventory.Diagnostic(nil), d.structured...)
 }
 
 func WithDiagnostics(ctx context.Context) (context.Context, *Diagnostics) {

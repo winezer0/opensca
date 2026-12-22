@@ -10,6 +10,7 @@ import (
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/inventory"
 )
 
 const invalidMavenPOMError = "invalid Maven POM for %s:%s:%s"
@@ -26,6 +27,7 @@ func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos
 		return p
 	}
 	var accepted *Pom
+	ctx, failures := common.WithRepositoryFailures(ctx)
 	ok := DownloadPomFromRepo(ctx, dep, func(reader io.Reader) error {
 		data, err := io.ReadAll(reader)
 		if err != nil {
@@ -33,12 +35,15 @@ func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos
 		}
 		p := ReadPom(ctx, bytes.NewReader(data))
 		if !matchesMavenPOM(p, dep) {
-			return fmt.Errorf(invalidMavenPOMError, groupId, artifactId, version)
+			return fmt.Errorf("%w: "+invalidMavenPOMError, inventory.ErrInvalidMetadata, groupId, artifactId, version)
 		}
 		accepted = p
 		return nil
 	}, repos...)
 	if !ok || ctx.Err() != nil {
+		for _, code := range failures.Codes() {
+			model.AddStructuredDiagnostic(ctx, inventory.Diagnostic{Code: code, Message: code + " " + dep.GAV(), Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete, POM: dep.GAV()})
+		}
 		return nil
 	}
 	return accepted

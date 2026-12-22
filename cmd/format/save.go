@@ -3,6 +3,7 @@ package format
 import (
 	"errors"
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 	"io"
 	"os"
 	"path/filepath"
@@ -21,8 +22,9 @@ type Report struct {
 }
 
 type TaskInfo struct {
-	Diagnostics []string `json:"diagnostics,omitempty" xml:"diagnostics>issue,omitempty"`
-	ToolVersion string   `json:"tool_version" xml:"tool_version" `
+	StructuredDiagnostics []inventory.Diagnostic `json:"structured_diagnostics,omitempty" xml:"-"`
+	Diagnostics           []string               `json:"diagnostics,omitempty" xml:"diagnostics>issue,omitempty"`
+	ToolVersion           string                 `json:"tool_version" xml:"tool_version" `
 	// 检测目标名
 	AppName string `json:"app_name" xml:"app_name" `
 	// 检测文件大小

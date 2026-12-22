@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -187,6 +188,7 @@ func cloneMavenModel(p *Pom) *Pom {
 	copy.Repositories = append([]Repository(nil), p.Repositories...)
 	copy.Mirrors = append([]Repository(nil), p.Mirrors...)
 	copy.Issues = append([]string(nil), p.Issues...)
+	copy.Diagnostics = slices.Clone(p.Diagnostics)
 	copy.Licenses = append([]string(nil), p.Licenses...)
 	return &copy
 }

@@ -7,5 +7,5 @@ import (
 
 // Inventory converts native graph evidence without performing version-directory queries.
 func (result TaskResult) Inventory(limits inventory.Limits) (inventory.Document, error) {
-	return nativeinventory.FromGraphs(result.Deps, limits)
+	return nativeinventory.FromAnalysis(nativeinventory.Analysis{Graphs: result.Deps, Diagnostics: result.Diagnostics, StructuredDiagnostics: result.StructuredDiagnostics}, limits)
 }
