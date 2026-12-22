@@ -9,7 +9,7 @@ import (
 
 	"deps.dev/util/semver"
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/scago/versionaudit"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 )
 
 const (
@@ -121,7 +121,7 @@ func chooseMavenVersions(requests map[string][]mavenRequirement, catalogs *maven
 }
 
 func selectMavenVersion(hard []string, requests []mavenRequirement, catalogs *mavenVersionCatalog) (string, error) {
-	constraints, err := versionaudit.ParseMavenConstraints(hard)
+	constraints, err := mavenversion.ParseConstraints(hard)
 	if err != nil {
 		return "", fmt.Errorf(mavenInvalidRange)
 	}

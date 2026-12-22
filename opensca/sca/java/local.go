@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/scago/versionaudit"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
@@ -116,7 +116,7 @@ func matchesParent(p *Pom, dep PomDependency) bool {
 		return false
 	}
 	if strings.ContainsAny(dep.Version, "[](),") {
-		constraint, err := versionaudit.ParseMavenConstraints([]string{dep.Version})
+		constraint, err := mavenversion.ParseConstraints([]string{dep.Version})
 		return err == nil && constraint.Matches(identity.Version)
 	}
 	return identity.Version == dep.Version || strings.Contains(identity.Version, "${") || strings.Contains(dep.Version, "${")
