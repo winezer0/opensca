@@ -17,7 +17,7 @@ require (
 	github.com/pkg/errors v0.9.1
 	github.com/rivo/tview v0.0.0-20231126152417-33a1d271f2b6
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06
-	github.com/shyim/go-version v0.0.0-20260726121354-c0841a28db20
+	github.com/shyim/go-version v0.0.0-20260726121354-c0841a28db20 // indirect
 	github.com/titanous/json5 v1.0.0
 	github.com/veraison/swid v1.1.0
 	golang.org/x/term v0.14.0
@@ -60,4 +60,4 @@ require (
 	modernc.org/sqlite v1.27.0 // indirect
 )
 
-require github.com/winezer0/scago v0.1.0
+require github.com/winezer0/scago v0.1.1-0.20261222092353-8891a35a3e8d

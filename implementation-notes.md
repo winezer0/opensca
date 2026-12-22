@@ -519,3 +519,9 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - The subpackage depends on the generic IsConcreteVersion ecosystem validation entry point; the parent never imports the child. Existing concrete validation is reused, including selector rejection. Graph traversal and catalog selection remain caller-owned. Native Maven selection and platform minimum-candidate policy are unchanged.
 - Verification: standalone scago versionaudit/... tests and vet; MurphySec module/maven and inspector tests/vet; OpenSCA Java and inventory tests/vet; TanSpec scoped Worker audit regression. Platform SDK adapter packages compiled under the local four-repository workspace. No release pins, service replacement, schema changes, full-suite or race testing.
 - Supplementary SDK/CLI endpoint parity passes with both binaries built from this workspace and explicit TANSPEC_TEST_OPENSCA_BINARY / TANSPEC_MURPHYSEC_BINARY. The first run selected bundled older CLIs and failed the inventory format contract; no production binaries were replaced. Go import inspection confirms no parent-to-child dependency.
+
+## 2026-12-22: scago Maven version tools and standalone verification
+
+- OpenSCA consumes scago/versionaudit/mavenversion for Maven range and preference rules. The module is pinned to scago v0.1.1-0.20261222092353-8891a35a3e8d.
+- GOWORK=off tests and vet pass for opensca/sca/java and opensca/inventory. A Windows CLI build passes without workspace or local replace.
+- The OpenSCA candidate commit remains local and untagged; no remote release is claimed.
