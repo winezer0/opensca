@@ -62,8 +62,8 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
-      - name: Test local version audit, parsers and SBOM output
-        run: go test -mod=readonly ./opensca/versionaudit ./opensca/common ./opensca/settings ./opensca/walk ./opensca/endpoint ./opensca/logs ./opensca/sca/... ./cmd/format ./cmd/detail ./cmd/config ./cmd/ui ./opensca .
+      - name: Test shared version audit, parsers and SBOM output
+        run: go test -mod=readonly github.com/winezer0/scago/versionaudit/... ./opensca/common ./opensca/settings ./opensca/walk ./opensca/endpoint ./opensca/logs ./opensca/sca/... ./cmd/format ./cmd/detail ./cmd/config ./cmd/ui ./opensca .
 
   build:
     needs: [resolve-version, test]

@@ -568,3 +568,9 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Retained the accepted Maven declaration/decision/source fixes and pinned github.com/winezer0/scago to released v0.1.3. go.sum was populated through the downloaded module; no local replace or workspace is required.
 - GOWORK=off go test -mod=readonly ./opensca/sca/java ./opensca/inventory -count=1 and go vet passed. Windows amd64 CGO_ENABLED=0 CLI build and version smoke check passed with release version v3.1.19. Prior fixed-commit TanSpec real-project acceptance remains recorded in TanSpec implementation-notes.md; this tag-only delivery does not change TanSpec dependencies or restart services.
 - Release from the existing feat/unified-inventory branch; no main merge. Push the annotated version tag only. Remote build artifacts and workflow outcomes are separate from successful tag publication.
+
+## 2026-12-24: Release CI follows shared version audit ownership
+
+- The previous release failed before building because the workflow still tested the removed engine-local versionaudit directory. Tests now explicitly run the pinned scago versionaudit packages alongside the existing engine packages; no parser, candidate-selection or SBOM behavior changes.
+- Remove obsolete OpenSCA path triggers; Go source and module/workflow triggers already cover this boundary. Old tags remain immutable. The corrected release uses the next patch tag after local execution of the actual workflow test commands.
+- Validation: both corrected workflow go test commands passed locally with GOWORK=off and -mod=readonly. Published as v3.1.20; remote build/release completion is checked separately.
