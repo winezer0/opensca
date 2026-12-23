@@ -561,3 +561,10 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 
 - Pinned scago v0.1.2; OpenSCA uses the shared inventory identity generator without a duplicate ID implementation.
 - `GOWORK=off go test ./...` passed 907 tests across 35 packages. `go vet ./...`, `go mod verify`, `go mod tidy -diff` and `go build ./...` passed.
+
+
+## 2026-12-24: v3.1.19 dependency pin and tag publication
+
+- Retained the accepted Maven declaration/decision/source fixes and pinned github.com/winezer0/scago to released v0.1.3. go.sum was populated through the downloaded module; no local replace or workspace is required.
+- GOWORK=off go test -mod=readonly ./opensca/sca/java ./opensca/inventory -count=1 and go vet passed. Windows amd64 CGO_ENABLED=0 CLI build and version smoke check passed with release version v3.1.19. Prior fixed-commit TanSpec real-project acceptance remains recorded in TanSpec implementation-notes.md; this tag-only delivery does not change TanSpec dependencies or restart services.
+- Release from the existing feat/unified-inventory branch; no main merge. Push the annotated version tag only. Remote build artifacts and workflow outcomes are separate from successful tag publication.
