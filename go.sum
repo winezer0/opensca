@@ -94,6 +94,8 @@ github.com/winezer0/scago v0.1.1-0.20261222092353-8891a35a3e8d h1:GSdaSE25RIfl7W
 github.com/winezer0/scago v0.1.1-0.20261222092353-8891a35a3e8d/go.mod h1:7lq/ftAzIxJD7YMoqukMHf3q6+Z+awr5DFu0E99Euyg=
 github.com/winezer0/scago v0.1.1-0.20261223032730-cc646bedc06b h1:YFfM716CrkYGAsi/vdCEK7jYCbV7qImATHffqM2ahvg=
 github.com/winezer0/scago v0.1.1-0.20261223032730-cc646bedc06b/go.mod h1:7lq/ftAzIxJD7YMoqukMHf3q6+Z+awr5DFu0E99Euyg=
+github.com/winezer0/scago v0.1.1 h1:5NbJ9EnoRtB/vHulxXRGTthSbQzWJQhAX+/jWuGjTaU=
+github.com/winezer0/scago v0.1.1/go.mod h1:7lq/ftAzIxJD7YMoqukMHf3q6+Z+awr5DFu0E99Euyg=
 github.com/x448/float16 v0.8.4 h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=
 github.com/x448/float16 v0.8.4/go.mod h1:14CWIYCyZA/cWjXOioeEpHeN/83MdbZDRQHoFcYsOfg=
 github.com/xeipuuv/gojsonpointer v0.0.0-20180127040702-4e3ac2762d5f h1:J9EGpcZtP0E/raorCMxlFGSTBrsSlaDGf3jU/qvAE2c=
