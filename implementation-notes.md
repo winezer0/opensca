@@ -1,3 +1,10 @@
+## 2026-12-23: Maven parity regressions and Python manifest provenance
+
+- Maven selection is unchanged: regressions confirm first-import BOM precedence in both orders and separation of an unresolved direct declaration from a concrete transitive dependency. This is not a mediation consolidation into scago.
+- Python requirements nodes retain manifest origin, original package spelling, source path and unavailable-version reason. Native graph metadata cloning and independent inventory exports preserve the references on components, nodes and declarations. Source-import discovery is not added to OpenSCA in this task.
+- Verified Java, Python, model and native inventory packages, targeted vet and TanSpec SDK/CLI parity using freshly built feature-branch binaries through local go.work. The real hk-ft-videocenter replay agrees with the fixed MurphySec inventory at 112 dependency PURLs (SLF4J 2.0.18; both commons-pool2 occurrences retained).
+- Existing feature branch only; no main merge, new release tag or standalone released dependency update is included.
+
 ## 2026-12-22: Structured Maven diagnostics and typed metadata failures
 
 - Native POM/graph diagnostics preserve stable code, category, coverage impact, owning POM, Profile and unknown conditions. Inherited graph diagnostics survive scope projection; identical records are deduplicated by scago without removing different owners. Remote models retain their coordinates when no source file is available.

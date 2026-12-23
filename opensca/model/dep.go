@@ -29,6 +29,8 @@ type DepGraph struct {
 
 	// Declarations retain dependency syntax on its original parent edge.
 	Declarations []DependencyDeclaration
+	// Evidence retains parser-reported source syntax before package normalization.
+	Evidence []inventory.Reference
 
 	// SourcePath preserves the input location before Build appends graph labels.
 	SourcePath string
@@ -79,6 +81,7 @@ type DepGraph struct {
 func (dep *DepGraph) CloneMetadata() *DepGraph {
 	copy := *dep
 	copy.Parents, copy.Children, copy.Declarations = nil, nil, nil
+	copy.Evidence = slices.Clone(dep.Evidence)
 	copy.pset, copy.cset, copy.licenseMap, copy.Expand = nil, nil, nil, nil
 	copy.Context = maps.Clone(dep.Context)
 	copy.Licenses, copy.Issues = slices.Clone(dep.Licenses), slices.Clone(dep.Issues)

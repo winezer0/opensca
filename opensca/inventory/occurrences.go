@@ -64,9 +64,9 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		if sourcePath != "" {
 			evidence.Location = &inventory.Location{Path: sourcePath, LineBase: -1, ColumnBase: -1}
 		}
-		node.Evidence = []inventory.Reference{evidence}
+		node.Evidence = append(append([]inventory.Reference(nil), current.node.Evidence...), evidence)
 		for _, diagnostic := range current.node.Diagnostics {
-			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: current.node.Path, Scope: dependencyScope(current.node), Evidence: []inventory.Reference{evidence}}}
+			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: current.node.Path, Scope: dependencyScope(current.node), Evidence: node.Evidence}}
 			// A graph-attached problem affects this resolved instance. Task-level
 			// diagnostics are separately retained with unknown attribution.
 			diagnostic.AttributionComplete = true
@@ -78,7 +78,7 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 			decision.Evidence = append(append([]inventory.Reference(nil), decision.Evidence...), evidence)
 			document.Decisions = append(document.Decisions, decision)
 		}
-		declaration := inventory.Declaration{NodeID: node.ID, Version: current.node.DeclaredVersion, Scope: dependencyScope(current.node), Evidence: []inventory.Reference{evidence}}
+		declaration := inventory.Declaration{NodeID: node.ID, Version: current.node.DeclaredVersion, Scope: dependencyScope(current.node), Evidence: node.Evidence}
 		if node.Project {
 			component.Evidence = []inventory.Reference{evidence}
 			document.ProjectComponents = append(document.ProjectComponents, component)
@@ -90,7 +90,7 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 				document.Components = append(document.Components, component)
 			}
 			document.Components[index].Declarations = append(document.Components[index].Declarations, declaration)
-			document.Components[index].Evidence = append(document.Components[index].Evidence, evidence)
+			document.Components[index].Evidence = append(document.Components[index].Evidence, node.Evidence...)
 		}
 		for i, child := range current.node.Children {
 			childRef := fmt.Sprint(ref, "/", i)
