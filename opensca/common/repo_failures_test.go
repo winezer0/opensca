@@ -19,7 +19,7 @@ func TestRepositoryFailureCodes(t *testing.T) {
 	}{
 		{"missing", http.StatusNotFound, inventory.MetadataNotFound},
 		{"authentication", http.StatusUnauthorized, inventory.MetadataAuthentication},
-		{"forbidden", http.StatusForbidden, inventory.MetadataAuthentication},
+		{"forbidden", http.StatusForbidden, inventory.MetadataAuthorization},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(test.status) }))

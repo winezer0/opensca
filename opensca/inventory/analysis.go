@@ -25,5 +25,6 @@ func FromAnalysis(analysis Analysis, limits inventory.Limits) (inventory.Documen
 			document.Diagnostics = append(document.Diagnostics, inventory.Diagnostic{Code: inventory.DiagnosticLegacy, Message: message, Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
 		}
 	}
+	document.Diagnostics = inventory.AggregateDiagnostics(document.Diagnostics)
 	return document, err
 }

@@ -45,7 +45,6 @@ func FromGraphs(deps []*model.DepGraph, limits inventory.Limits) (sbom.Document,
 			continue
 		}
 		visited[current] = struct{}{}
-		document.Diagnostics = append(document.Diagnostics, current.Diagnostics...)
 		if len(visited) > nodeLimit {
 			return sbom.Document{}, fmt.Errorf("opensca-local dependency graph exceeds %d nodes", nodeLimit)
 		}

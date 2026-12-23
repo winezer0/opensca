@@ -532,3 +532,9 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - OpenSCA consumes scago/versionaudit/mavenversion for Maven range and preference rules. The module is pinned to scago v0.1.1-0.20261222092353-8891a35a3e8d.
 - GOWORK=off tests and vet pass for opensca/sca/java and opensca/inventory. A Windows CLI build passes without workspace or local replace.
 - The OpenSCA candidate commit remains local and untagged; no remote release is claimed.
+
+## 2026-12-23: Native diagnostic instance attribution
+
+- Graph-attached structured diagnostics are emitted with the final node/component, effective development classification, source module/path and original evidence. Task-level failures retain unknown attribution. The common inventory aggregates identical subjects while preserving separate affected instances and distinct POM owners.
+- SDK and CLI share FromAnalysis/FromGraphs. Structured diagnostics are not recreated by splitting legacy strings. HTTP 403 repository tests now assert the shared permission-denied code.
+- Added independent-owner/shared-scope, origin remapping, JSON round-trip and reference-integrity regressions. Existing inventory and Java package tests passed; statement coverage was 82.4% and 87.5%. Repository failure tests passed (54 cases including surrounding tests). TanSpec acceptance uses embedded local analyzers only; no external CLI execution or source release is claimed.

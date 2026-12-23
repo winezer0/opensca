@@ -65,6 +65,13 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 			evidence.Location = &inventory.Location{Path: sourcePath, LineBase: -1, ColumnBase: -1}
 		}
 		node.Evidence = []inventory.Reference{evidence}
+		for _, diagnostic := range current.node.Diagnostics {
+			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: current.node.Path, Scope: dependencyScope(current.node), Evidence: []inventory.Reference{evidence}}}
+			// A graph-attached problem affects this resolved instance. Task-level
+			// diagnostics are separately retained with unknown attribution.
+			diagnostic.AttributionComplete = true
+			document.Diagnostics = append(document.Diagnostics, diagnostic)
+		}
 		nodes[current.node] = node
 		document.Nodes = append(document.Nodes, node)
 		for _, decision := range current.node.Decisions {
