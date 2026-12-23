@@ -132,6 +132,7 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 				optional := native.Optional
 				evidence := inventory.Reference{NodeID: refs[child], EdgeID: relation.ID, Location: &inventory.Location{Path: original.SourcePath, LineBase: -1, ColumnBase: -1}}
 				declaration := inventory.Declaration{NodeID: target.ID, Version: native.Version, Scope: native.Scope, DeclaredScope: native.Scope, Optional: optional, Exclusions: append([]string(nil), native.Exclusions...), Evidence: []inventory.Reference{evidence}}
+				declaration.Evidence = append(append([]inventory.Reference(nil), native.Evidence...), evidence)
 				if child.Develop {
 					declaration.Scope = inventory.ScopeDevelopment
 				}
@@ -140,8 +141,9 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 					document.Components[index].Declarations = append(document.Components[index].Declarations, declaration)
 				}
 				relation.DeclarationIDs = append(relation.DeclarationIDs, declaration.ID)
-				if native.Version != "" && child.Version != "" && native.Version != child.Version {
-					document.Decisions = append(document.Decisions, inventory.Decision{ID: relation.ID + "/" + declaration.ID, Kind: inventory.DecisionMediation, NodeID: target.ID, DeclarationIDs: []string{declaration.ID}, Original: native.Version, Effective: child.Version, Context: target.Context, Evidence: []inventory.Reference{evidence}})
+				if child.Version != "" && native.Version != child.Version && (native.Version != "" || len(native.Evidence) > 0) {
+					decisionEvidence := append(append([]inventory.Reference(nil), native.DecisionEvidence...), declaration.Evidence...)
+					document.Decisions = append(document.Decisions, inventory.Decision{ID: relation.ID + "/" + declaration.ID, Kind: inventory.DecisionMediation, NodeID: target.ID, DeclarationIDs: []string{declaration.ID}, Original: native.Version, Effective: child.Version, Context: target.Context, Evidence: decisionEvidence})
 				}
 			}
 			document.Relations = append(document.Relations, relation)

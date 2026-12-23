@@ -426,9 +426,11 @@ func (s *DepGraphMap) LoadOrStore(words ...string) *DepGraph {
 
 // DependencyDeclaration preserves native per-edge evidence before winner nodes are shared.
 type DependencyDeclaration struct {
-	Target     *DepGraph
-	Version    string
-	Scope      string
-	Optional   *bool
-	Exclusions []string
+	Evidence         []inventory.Reference
+	DecisionEvidence []inventory.Reference
+	Target           *DepGraph
+	Version          string
+	Scope            string
+	Optional         *bool
+	Exclusions       []string
 }

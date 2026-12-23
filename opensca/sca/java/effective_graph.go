@@ -1,6 +1,9 @@
 package java
 
-import "github.com/winezer0/opensca/v3/opensca/model"
+import (
+	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/inventory"
+)
 
 // Scope evidence belongs to incoming declarations, not expansion-cache keys.
 // Exclusions/repositories remain in the selected occurrence's model only.
@@ -58,6 +61,11 @@ func (g *mavenGraphState) finalizeOccurrences() {
 	for _, edge := range effective {
 		optional := edge.dependency.Optional
 		declaration := model.DependencyDeclaration{Target: edge.target, Version: edge.declaration, Scope: edge.dependency.declaredScope, Optional: &optional}
+		if edge.dependency.declarationKnown {
+			declaration.Version = edge.dependency.declarationVersion
+		}
+		declaration.Evidence = append([]inventory.Reference(nil), edge.dependency.declarationEvidence...)
+		declaration.DecisionEvidence = append([]inventory.Reference(nil), edge.dependency.managementEvidence...)
 		for _, excluded := range edge.dependency.Exclusions {
 			if excluded != nil {
 				declaration.Exclusions = append(declaration.Exclusions, excluded.GroupId+":"+excluded.ArtifactId)

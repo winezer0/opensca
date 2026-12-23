@@ -67,6 +67,9 @@ func (g *mavenGraphState) attach(parent *model.DepGraph, source *Pom, dep *PomDe
 		return existing, false
 	}
 	sub := &model.DepGraph{Vendor: dep.GroupId, Name: dep.ArtifactId, Version: dep.Version, DeclaredVersion: declaration, Language: model.Lan_Java, PackageType: dep.Type, Classifier: dep.Classifier, Develop: key.development, Direct: parent == g.root, DirectKnown: true}
+	if dep.declarationKnown {
+		sub.DeclaredVersion = dep.declarationVersion
+	}
 	if !dep.Check() {
 		sub.Version = ""
 		sub.VersionSource = model.VersionSourceUnresolved

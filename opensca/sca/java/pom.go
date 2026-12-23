@@ -38,17 +38,21 @@ type Pom struct {
 
 // PomDependency pom依赖
 type PomDependency struct {
-	ArtifactId       string `xml:"artifactId"`
-	GroupId          string `xml:"groupId"`
-	Version          string `xml:"version"`
-	Type             string `xml:"type"`
-	Scope            string `xml:"scope"`
-	Classifier       string `xml:"classifier"`
-	RelativePath     string `xml:"relativePath"`
-	Optional         bool   `xml:"optional"`
-	optionalDeclared bool
-	declaredScope    string
-	Exclusions       []*PomDependency `xml:"exclusions>exclusion"`
+	ArtifactId          string `xml:"artifactId"`
+	GroupId             string `xml:"groupId"`
+	Version             string `xml:"version"`
+	Type                string `xml:"type"`
+	Scope               string `xml:"scope"`
+	Classifier          string `xml:"classifier"`
+	RelativePath        string `xml:"relativePath"`
+	Optional            bool   `xml:"optional"`
+	optionalDeclared    bool
+	declaredScope       string
+	declarationVersion  string
+	declarationKnown    bool
+	declarationEvidence []inventory.Reference
+	managementEvidence  []inventory.Reference
+	Exclusions          []*PomDependency `xml:"exclusions>exclusion"`
 	// 定义当前依赖的pom
 	Define *Pom `xml:"-"`
 	// 当前依赖引用的属性
@@ -195,6 +199,7 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 	}
 	for _, d := range p.Dependencies {
 		trimSpace(d)
+		d.declarationVersion, d.declarationKnown = d.Version, true
 		d.Define = p
 	}
 

@@ -1,3 +1,9 @@
+## 2026-12-24: Preserve Maven management source declarations
+
+- Root cause: prepareMavenDependency applied local/root management before buildMavenGraph captured its declaration string, so management 2 -> 3 appeared as an original declaration of 3 with no decision. Preserve source syntax independently from the post-management requirement used by mediation and expansion. This separation is necessary: using raw syntax as the expansion eligibility requirement would alter the graph.
+- Incoming native declarations now carry source and management POM evidence. Effective occurrence finalization retains those records, graph projection/endpoint transforms copy their slices, and inventory export binds decisions to exact relation/declaration/node references. Managed versionless declarations retain empty source syntax with an explicit resolution decision. No mediation algorithm or scago consolidation is included.
+- Added management-source and independent-module export regressions. Java/inventory/endpoint/model package tests pass. TanSpec's ten real-Maven scenarios now assert raw versions, resolution linkage and management/BOM POM locations; Worker acceptance proves losing declarations do not create additional queries, and SQLite/standard export acceptance retains the independent source graphs. Real Java rescan keeps the same 112 dependency PURLs, 99 queries and eight vulnerability associations. Local go.work integration only; no main merge or tag.
+
 ## 2026-12-23: Maven parity regressions and Python manifest provenance
 
 - Maven selection is unchanged: regressions confirm first-import BOM precedence in both orders and separation of an unresolved direct declaration from a concrete transitive dependency. This is not a mediation consolidation into scago.
