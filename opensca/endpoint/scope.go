@@ -37,6 +37,7 @@ func copyGraph(root *model.DepGraph, excludeDev bool, transform func(*model.DepG
 			if target := copies[declaration.Target]; target != nil {
 				declaration.Target = target
 				declaration.Exclusions = append([]string(nil), declaration.Exclusions...)
+				declaration.Conditions = append([]string(nil), declaration.Conditions...)
 				declaration.Evidence = append([]inventory.Reference(nil), declaration.Evidence...)
 				declaration.DecisionEvidence = append([]inventory.Reference(nil), declaration.DecisionEvidence...)
 				copy.Declarations = append(copy.Declarations, declaration)

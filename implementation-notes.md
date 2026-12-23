@@ -1,3 +1,10 @@
+## 2026-12-24: Maven target scenarios and conditional inventory
+
+- Java Config consumes target JDK lists or `java>=7/v1`; shared scago evaluates raw Maven version families with no production upper ceiling. POM Java declarations contribute candidate evidence without narrowing fallback or overriding explicit input.
+- Every hypothesis rebuilds native models, caches and mediation. Incoming declarations retain conditions after merge; path identities include ancestors, so shared downstream edges do not fabricate an unconditional path. Endpoint clones copy condition slices.
+- CLI registers the shared `--maven-target-scenarios-v1` assertion, making older binaries reject platform requests rather than silently ignoring a new JSON field. Unsupported JDK expressions keep coverage diagnostics.
+- Java/inventory/endpoint package tests and four-path source-built CLI/SDK parity passed in the TanSpec workspace, including reduced XStream jdk4/parent management and ordinary Xerces control. Coordinated module publication remains pending; no tags or releases were changed.
+
 ## 2026-12-24: Preserve Maven management source declarations
 
 - Root cause: prepareMavenDependency applied local/root management before buildMavenGraph captured its declaration string, so management 2 -> 3 appeared as an original declaration of 3 with no decision. Preserve source syntax independently from the post-management requirement used by mediation and expansion. This separation is necessary: using raw syntax as the expansion eligibility requirement would alter the graph.

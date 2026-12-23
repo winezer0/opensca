@@ -5,6 +5,7 @@ import (
 	stdxml "encoding/xml"
 	"fmt"
 	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 	"io"
 	"regexp"
 	"strings"
@@ -161,6 +162,15 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 	p := &Pom{Properties: PomProperties{}}
 	if err := xml.Unmarshal(data, &p); err != nil || p.ArtifactId == "" {
 		return nil
+	}
+	evidencePath := filename
+	if evidencePath == "" {
+		evidencePath = p.GAV()
+	}
+	javaEvidence, candidates := mavenversion.JavaDeclarations(data, evidencePath)
+	p.Diagnostics = append(p.Diagnostics, javaEvidence...)
+	if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil {
+		scenario.Candidates(candidates)
 	}
 	if filename != "" {
 		p.File = model.NewFile(filename, filename)

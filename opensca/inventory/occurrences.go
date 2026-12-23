@@ -131,7 +131,7 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 				}
 				optional := native.Optional
 				evidence := inventory.Reference{NodeID: refs[child], EdgeID: relation.ID, Location: &inventory.Location{Path: original.SourcePath, LineBase: -1, ColumnBase: -1}}
-				declaration := inventory.Declaration{NodeID: target.ID, Version: native.Version, Scope: native.Scope, DeclaredScope: native.Scope, Optional: optional, Exclusions: append([]string(nil), native.Exclusions...), Evidence: []inventory.Reference{evidence}}
+				declaration := inventory.Declaration{NodeID: target.ID, Version: native.Version, Scope: native.Scope, DeclaredScope: native.Scope, Conditions: append([]string(nil), native.Conditions...), Optional: optional, Exclusions: append([]string(nil), native.Exclusions...), Evidence: []inventory.Reference{evidence}}
 				declaration.Evidence = append(append([]inventory.Reference(nil), native.Evidence...), evidence)
 				if child.Develop {
 					declaration.Scope = inventory.ScopeDevelopment

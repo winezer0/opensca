@@ -79,6 +79,13 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 		issueStart := len(p.Issues)
 		diagnosticStart := len(p.Diagnostics)
 		match, known := p.profileActivation(ctx, profile.Activation)
+		if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil && profile.Activation.JDK != "" {
+			pom := p.File.Relpath()
+			if pom == "" {
+				pom = p.GAV()
+			}
+			p.Diagnostics = append(p.Diagnostics, scenario.ProfileDecision(pom, profile.ID, profile.Activation.JDK, scenario.JDK(profile.Activation.JDK)))
+		}
 		for i := issueStart; i < len(p.Issues); i++ {
 			p.Issues[i] = fmt.Sprintf(profileActivationDiagnostic, profile.ID, p.Issues[i])
 		}
@@ -129,15 +136,19 @@ func (p *Pom) profileActivation(ctx context.Context, a Activation) (match, known
 		return true
 	}
 	if a.JDK != "" {
-		v := configuredJavaVersion(ctx)
-		if v == "" {
-			conditions = append(conditions, unknown(unknownTargetJDK))
+		if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil {
+			conditions = append(conditions, scenario.JDK(a.JDK))
 		} else {
-			matched, resolved := mavenversion.MatchJDK(a.JDK, v)
-			if !resolved {
-				matched = unknown(unknownJDKActivation)
+			v := configuredJavaVersion(ctx)
+			if v == "" {
+				conditions = append(conditions, unknown(unknownTargetJDK))
+			} else {
+				matched, resolved := mavenversion.MatchJDK(a.JDK, v)
+				if !resolved {
+					matched = unknown(unknownJDKActivation)
+				}
+				conditions = append(conditions, matched)
 			}
-			conditions = append(conditions, matched)
 		}
 	}
 	if a.OS.Name != "" || a.OS.Version != "" || a.OS.Family != "" || a.OS.Arch != "" {
@@ -176,7 +187,16 @@ func (p *Pom) profileActivation(ctx context.Context, a Activation) (match, known
 		}
 	}
 	for _, reason := range reasons {
+		if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil {
+			if !scenario.Choose(fmt.Sprintf("profile:%s:%s", p.GAV(), reason)) {
+				return false, true
+			}
+			continue
+		}
 		p.unknownActivation(reason)
+	}
+	if mavenversion.ScenarioFrom(ctx) != nil {
+		return true, true
 	}
 	return true, known
 }

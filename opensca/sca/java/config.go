@@ -20,7 +20,8 @@ type Config struct {
 	Profiles            []string               `json:"profiles"`
 	Properties          map[string]string      `json:"properties"`
 	// JDK is the explicit target JDK for static profile activation; empty means unknown.
-	JDK string `json:"jdk"`
+	JDK       string `json:"jdk"`
+	JDKPolicy string `json:"jdk_policy,omitempty"`
 }
 
 type configKey struct{}
