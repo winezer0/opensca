@@ -543,3 +543,8 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 
 - Fast-forwarded `feat/unified-inventory` into main and pinned the published scago v0.1.1 module.
 - Verified independently of `go.work`: `GOWORK=off go test ./...` passed 907 tests across 35 packages; `GOWORK=off go vet ./...` and `GOWORK=off go mod verify` passed.
+
+## 2026-12-23: 16-character inventory identity release candidate
+
+- Pinned scago v0.1.2; OpenSCA uses the shared inventory identity generator without a duplicate ID implementation.
+- `GOWORK=off go test ./...` passed 907 tests across 35 packages. `go vet ./...`, `go mod verify`, `go mod tidy -diff` and `go build ./...` passed.
