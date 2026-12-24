@@ -330,6 +330,7 @@ func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced ma
 		for _, declaration := range np.Dependencies {
 			dep := prepareMavenDependency(pom, np, declaration, depManagement, rootPomManagement)
 			if dep == nil {
+				retainUnpropagatedOptional(pom, np, declaration, depManagement, n)
 				continue
 			}
 

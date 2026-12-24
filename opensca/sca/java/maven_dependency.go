@@ -6,6 +6,27 @@ import "github.com/winezer0/scago/inventory"
 // modifying the source POM or another path's exclusions. Apply the existing
 // scope policy after all declaration and management fields have been merged.
 func prepareMavenDependency(root, owner *Pom, declaration *PomDependency, local, managed map[string]*PomDependency) *PomDependency {
+	dep := prepareMavenOwnerDeclaration(owner, declaration, local)
+	if owner != root && !mavenTransitiveEligible(dep) {
+		return nil
+	}
+	if owner != root || dep.Version == "" {
+		if d := managed[dep.Index2()]; d != nil {
+			if d.Version != "" && d.Version != dep.Version {
+				dep.managementEvidence = append(dep.managementEvidence, mavenSourceReference(d, root))
+			}
+			dep = manageMavenTransitive(dep, d)
+			root.Update(dep)
+		}
+	}
+	dep.applyArtifactDefaults()
+	if !mavenDependencyScope(root, owner, dep) || owner.NeedExclusion(*dep) {
+		return nil
+	}
+	return dep
+}
+
+func prepareMavenOwnerDeclaration(owner *Pom, declaration *PomDependency, local map[string]*PomDependency) *PomDependency {
 	value := *declaration
 	value.Exclusions = cloneMavenDependencies(declaration.Exclusions)
 	dep := &value
@@ -23,25 +44,6 @@ func prepareMavenDependency(root, owner *Pom, declaration *PomDependency, local,
 		owner.Update(dep)
 	}
 	dep.declaredScope = dep.Scope
-	if owner != root && !mavenTransitiveEligible(dep) {
-		return nil
-	}
-	if owner != root || dep.Version == "" {
-		if d := managed[dep.Index2()]; d != nil {
-			if d.Version != "" && d.Version != dep.Version {
-				dep.managementEvidence = append(dep.managementEvidence, mavenSourceReference(d, root))
-			}
-			dep = manageMavenTransitive(dep, d)
-			root.Update(dep)
-		}
-	}
-	dep.applyArtifactDefaults()
-	if !mavenDependencyScope(root, owner, dep) {
-		return nil
-	}
-	if owner.NeedExclusion(*dep) {
-		return nil
-	}
 	return dep
 }
 

@@ -65,6 +65,14 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 			evidence.Location = &inventory.Location{Path: sourcePath, LineBase: -1, ColumnBase: -1}
 		}
 		node.Evidence = append(append([]inventory.Reference(nil), current.node.Evidence...), evidence)
+		for _, d := range current.node.UnpropagatedDeclarations {
+			if len(document.Declarations) >= inventory.DefaultMaxEdges {
+				return fmt.Errorf("native inventory exceeds declaration limit")
+			}
+			d.ID = ""
+			d.Context = cloneUnpropagatedContext(d.Context, current.node.Path)
+			document.Declarations = append(document.Declarations, d)
+		}
 		for _, diagnostic := range current.node.Diagnostics {
 			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: current.node.Path, Scope: dependencyScope(current.node), Evidence: node.Evidence}}
 			// A graph-attached problem affects this resolved instance. Task-level
@@ -150,4 +158,13 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		}
 	}
 	return nil
+}
+
+func cloneUnpropagatedContext(source map[string]string, module string) map[string]string {
+	result := make(map[string]string, len(source)+1)
+	for k, v := range source {
+		result[k] = v
+	}
+	result[moduleContext] = module
+	return result
 }

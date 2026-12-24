@@ -23,9 +23,10 @@ const VersionSourceGradleBOM = "gradle_bom_declaration"
 
 // DepGraph 依赖关系图
 type DepGraph struct {
-	Diagnostics []inventory.Diagnostic
-	Context     map[string]string
-	Decisions   []inventory.Decision
+	UnpropagatedDeclarations []inventory.Declaration
+	Diagnostics              []inventory.Diagnostic
+	Context                  map[string]string
+	Decisions                []inventory.Decision
 
 	// Declarations retain dependency syntax on its original parent edge.
 	Declarations []DependencyDeclaration
@@ -86,6 +87,7 @@ func (dep *DepGraph) CloneMetadata() *DepGraph {
 	copy.Context = maps.Clone(dep.Context)
 	copy.Licenses, copy.Issues = slices.Clone(dep.Licenses), slices.Clone(dep.Issues)
 	copy.Diagnostics = slices.Clone(dep.Diagnostics)
+	copy.UnpropagatedDeclarations = slices.Clone(dep.UnpropagatedDeclarations)
 	copy.Decisions = slices.Clone(dep.Decisions)
 	for i := range copy.Decisions {
 		decision := &copy.Decisions[i]

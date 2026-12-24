@@ -632,3 +632,10 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Config.OS supplies shared explicit Java platform facts to all replays. Known facts do not branch. Non-scenario activation also respects OS facts; existing tests caught duplicate unknown-OS messages, now aggregated once.
 - Java/inventory/endpoint tests and vet pass. Coordinated 39-case real Maven oracle covers optional absent/false/true and transitive test/provided versus root runtime. Initial optional fixture used a missing target version and an empty version element; corrected before acceptance.
 - Real vrs-web JDK21.0.3/Windows11/amd64 produces exactly Maven's 382 qualified dependencies; SDK/CLI provenance/graph/diagnostics match. Structured-platform remains 309. Unknown targets retain bounded partial exploration. No release, shared native arbitration or host inference.
+
+## 2026-12-24: Retain external optional declarations independently
+
+- Extracted owner declaration preparation from the existing eligibility pipeline so evidence uses the same inheritance and local management semantics. The filtered external optional declaration becomes standalone evidence on its owner graph, not an effective child or a recursively downloaded subtree.
+- Scenario conditions, owner path, origin references, exclusions and original version survive the native inventory adapter; output enforces declaration limits. Root optional and another effective path remain unaffected.
+- Java/inventory/endpoint tests and vet pass. Six coordinated real Maven cases pass. Real vrs-web remains 382 components with 862 standalone records; structured-platform remains 309 with 748 records. Each CLI/SDK pair has exactly equal declaration arrays; cross-engine path evidence counts need not agree.
+- Compile checks caught scenario-condition assignment in the wrong loop before acceptance. No native mediation sharing, main merge, tag, push or running-service replacement. Existing private POM and environment coverage gaps remain.

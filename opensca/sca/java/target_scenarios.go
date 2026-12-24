@@ -71,6 +71,9 @@ func (sca Sca) targetScenarios(ctx context.Context, parent *model.File, files []
 		}
 	}
 	for i, result := range results {
+		for _, graph := range result.graphs {
+			retainUnpropagatedConditions(graph.root, conditions[i])
+		}
 		for _, issue := range result.diagnostics.List() {
 			model.AddDiagnostic(ctx, issue)
 		}
@@ -89,6 +92,23 @@ func (sca Sca) targetScenarios(ctx context.Context, parent *model.File, files []
 			}
 			call(graph.file, graph.root)
 		}
+	}
+}
+
+func retainUnpropagatedConditions(root *model.DepGraph, conditions []string) {
+	seen := map[*model.DepGraph]bool{}
+	queue := []*model.DepGraph{root}
+	for len(queue) > 0 {
+		n := queue[0]
+		queue = queue[1:]
+		if n == nil || seen[n] {
+			continue
+		}
+		seen[n] = true
+		for i := range n.UnpropagatedDeclarations {
+			n.UnpropagatedDeclarations[i].Conditions = append([]string(nil), conditions...)
+		}
+		queue = append(queue, n.Children...)
 	}
 }
 
