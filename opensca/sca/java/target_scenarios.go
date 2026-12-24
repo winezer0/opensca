@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
@@ -39,6 +40,9 @@ func (sca Sca) targetScenarios(ctx context.Context, parent *model.File, files []
 				result.graphs = append(result.graphs, targetGraph{file, root})
 			}
 		})
+		if scenario := mavenversion.ScenarioFrom(branch); scenario != nil {
+			logs.From(branch).Debugf(mavenversion.ScenarioTraceLog, scenario.PendingCondition(), scenario.Conditions())
+		}
 		sort.SliceStable(result.graphs, func(i, j int) bool { return result.graphs[i].file.Relpath() < result.graphs[j].file.Relpath() })
 		return result, nil
 	})

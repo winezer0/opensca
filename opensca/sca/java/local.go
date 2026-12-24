@@ -89,6 +89,7 @@ func validMavenCoordinates(dep PomDependency) bool {
 }
 
 func relativeParent(ctx context.Context, dep PomDependency) *Pom {
+	ctx = context.WithValue(ctx, dependencyModelKey{}, true)
 	if dep.Define == nil || dep.RelativePath == "" || dep.Define.File.Abspath() == "" {
 		return nil
 	}

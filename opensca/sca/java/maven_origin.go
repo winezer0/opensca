@@ -16,6 +16,7 @@ import (
 const invalidMavenPOMError = "invalid Maven POM for %s:%s:%s"
 
 func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
+	ctx = context.WithValue(ctx, dependencyModelKey{}, true)
 	if origin, ok := ctx.Value(mavenOriginKey{}).(MavenOrigin); ok {
 		return origin(ctx, groupId, artifactId, version)
 	}
