@@ -665,3 +665,9 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Preserve all activation evidence, but classify as informational only when the Profile has no dependency, management, property, repository or applicable reactor-module effect, and no activeByDefault sibling has such an effect. Properties remain conservatively relevant across inheritance. External dependency reactor modules are outside the consuming reactor; source module discovery remains relevant.
 - Selection, scenario exploration, effective components and mediation rules remain unchanged. OpenSCA removes only the new informational activation from legacy coverage issue strings while preserving its typed evidence. MurphySec uses its existing Information contract. No scago extraction or gate changes.
 - Nine impact boundary fixtures pass in each engine, including property-bearing defaults and effective module context. OpenSCA built CLI/SDK build-only control returns complete while retaining inventory evidence; relevant activation controls remain partial. Real-project comparison and expanded cycle boundary regressions follow before delivery.
+
+## 2026-12-25: Cycle boundary regression after classifier correction
+
+- Added plain unclassified self-cycle and classified true-ancestor-cycle regressions: both retain a coverage warning, stop expansion and preserve the independent leaf dependency. The classifier descriptor exception must never swallow a genuine ancestor cycle.
+- Added repeated module-root resolution in A/B/A order with the same package/classifier but versions 1 and 2. Each root keeps its own selected version and transitive leaf; model reuse must not leak arbitration across modules. Existing diamond, differing-classifier and mediated-version regressions remain in the native Maven package suite.
+- No cycle algorithm, Maven mediation rule or shared scago abstraction changed in this step.
