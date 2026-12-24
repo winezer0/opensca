@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	nativeinventory "github.com/winezer0/opensca/v3/opensca/inventory"
@@ -65,6 +66,36 @@ func TestMetadataFailureHasOneAuthoritativeDiagnostic(t *testing.T) {
 			d := document.Diagnostics[0]
 			if d.Code != test.code || d.POM != "fixture:library:1" || !d.Incomplete() || d.Message != "missing Maven metadata: fixture:library:1" {
 				t.Fatalf("diagnostic=%+v", d)
+			}
+		})
+	}
+}
+
+func TestMetadataCancellationRetainsOneTypedCoverageGap(t *testing.T) {
+	for _, timeout := range []bool{false, true} {
+		t.Run(fmt.Sprint("timeout=", timeout), func(t *testing.T) {
+			ctx, diagnostics := model.WithDiagnostics(javaContext(t, javaConfig(t)))
+			code := inventory.MetadataFailureCode(context.Canceled)
+			if timeout {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithDeadline(ctx, time.Now().Add(-time.Second))
+				defer cancel()
+				code = inventory.MetadataFailureCode(context.DeadlineExceeded)
+			} else {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithCancel(ctx)
+				cancel()
+			}
+			p := mavenOrigin(ctx, "fixture", "library", "1")
+			if p != nil {
+				t.Fatal("canceled source returned a model")
+			}
+			document, err := nativeinventory.FromAnalysis(nativeinventory.Analysis{Diagnostics: diagnostics.List(), StructuredDiagnostics: diagnostics.Structured()}, inventory.Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(document.Diagnostics) != 1 || document.Diagnostics[0].Code != code || !document.Diagnostics[0].Incomplete() {
+				t.Fatalf("cancellation diagnostics=%+v", document.Diagnostics)
 			}
 		})
 	}
