@@ -2,6 +2,7 @@ package java
 
 import (
 	"context"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 	"io"
 	"strings"
 
@@ -24,6 +25,15 @@ func (sca Sca) Filter(relpath string) bool {
 }
 
 func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File, call model.ResCallback) {
+	cfg := ConfigFrom(ctx)
+	if mavenversion.ScenarioFrom(ctx) == nil && (cfg.JDK != "" || cfg.JDKPolicy != "") {
+		sca.targetScenarios(ctx, parent, files, call)
+		return
+	}
+	sca.scan(ctx, parent, files, call)
+}
+
+func (sca Sca) scan(ctx context.Context, parent *model.File, files []*model.File, call model.ResCallback) {
 	if state := settingsState(ctx); state != nil {
 		for _, diagnostic := range state.diagnostics {
 			model.AddDiagnostic(ctx, diagnostic)

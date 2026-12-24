@@ -26,7 +26,7 @@ func TestMavenOptionalPresenceSurvivesManagement(t *testing.T) {
 			pom := ReadPom(context.Background(), strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>root</artifactId><version>1</version><dependencyManagement><dependencies><dependency><groupId>g</groupId><artifactId>a</artifactId><version>2</version><scope>runtime</scope><optional>true</optional></dependency></dependencies></dependencyManagement><dependencies><dependency><groupId>g</groupId><artifactId>a</artifactId><version>1</version>%s</dependency></dependencies></project>`, optional)))
 			declaration := pom.Dependencies[0]
 			got := prepareMavenDependency(pom, pom, declaration, map[string]*PomDependency{declaration.Index2(): pom.DependencyManagement[0]}, nil)
-			if optional != "<optional>false</optional>" {
+			if optional == "<optional>true</optional>" {
 				if got == nil || !got.Optional {
 					t.Fatalf("root optional declaration was lost: %+v", got)
 				}
@@ -84,5 +84,19 @@ func TestMavenActiveProfileKeepsExplicitOptionalFalse(t *testing.T) {
 	got := mergeMavenFields(pom.Dependencies[0], &PomDependency{Version: "2", Optional: true})
 	if got.Optional || got.Version != "2" {
 		t.Fatalf("profile presence lost: %+v", got)
+	}
+}
+
+func TestConsumerManagementCannotReviveIneligibleDependency(t *testing.T) {
+	for _, scope := range []string{mavenScopeTest, mavenScopeProvided, mavenScopeSystem, mavenScopeImport} {
+		t.Run(scope, func(t *testing.T) {
+			root, owner := &Pom{}, &Pom{}
+			dep := &PomDependency{GroupId: "g", ArtifactId: "a", Version: "1", Scope: scope}
+			managed := &PomDependency{GroupId: "g", ArtifactId: "a", Version: "2", Scope: mavenScopeRuntime}
+			got := prepareMavenDependency(root, owner, dep, nil, map[string]*PomDependency{dep.Index2(): managed})
+			if got != nil || dep.Scope != scope {
+				t.Fatalf("ineligible dependency revived: %+v", got)
+			}
+		})
 	}
 }

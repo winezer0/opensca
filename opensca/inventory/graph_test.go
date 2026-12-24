@@ -1,11 +1,43 @@
 package inventory
 
 import (
+	"fmt"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/sbom"
 	"testing"
 )
+
+func TestNativeManagementEvidenceStaysBoundToModule(t *testing.T) {
+	var roots []*model.DepGraph
+	for i, version := range []string{"2", "3"} {
+		module := fmt.Sprintf("module-%d/pom.xml", i)
+		root := &model.DepGraph{Name: module, Project: true, SourcePath: module, Path: module}
+		child := &model.DepGraph{Name: "library", PackageURL: "pkg:maven/fixture/library@" + version, Version: version, Path: module}
+		root.AppendChild(child)
+		root.Declarations = []model.DependencyDeclaration{{Target: child, Version: "1", Evidence: []inventory.Reference{{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: module, LineBase: -1, ColumnBase: -1}}}, DecisionEvidence: []inventory.Reference{{Kind: inventory.EvidenceManifest, Location: &inventory.Location{Path: "manager-" + module, LineBase: -1, ColumnBase: -1}}}}}
+		roots = append(roots, root)
+	}
+	doc, err := FromGraphs(roots, inventory.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolutions := inventory.DeclarationResolutions(doc)
+	if len(doc.Components) != 2 || len(resolutions) != 2 {
+		t.Fatalf("module decisions collapsed: %+v", doc)
+	}
+	for _, c := range doc.Components {
+		for _, declaration := range c.Declarations {
+			resolution := resolutions[declaration.ID]
+			if resolution.Conflict || resolution.Version != c.Version {
+				t.Fatalf("cross-module decision: %+v", resolution)
+			}
+		}
+	}
+	if err := inventory.ValidateReferences(doc); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestIndependentModulePathsAndLimits(t *testing.T) {
 	first := &model.DepGraph{PackageURL: "pkg:maven/fixture/first@1", Name: "first", Project: true, Path: "first/pom.xml"}

@@ -75,3 +75,24 @@ func (presence mavenFieldPresence) apply(pom *Pom) {
 		}
 	}
 }
+
+// injectMavenManagement fills allowed fields in the owner's declaration.
+// Unlike model inheritance, managed optional is not injected.
+func injectMavenManagement(declaration, management *PomDependency) *PomDependency {
+	result := mergeMavenFields(declaration, management)
+	result.Optional, result.optionalDeclared = declaration.Optional, declaration.optionalDeclared
+	return result
+}
+
+// manageMavenTransitive applies the consumer's management to an eligible edge.
+// The owner's transitive eligibility has already been checked by the caller.
+func manageMavenTransitive(declaration, management *PomDependency) *PomDependency {
+	result := injectMavenManagement(declaration, management)
+	if management.Version != "" {
+		result.Version, result.RefProperty = management.Version, management.RefProperty
+	}
+	if management.Scope != "" {
+		result.Scope = management.Scope
+	}
+	return result
+}

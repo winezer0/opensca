@@ -6,14 +6,12 @@ on:
       - '**/*.go'
       - go.mod
       - go.sum
-      - opensca/versionaudit/**
       - .github/workflows/**
   pull_request:
     paths:
       - '**/*.go'
       - go.mod
       - go.sum
-      - opensca/versionaudit/**
       - .github/workflows/**
   workflow_dispatch:
 
@@ -34,5 +32,5 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
-      - name: Test local version audit, parsers and SBOM output
-        run: go test -mod=readonly ./opensca/versionaudit ./opensca/endpoint ./opensca/sca/... ./cmd/format ./cmd/detail ./cmd/config ./opensca .
+      - name: Test shared version audit, parsers and SBOM output
+        run: go test -mod=readonly github.com/winezer0/scago/versionaudit/... ./opensca/endpoint ./opensca/sca/... ./cmd/format ./cmd/detail ./cmd/config ./opensca .

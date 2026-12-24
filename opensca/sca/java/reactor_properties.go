@@ -72,9 +72,7 @@ func (r *reactorProperties) effective(source *Pom, visiting map[string]bool) *Po
 		if ancestor := r.resolver.resolve(parent, p.Repositories, p.Mirrors); ancestor != nil {
 			ancestor = r.effective(ancestor, visiting)
 			for k, v := range ancestor.Properties {
-				if p.Properties[k] == nil {
-					p.Properties[k] = v
-				}
+				p.Properties[k] = inheritProperty(p.Properties[k], v)
 			}
 		}
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
 	"github.com/winezer0/scago/dependencycache"
+	"github.com/winezer0/scago/inventory"
 )
 
 var version = "3.1.11"
@@ -178,6 +179,7 @@ func args() error {
 	proj := "x"
 	profiles := ""
 	cfg := config.Conf()
+	flag.Bool(inventory.FlagMavenTargetEvaluation, false, inventory.MavenTargetEvaluationHelp)
 	flag.BoolVar(&v, "version", false, "-version")
 	flag.BoolVar(&login, "login", false, "login to cloud server. example: -login")
 	flag.StringVar(&cfgf, "config", "", "config path. example: -config config.json")

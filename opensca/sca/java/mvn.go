@@ -134,9 +134,7 @@ func inheritModules(poms []*Pom) {
 					modpom.Properties = PomProperties{}
 				}
 				for k, v := range pom.Properties {
-					if _, ok := modpom.Properties[k]; !ok {
-						modpom.Properties[k] = v
-					}
+					modpom.Properties[k] = inheritProperty(modpom.Properties[k], v)
 				}
 			}
 
@@ -198,9 +196,7 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 
 		// 继承properties
 		for k, v := range parentPom.Properties {
-			if _, ok := pom.Properties[k]; !ok {
-				pom.Properties[k] = v
-			}
+			pom.Properties[k] = inheritProperty(pom.Properties[k], v)
 		}
 
 		// 继承dependencyManagement
@@ -279,24 +275,6 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 	}
 }
 
-func replacePomDependency(old, new *PomDependency, indirect bool) (replaced *PomDependency) {
-	replaced = mergeMavenFields(old, new)
-	if indirect {
-		// Root management controls transitive versions/scopes, not whether
-		// the dependency's own declaration is optional to its consumer.
-		replaced.Optional = old.Optional
-		replaced.optionalDeclared = old.optionalDeclared
-		if new.Version != "" {
-			replaced.Version = new.Version
-			replaced.RefProperty = new.RefProperty
-		}
-		if new.Scope != "" {
-			replaced.Scope = new.Scope
-		}
-	}
-	return
-}
-
 // parsePom 解析单个pom 返回该pom的依赖图
 func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced map[string]string) (*model.DepGraph, map[string][]mavenRequirement) {
 
@@ -352,6 +330,7 @@ func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced ma
 		for _, declaration := range np.Dependencies {
 			dep := prepareMavenDependency(pom, np, declaration, depManagement, rootPomManagement)
 			if dep == nil {
+				retainUnpropagatedOptional(pom, np, declaration, depManagement, n)
 				continue
 			}
 

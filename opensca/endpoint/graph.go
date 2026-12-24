@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit"
 )
 
@@ -119,6 +120,9 @@ func connect(parent, original *model.DepGraph, variants map[*model.DepGraph][]*m
 			copy := declaration
 			copy.Target = target
 			copy.Exclusions = append([]string(nil), declaration.Exclusions...)
+			copy.Conditions = append([]string(nil), declaration.Conditions...)
+			copy.Evidence = append([]inventory.Reference(nil), declaration.Evidence...)
+			copy.DecisionEvidence = append([]inventory.Reference(nil), declaration.DecisionEvidence...)
 			parent.Declarations = append(parent.Declarations, copy)
 		}
 	}

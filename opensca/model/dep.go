@@ -23,12 +23,15 @@ const VersionSourceGradleBOM = "gradle_bom_declaration"
 
 // DepGraph 依赖关系图
 type DepGraph struct {
-	Diagnostics []inventory.Diagnostic
-	Context     map[string]string
-	Decisions   []inventory.Decision
+	UnpropagatedDeclarations []inventory.Declaration
+	Diagnostics              []inventory.Diagnostic
+	Context                  map[string]string
+	Decisions                []inventory.Decision
 
 	// Declarations retain dependency syntax on its original parent edge.
 	Declarations []DependencyDeclaration
+	// Evidence retains parser-reported source syntax before package normalization.
+	Evidence []inventory.Reference
 
 	// SourcePath preserves the input location before Build appends graph labels.
 	SourcePath string
@@ -79,10 +82,12 @@ type DepGraph struct {
 func (dep *DepGraph) CloneMetadata() *DepGraph {
 	copy := *dep
 	copy.Parents, copy.Children, copy.Declarations = nil, nil, nil
+	copy.Evidence = slices.Clone(dep.Evidence)
 	copy.pset, copy.cset, copy.licenseMap, copy.Expand = nil, nil, nil, nil
 	copy.Context = maps.Clone(dep.Context)
 	copy.Licenses, copy.Issues = slices.Clone(dep.Licenses), slices.Clone(dep.Issues)
 	copy.Diagnostics = slices.Clone(dep.Diagnostics)
+	copy.UnpropagatedDeclarations = slices.Clone(dep.UnpropagatedDeclarations)
 	copy.Decisions = slices.Clone(dep.Decisions)
 	for i := range copy.Decisions {
 		decision := &copy.Decisions[i]
@@ -423,9 +428,12 @@ func (s *DepGraphMap) LoadOrStore(words ...string) *DepGraph {
 
 // DependencyDeclaration preserves native per-edge evidence before winner nodes are shared.
 type DependencyDeclaration struct {
-	Target     *DepGraph
-	Version    string
-	Scope      string
-	Optional   *bool
-	Exclusions []string
+	Conditions       []string
+	Evidence         []inventory.Reference
+	DecisionEvidence []inventory.Reference
+	Target           *DepGraph
+	Version          string
+	Scope            string
+	Optional         *bool
+	Exclusions       []string
 }

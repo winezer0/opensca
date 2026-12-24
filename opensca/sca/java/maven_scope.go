@@ -46,11 +46,7 @@ func mavenDependencyScope(root, owner *Pom, dep *PomDependency) bool {
 	if owner == root {
 		return true
 	}
-	if dep.Optional {
-		return false
-	}
-	switch dep.Scope {
-	case mavenScopeProvided, mavenScopeTest, mavenScopeSystem, mavenScopeImport:
+	if !mavenTransitiveEligible(dep) {
 		return false
 	}
 	dep.Scope = deriveMavenScope(owner.Scope, dep.Scope)
@@ -68,4 +64,16 @@ func deriveMavenScope(parent, declaration string) string {
 		return parent
 	}
 	return declaration
+}
+
+// mavenTransitiveEligible checks the owner's declaration before root management.
+func mavenTransitiveEligible(dep *PomDependency) bool {
+	if dep.Optional {
+		return false
+	}
+	switch dep.Scope {
+	case mavenScopeProvided, mavenScopeTest, mavenScopeSystem, mavenScopeImport:
+		return false
+	}
+	return true
 }

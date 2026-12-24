@@ -164,3 +164,40 @@ func TestMavenMissingVersionDoesNotBorrowAnotherPathsVersion(t *testing.T) {
 		t.Fatalf("missing-version diagnostic lost: %v", diagnostics.List())
 	}
 }
+
+func TestMavenMissingDirectVersionKeepsConcreteTransitivePath(t *testing.T) {
+	ctx := context.Background()
+	root := ReadPom(ctx, strings.NewReader(`<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId></dependency><dependency><groupId>g</groupId><artifactId>a</artifactId><version>1</version></dependency></dependencies></project>`))
+	graph := parsePom(ctx, root, func(dep PomDependency, _ ...[]Repository) *Pom {
+		body := ""
+		if dep.ArtifactId == "a" {
+			body = `<dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId><version>2</version></dependency></dependencies>`
+		}
+		return ReadPom(ctx, strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>%s</artifactId><version>%s</version>%s</project>`, dep.ArtifactId, dep.Version, body)))
+	})
+	if got := mavenTestEdges(graph); !reflect.DeepEqual(got, []string{"a:1->c:2", "app:1->a:1", "app:1->c:"}) {
+		t.Fatalf("independent version facts lost: %v", got)
+	}
+}
+
+func TestMavenDuplicateImportedBOMKeepsFirstImport(t *testing.T) {
+	for _, versions := range [][2]string{{"2", "3"}, {"3", "2"}} {
+		t.Run(versions[0]+"_then_"+versions[1], func(t *testing.T) {
+			ctx := context.Background()
+			imp := func(v string) string {
+				return `<dependency><groupId>g</groupId><artifactId>bom</artifactId><version>` + v + `</version><type>pom</type><scope>import</scope></dependency>`
+			}
+			root := ReadPom(ctx, strings.NewReader(`<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencyManagement><dependencies>`+imp(versions[0])+imp(versions[1])+`</dependencies></dependencyManagement><dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId></dependency></dependencies></project>`))
+			graph := parsePom(ctx, root, func(dep PomDependency, _ ...[]Repository) *Pom {
+				body := ""
+				if dep.ArtifactId == "bom" {
+					body = `<dependencyManagement><dependencies><dependency><groupId>g</groupId><artifactId>c</artifactId><version>` + dep.Version + `</version></dependency></dependencies></dependencyManagement>`
+				}
+				return ReadPom(ctx, strings.NewReader(fmt.Sprintf(`<project><groupId>g</groupId><artifactId>%s</artifactId><version>%s</version>%s</project>`, dep.ArtifactId, dep.Version, body)))
+			})
+			if len(graph.Children) != 1 || graph.Children[0].Version != versions[0] {
+				t.Fatalf("duplicate BOM winner=%+v", graph.Children)
+			}
+		})
+	}
+}

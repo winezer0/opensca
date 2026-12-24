@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"github.com/winezer0/scago/dependencycache"
 	"net/http"
 	"net/url"
 	"os"
@@ -42,6 +43,7 @@ func PrepareSettings(ctx context.Context) (context.Context, error) {
 	if ctx == nil {
 		ctx = WithConfig(ctx, cfg)
 	}
+	ctx = dependencycache.WithSession(ctx)
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ctx, err

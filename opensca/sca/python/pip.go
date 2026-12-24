@@ -2,6 +2,7 @@ package python
 
 import (
 	"encoding/json"
+	"github.com/winezer0/scago/inventory"
 	"io"
 	"strings"
 
@@ -98,7 +99,14 @@ func parseRequirementsFile(file *model.File) *model.DepGraph {
 			return
 		}
 		for _, item := range parseRequirementDeclarations(string(data)) {
-			root.AppendChild(&model.DepGraph{Name: item.name, Version: item.version, DeclaredVersion: item.constraint})
+			reason := ""
+			if item.version == "" {
+				reason = inventory.VersionNotDeclared
+				if item.constraint != "" {
+					reason = inventory.VersionNotResolved
+				}
+			}
+			root.AppendChild(&model.DepGraph{Name: item.name, Version: item.version, DeclaredVersion: item.constraint, Evidence: []inventory.Reference{{Kind: inventory.EvidenceManifest, OriginalName: item.name, VersionReason: reason, Location: &inventory.Location{Path: file.Relpath(), LineBase: -1, ColumnBase: -1}}}})
 		}
 	})
 	return root

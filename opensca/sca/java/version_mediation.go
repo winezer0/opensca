@@ -200,7 +200,7 @@ func cloneMavenDependencies(dependencies []*PomDependency) []*PomDependency {
 			continue
 		}
 		copy := *dependency
-		copy.Exclusions = append([]*PomDependency(nil), dependency.Exclusions...)
+		copy.Exclusions = cloneMavenDependencies(dependency.Exclusions)
 		copies = append(copies, &copy)
 	}
 	return copies

@@ -5,6 +5,7 @@ import (
 	stdxml "encoding/xml"
 	"fmt"
 	"github.com/winezer0/scago/inventory"
+	"github.com/winezer0/scago/versionaudit/mavenversion"
 	"io"
 	"regexp"
 	"strings"
@@ -30,6 +31,8 @@ type Pom struct {
 	ID                   string           `xml:"id"`
 	Activation           Activation       `xml:"activation"`
 	Issues               []string         `xml:"-"`
+	deferredConditions   []mavenversion.ActivationCondition
+	defaultSuppression   [][]mavenversion.ActivationCondition
 	rawVersion           string
 	activeProfileIDs     map[string]bool
 	// 当前pom对应的文件信息
@@ -38,17 +41,21 @@ type Pom struct {
 
 // PomDependency pom依赖
 type PomDependency struct {
-	ArtifactId       string `xml:"artifactId"`
-	GroupId          string `xml:"groupId"`
-	Version          string `xml:"version"`
-	Type             string `xml:"type"`
-	Scope            string `xml:"scope"`
-	Classifier       string `xml:"classifier"`
-	RelativePath     string `xml:"relativePath"`
-	Optional         bool   `xml:"optional"`
-	optionalDeclared bool
-	declaredScope    string
-	Exclusions       []*PomDependency `xml:"exclusions>exclusion"`
+	ArtifactId          string `xml:"artifactId"`
+	GroupId             string `xml:"groupId"`
+	Version             string `xml:"version"`
+	Type                string `xml:"type"`
+	Scope               string `xml:"scope"`
+	Classifier          string `xml:"classifier"`
+	RelativePath        string `xml:"relativePath"`
+	Optional            bool   `xml:"optional"`
+	optionalDeclared    bool
+	declaredScope       string
+	declarationVersion  string
+	declarationKnown    bool
+	declarationEvidence []inventory.Reference
+	managementEvidence  []inventory.Reference
+	Exclusions          []*PomDependency `xml:"exclusions>exclusion"`
 	// 定义当前依赖的pom
 	Define *Pom `xml:"-"`
 	// 当前依赖引用的属性
@@ -61,6 +68,7 @@ type PomDependency struct {
 
 // Property pom属性
 type Property struct {
+	conditional *mavenversion.ConditionalProperty[*Property]
 	// 属性名
 	Key string
 	// 属性值
@@ -158,6 +166,15 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 	if err := xml.Unmarshal(data, &p); err != nil || p.ArtifactId == "" {
 		return nil
 	}
+	evidencePath := filename
+	if evidencePath == "" {
+		evidencePath = p.GAV()
+	}
+	javaEvidence, candidates := mavenversion.JavaDeclarations(data, evidencePath)
+	p.Diagnostics = append(p.Diagnostics, javaEvidence...)
+	if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil {
+		scenario.Candidates(candidates)
+	}
 	if filename != "" {
 		p.File = model.NewFile(filename, filename)
 	}
@@ -195,6 +212,7 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 	}
 	for _, d := range p.Dependencies {
 		trimSpace(d)
+		d.declarationVersion, d.declarationKnown = d.Version, true
 		d.Define = p
 	}
 
@@ -227,15 +245,27 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 
 // Update 使用pom信息更新当前依赖中使用的属性
 func (p *Pom) Update(dep *PomDependency) {
-	var ref *Property
-	dep.GroupId, ref = p.update(dep.GroupId)
-	if ref != nil {
-		dep.RefProperty = ref
+	p.updateDependencyIdentity(dep)
+	dep.Scope, _ = p.update(dep.Scope)
+	dep.RelativePath, _ = p.update(dep.RelativePath)
+	for _, exclusion := range dep.Exclusions {
+		p.updateDependencyIdentity(exclusion)
+		exclusion.Version, _ = p.update(exclusion.Version)
 	}
+	// RefProperty describes the version source. Identity interpolation must not
+	// replace it with an artifact/classifier property location.
+	var ref *Property
 	dep.Version, ref = p.update(dep.Version)
 	if ref != nil {
 		dep.RefProperty = ref
 	}
+}
+
+func (p *Pom) updateDependencyIdentity(dep *PomDependency) {
+	dep.GroupId, _ = p.update(dep.GroupId)
+	dep.ArtifactId, _ = p.update(dep.ArtifactId)
+	dep.Type, _ = p.update(dep.Type)
+	dep.Classifier, _ = p.update(dep.Classifier)
 }
 
 var propertyReg = regexp.MustCompile(`\$\{[^{}]*\}`)
@@ -266,6 +296,15 @@ func (p *Pom) interpolate(value string, state *mavenInterpolation) (string, *Pro
 	result := propertyReg.ReplaceAllStringFunc(value, func(expression string) string {
 		key := expression[2 : len(expression)-1]
 		property := p.Properties[key]
+		definition := property
+		for property != nil && property.conditional != nil {
+			property = property.conditional.Read()
+		}
+		if property != nil && property.Define == nil && definition != nil {
+			item := *property
+			item.Define = definition.Define
+			property = &item
+		}
 		if property == nil || state.visiting[key] || len(state.visiting) >= maxMavenPropertyDepth || state.remaining <= 0 {
 			return expression
 		}
