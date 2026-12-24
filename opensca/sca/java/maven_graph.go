@@ -54,6 +54,12 @@ func (g *mavenGraphState) attach(parent *model.DepGraph, source *Pom, dep *PomDe
 		g.winners = map[string]*model.DepGraph{}
 	}
 	if existing := g.winners[dep.Index2()]; existing != nil && dep.Check() {
+		// Variants share the base GAV descriptor. Its reference to the
+		// exact current classified artifact is already satisfied, while
+		// other dependencies in that descriptor still require expansion.
+		if existing == parent && parent != g.root && dep.Classifier != "" && !strings.Contains(dep.Classifier, "${") && dep.Version == parent.Version {
+			return nil, false
+		}
 		if mavenReaches(existing, parent) {
 			// A reference joining two already selected branches is omitted,
 			// not evidence of an ancestor cycle in either original path.

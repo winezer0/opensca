@@ -75,6 +75,56 @@ func TestMavenRepeatedDependencyEdges(t *testing.T) {
 	}
 }
 
+func TestClassifiedDescriptorSelfReference(t *testing.T) {
+	for _, tc := range []struct {
+		name, classifier, nestedClassifier, nestedVersion string
+	}{
+		{"direct variant", "win", "win", "1"},
+		{"different variant", "win", "linux", "1"},
+		{"mediated version", "win", "win", "2"},
+		{"unresolved variant", "${unknown}", "win", "1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dep := func(classifier, version string) string {
+				return `<dependency><groupId>g</groupId><artifactId>native</artifactId><version>` + version + `</version><classifier>` + classifier + `</classifier></dependency>`
+			}
+			ctx, diagnostics := model.WithDiagnostics(context.Background())
+			app := ReadPom(ctx, strings.NewReader(`<project><groupId>g</groupId><artifactId>app</artifactId><version>1</version><dependencies>`+dep(tc.classifier, "1")+`</dependencies></project>`))
+			getpom := func(d PomDependency, _ ...[]Repository) *Pom {
+				body := ""
+				if d.ArtifactId == "native" {
+					body = `<dependencies>` + dep(tc.nestedClassifier, tc.nestedVersion) + `<dependency><groupId>g</groupId><artifactId>leaf</artifactId><version>1</version></dependency></dependencies>`
+				}
+				return ReadPom(ctx, strings.NewReader(`<project><groupId>g</groupId><artifactId>`+d.ArtifactId+`</artifactId><version>`+d.Version+`</version>`+body+`</project>`))
+			}
+			root := parsePom(ctx, app, getpom)
+			edges := mavenTestEdges(root)
+			if tc.classifier == "${unknown}" {
+				if len(root.Children) == 0 {
+					t.Fatal("unresolved declaration lost")
+				}
+				return
+			}
+			want := "native:1:" + tc.classifier + "->leaf:1"
+			found := false
+			for _, edge := range edges {
+				found = found || edge == want
+				if edge == "native:1:"+tc.classifier+"->native:1:"+tc.classifier {
+					t.Fatal("self edge retained")
+				}
+			}
+			if !found {
+				t.Fatalf("leaf lost: %v", edges)
+			}
+			for _, diagnostic := range diagnostics.List() {
+				if strings.Contains(fmt.Sprint(diagnostic), "cyclic Maven dependency") {
+					t.Fatalf("false cycle: %v", diagnostic)
+				}
+			}
+		})
+	}
+}
+
 func mavenTestEdges(root *model.DepGraph) []string {
 	key := func(n *model.DepGraph) string {
 		k := n.Name + ":" + n.Version
