@@ -19,20 +19,23 @@ func prepareMavenDependency(root, owner *Pom, declaration *PomDependency, local,
 		if dep.Version == "" && d.Version != "" {
 			dep.managementEvidence = append(dep.managementEvidence, mavenSourceReference(d, owner))
 		}
-		dep = replacePomDependency(dep, d, false)
+		dep = injectMavenManagement(dep, d)
 		owner.Update(dep)
+	}
+	dep.declaredScope = dep.Scope
+	if owner != root && !mavenTransitiveEligible(dep) {
+		return nil
 	}
 	if owner != root || dep.Version == "" {
 		if d := managed[dep.Index2()]; d != nil {
 			if d.Version != "" && d.Version != dep.Version {
 				dep.managementEvidence = append(dep.managementEvidence, mavenSourceReference(d, root))
 			}
-			dep = replacePomDependency(dep, d, true)
+			dep = manageMavenTransitive(dep, d)
 			root.Update(dep)
 		}
 	}
 	dep.applyArtifactDefaults()
-	dep.declaredScope = dep.Scope
 	if !mavenDependencyScope(root, owner, dep) {
 		return nil
 	}

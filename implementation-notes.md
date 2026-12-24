@@ -624,3 +624,11 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Real vrs-web/JDK21 final SDK/CLI parity passes: 400 components / 4,425 diagnostic records each; original declarations, effective relations, diagnostics and references agree. SDK 58.3 s / CLI 61.3 s, with 30 resolutions, 16 completed scenarios and five pending hypotheses. Successful structured-platform control remains 309 components / 3,455 diagnostic records (23.3 s / 24.1 s). Timings overlap other verification and are not controlled benchmarks.
 - The first vrs replay already produced the same 400 components/declarations/relations but the CLI additionally reported three private-POM metadata_unavailable diagnostics alongside metadata_not_found. The strict parity test failed and its assertions were retained; a separate recheck passed all fields. Remote failure reasons can vary between sequential live requests, so this does not prove repository availability.
 - Full Profile exploration and private dependency coverage remain incomplete. No release/tag/push, main merge or running-service replacement; coordinated source verification still requires ignored go.work.
+
+
+## 2026-12-24: Separate inheritance, injection and consumer management
+
+- Replaced boolean-mode merger with injectMavenManagement/manageMavenTransitive. Only parent/child inheritance fills optional by presence. Check owner eligibility before consumer management; root runtime cannot revive test dependencies.
+- Config.OS supplies shared explicit Java platform facts to all replays. Known facts do not branch. Non-scenario activation also respects OS facts; existing tests caught duplicate unknown-OS messages, now aggregated once.
+- Java/inventory/endpoint tests and vet pass. Coordinated 39-case real Maven oracle covers optional absent/false/true and transitive test/provided versus root runtime. Initial optional fixture used a missing target version and an empty version element; corrected before acceptance.
+- Real vrs-web JDK21.0.3/Windows11/amd64 produces exactly Maven's 382 qualified dependencies; SDK/CLI provenance/graph/diagnostics match. Structured-platform remains 309. Unknown targets retain bounded partial exploration. No release, shared native arbitration or host inference.

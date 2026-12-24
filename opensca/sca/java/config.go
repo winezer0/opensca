@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/winezer0/scago/dependencycache"
+	"github.com/winezer0/scago/inventory"
 )
 
 // Config configures local and external Maven resolution.
@@ -20,8 +21,9 @@ type Config struct {
 	Profiles            []string               `json:"profiles"`
 	Properties          map[string]string      `json:"properties"`
 	// JDK is the explicit target JDK for static profile activation; empty means unknown.
-	JDK       string `json:"jdk"`
-	JDKPolicy string `json:"jdk_policy,omitempty"`
+	OS        inventory.MavenOS `json:"os,omitempty"`
+	JDK       string            `json:"jdk"`
+	JDKPolicy string            `json:"jdk_policy,omitempty"`
 }
 
 type configKey struct{}

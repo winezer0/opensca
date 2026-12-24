@@ -275,24 +275,6 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 	}
 }
 
-func replacePomDependency(old, new *PomDependency, indirect bool) (replaced *PomDependency) {
-	replaced = mergeMavenFields(old, new)
-	if indirect {
-		// Root management controls transitive versions/scopes, not whether
-		// the dependency's own declaration is optional to its consumer.
-		replaced.Optional = old.Optional
-		replaced.optionalDeclared = old.optionalDeclared
-		if new.Version != "" {
-			replaced.Version = new.Version
-			replaced.RefProperty = new.RefProperty
-		}
-		if new.Scope != "" {
-			replaced.Scope = new.Scope
-		}
-	}
-	return
-}
-
 // parsePom 解析单个pom 返回该pom的依赖图
 func buildMavenGraph(ctx context.Context, pom *Pom, getpom getPomFunc, forced map[string]string) (*model.DepGraph, map[string][]mavenRequirement) {
 

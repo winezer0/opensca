@@ -167,8 +167,20 @@ func (p *Pom) profileActivation(ctx context.Context, a Activation, exploreUnknow
 			conditions = append(conditions, matched)
 		}
 	}
-	if a.OS.Name != "" || a.OS.Version != "" || a.OS.Family != "" || a.OS.Arch != "" {
-		conditions = append(conditions, unknown(unknownTargetOS))
+	osUnknown := false
+	for _, field := range []struct{ name, value string }{{mavenversion.OSName, a.OS.Name}, {mavenversion.OSFamily, a.OS.Family}, {mavenversion.OSArch, a.OS.Arch}, {mavenversion.OSVersion, a.OS.Version}} {
+		if field.value == "" {
+			continue
+		}
+		matched, resolved := mavenversion.MatchOS(ConfigFrom(ctx).OS, field.name, field.value)
+		if !resolved {
+			osUnknown = true
+			matched = true
+		}
+		conditions = append(conditions, matched)
+	}
+	if osUnknown {
+		unknown(unknownTargetOS)
 	}
 	if name := a.Property.Name; name != "" {
 		neg := strings.HasPrefix(name, "!")
@@ -234,11 +246,12 @@ func (p *Pom) scenarioProfileActivation(ctx context.Context, scenario *mavenvers
 	}
 	for _, field := range []struct{ name, value string }{{mavenversion.OSName, a.OS.Name}, {mavenversion.OSFamily, a.OS.Family}, {mavenversion.OSArch, a.OS.Arch}, {mavenversion.OSVersion, a.OS.Version}} {
 		if field.value != "" {
-			conditions = append(conditions, mavenversion.OSActivation(field.name, field.value))
+			condition := mavenversion.OSActivation(field.name, field.value)
+			conditions = append(conditions, condition)
+			if _, known := scenario.EvaluateActivation(condition); !known {
+				reasons = append(reasons, unknownTargetOS)
+			}
 		}
-	}
-	if a.OS.Name != "" || a.OS.Family != "" || a.OS.Arch != "" || a.OS.Version != "" {
-		reasons = append(reasons, unknownTargetOS)
 	}
 	if name := a.Property.Name; name != "" {
 		neg := strings.HasPrefix(name, "!")

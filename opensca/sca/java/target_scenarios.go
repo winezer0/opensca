@@ -29,7 +29,7 @@ func (sca Sca) targetScenarios(ctx context.Context, parent *model.File, files []
 		model.AddDiagnostic(ctx, err.Error())
 		return
 	}
-	results, conditions, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (targetGraphs, error) {
+	results, conditions, err := mavenversion.Explore(mavenversion.WithTargetOS(ctx, cfg.OS), targets, func(branch context.Context) (targetGraphs, error) {
 		branch, diagnostics := model.WithDiagnostics(branch)
 		result := targetGraphs{diagnostics: diagnostics}
 		var mu sync.Mutex
