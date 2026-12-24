@@ -67,6 +67,10 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 	active := []Pom{}
 	defaults := []Pom{}
 	definiteActive := false
+	graphDefault := false
+	for _, profile := range p.Profiles {
+		graphDefault = graphDefault || profile.Activation.ActiveByDefault && profileAffectsDependencyGraph(profile)
+	}
 	for _, profile := range p.Profiles {
 		if disabled[profile.ID] {
 			continue
@@ -78,7 +82,7 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 		}
 		issueStart := len(p.Issues)
 		diagnosticStart := len(p.Diagnostics)
-		match, known := p.profileActivation(ctx, profile.Activation)
+		match, known := p.profileActivation(ctx, profile.Activation, graphDefault || profileAffectsDependencyGraph(profile))
 		if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil && profile.Activation.JDK != "" {
 			pom := p.File.Relpath()
 			if pom == "" {
@@ -126,7 +130,7 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 
 // profileActivation never uses the audit host as evidence of the target environment.
 // known is false only when the final decision depends on unknown target conditions.
-func (p *Pom) profileActivation(ctx context.Context, a Activation) (match, known bool) {
+func (p *Pom) profileActivation(ctx context.Context, a Activation, exploreUnknown bool) (match, known bool) {
 	conditions := []bool{}
 	var reasons []string
 	known = true
@@ -187,7 +191,7 @@ func (p *Pom) profileActivation(ctx context.Context, a Activation) (match, known
 		}
 	}
 	for _, reason := range reasons {
-		if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil {
+		if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil && exploreUnknown {
 			if !scenario.Choose(fmt.Sprintf("profile:%s:%s", p.GAV(), reason)) {
 				return false, true
 			}
@@ -195,8 +199,15 @@ func (p *Pom) profileActivation(ctx context.Context, a Activation) (match, known
 		}
 		p.unknownActivation(reason)
 	}
-	if mavenversion.ScenarioFrom(ctx) != nil {
+	if mavenversion.ScenarioFrom(ctx) != nil && exploreUnknown {
 		return true, true
 	}
 	return true, known
+}
+
+// Even a build-only activation must be explored when it can suppress a
+// dependency-bearing activeByDefault profile in the same POM.
+func profileAffectsDependencyGraph(profile Pom) bool {
+	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement) > 0 ||
+		len(profile.Properties) > 0 || len(profile.Modules) > 0 || len(profile.Repositories) > 0
 }

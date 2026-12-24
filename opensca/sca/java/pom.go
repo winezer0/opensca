@@ -242,15 +242,27 @@ func ReadPomAt(ctx context.Context, reader io.Reader, filename string) *Pom {
 
 // Update 使用pom信息更新当前依赖中使用的属性
 func (p *Pom) Update(dep *PomDependency) {
-	var ref *Property
-	dep.GroupId, ref = p.update(dep.GroupId)
-	if ref != nil {
-		dep.RefProperty = ref
+	p.updateDependencyIdentity(dep)
+	dep.Scope, _ = p.update(dep.Scope)
+	dep.RelativePath, _ = p.update(dep.RelativePath)
+	for _, exclusion := range dep.Exclusions {
+		p.updateDependencyIdentity(exclusion)
+		exclusion.Version, _ = p.update(exclusion.Version)
 	}
+	// RefProperty describes the version source. Identity interpolation must not
+	// replace it with an artifact/classifier property location.
+	var ref *Property
 	dep.Version, ref = p.update(dep.Version)
 	if ref != nil {
 		dep.RefProperty = ref
 	}
+}
+
+func (p *Pom) updateDependencyIdentity(dep *PomDependency) {
+	dep.GroupId, _ = p.update(dep.GroupId)
+	dep.ArtifactId, _ = p.update(dep.ArtifactId)
+	dep.Type, _ = p.update(dep.Type)
+	dep.Classifier, _ = p.update(dep.Classifier)
 }
 
 var propertyReg = regexp.MustCompile(`\$\{[^{}]*\}`)

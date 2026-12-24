@@ -94,7 +94,10 @@ func visitTargetGraph(root *model.DepGraph, path string, visit func(string, *mod
 			if d.Target == nil {
 				continue
 			}
-			key := prefix + "/" + node.Vendor + ":" + node.Name + ":" + node.Version + "/" + d.Target.Vendor + ":" + d.Target.Name + ":" + d.Target.Version + ":" + d.Scope + ":" + strings.Join(d.Exclusions, ",")
+			identity := func(n *model.DepGraph) string {
+				return (PomDependency{GroupId: n.Vendor, ArtifactId: n.Name, Version: n.Version, Type: n.PackageType, Classifier: n.Classifier}).Index3()
+			}
+			key := prefix + "/" + identity(node) + "/" + identity(d.Target) + ":" + d.Scope + ":" + strings.Join(d.Exclusions, ",")
 			visit(key, d)
 			walk(d.Target, key)
 		}

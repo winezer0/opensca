@@ -7,7 +7,7 @@ import "github.com/winezer0/scago/inventory"
 // scope policy after all declaration and management fields have been merged.
 func prepareMavenDependency(root, owner *Pom, declaration *PomDependency, local, managed map[string]*PomDependency) *PomDependency {
 	value := *declaration
-	value.Exclusions = append([]*PomDependency(nil), declaration.Exclusions...)
+	value.Exclusions = cloneMavenDependencies(declaration.Exclusions)
 	dep := &value
 	if !dep.declarationKnown {
 		dep.declarationVersion, dep.declarationKnown = declaration.Version, true
