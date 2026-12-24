@@ -134,9 +134,7 @@ func inheritModules(poms []*Pom) {
 					modpom.Properties = PomProperties{}
 				}
 				for k, v := range pom.Properties {
-					if _, ok := modpom.Properties[k]; !ok {
-						modpom.Properties[k] = v
-					}
+					modpom.Properties[k] = inheritProperty(modpom.Properties[k], v)
 				}
 			}
 
@@ -198,9 +196,7 @@ func inheritPomSeen(pom *Pom, getpom getPomFunc, imports map[string]bool) {
 
 		// 继承properties
 		for k, v := range parentPom.Properties {
-			if _, ok := pom.Properties[k]; !ok {
-				pom.Properties[k] = v
-			}
+			pom.Properties[k] = inheritProperty(pom.Properties[k], v)
 		}
 
 		// 继承dependencyManagement

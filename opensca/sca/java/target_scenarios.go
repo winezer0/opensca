@@ -2,6 +2,7 @@ package java
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 	"sync"
@@ -46,9 +47,18 @@ func (sca Sca) targetScenarios(ctx context.Context, parent *model.File, files []
 		sort.SliceStable(result.graphs, func(i, j int) bool { return result.graphs[i].file.Relpath() < result.graphs[j].file.Relpath() })
 		return result, nil
 	})
+	limited := false
 	if err != nil {
-		model.AddStructuredDiagnostic(ctx, inventory.Diagnostic{Code: inventory.DiagnosticProfileActivationUnknown, Message: err.Error(), Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
-		return
+		var limit *mavenversion.ScenarioLimitError
+		if !errors.As(err, &limit) {
+			model.AddStructuredDiagnostic(ctx, inventory.Diagnostic{Code: inventory.DiagnosticProfileActivationUnknown, Message: err.Error(), Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
+			return
+		}
+		model.AddStructuredDiagnostic(ctx, limit.Diagnostic())
+		if len(results) == 0 {
+			return
+		}
+		limited = true
 	}
 	presence := map[string]int{}
 	for _, result := range results {
@@ -70,7 +80,7 @@ func (sca Sca) targetScenarios(ctx context.Context, parent *model.File, files []
 		for _, graph := range result.graphs {
 			unconditional := map[*model.DependencyDeclaration]bool{}
 			visitTargetGraph(graph.root, graph.file.Relpath(), func(key string, d *model.DependencyDeclaration) {
-				unconditional[d] = unconditional[d] || presence[key] == len(results)
+				unconditional[d] = unconditional[d] || !limited && presence[key] == len(results)
 			})
 			for d, certain := range unconditional {
 				if !certain {

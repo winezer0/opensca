@@ -3,9 +3,10 @@ package java
 import (
 	"context"
 	"fmt"
+	"strings"
+
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
-	"strings"
 )
 
 type Activation struct {
@@ -30,6 +31,8 @@ type Activation struct {
 // Dependency models contribute inherited dependencies and properties, but their
 // reactor modules are never built as modules of the consuming project.
 type dependencyModelKey struct{}
+
+type deferredActivationKey struct{}
 
 const (
 	unknownJDKActivation          = "unsupported or unresolved profile JDK activation"
@@ -63,8 +66,9 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 	definiteActive := false
 	graphDefault := false
 	for _, profile := range p.Profiles {
-		graphDefault = graphDefault || profile.Activation.ActiveByDefault && profileAffectsDependencyGraph(ctx, profile)
+		graphDefault = graphDefault || profile.Activation.ActiveByDefault && profileHasDirectGraphEffects(ctx, profile)
 	}
+	suppressors := p.defaultSuppressors(ctx, explicit, disabled)
 	for _, profile := range p.Profiles {
 		if disabled[profile.ID] {
 			continue
@@ -76,7 +80,12 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 		}
 		issueStart := len(p.Issues)
 		diagnosticStart := len(p.Diagnostics)
-		match, known := p.profileActivation(ctx, profile.Activation, graphDefault || profileAffectsDependencyGraph(ctx, profile))
+		lazy := !graphDefault && len(profile.Properties) > 0 && !profileHasDirectGraphEffects(ctx, profile)
+		decisionContext := ctx
+		if lazy {
+			decisionContext = context.WithValue(ctx, deferredActivationKey{}, &profile)
+		}
+		match, known := p.profileActivation(decisionContext, profile.Activation, graphDefault || profileAffectsDependencyGraph(ctx, profile))
 		if scenario := mavenversion.ScenarioFrom(ctx); scenario != nil && profile.Activation.JDK != "" {
 			// Recording evidence must not create another branch. Graph-neutral
 			// unknown JDK activations retain the coverage diagnostic below.
@@ -95,6 +104,8 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 			active = append(active, profile)
 			definiteActive = definiteActive || known
 		} else if profile.Activation.ActiveByDefault {
+			profile.deferredConditions = nil
+			profile.defaultSuppression = suppressors
 			defaults = append(defaults, profile)
 		}
 	}
@@ -110,7 +121,15 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 		}
 		p.activeProfileIDs[profile.ID] = true
 		for k, v := range profile.Properties {
-			p.Properties[k] = v
+			if len(profile.deferredConditions) > 0 || len(profile.defaultSuppression) > 0 {
+				item := *v
+				item.conditional = nil
+				wrapper := item
+				wrapper.conditional = &mavenversion.ConditionalProperty[*Property]{Scenario: mavenversion.ScenarioFrom(ctx), Conditions: profile.deferredConditions, Unless: profile.defaultSuppression, Value: &item, Fallback: p.Properties[k]}
+				p.Properties[k] = &wrapper
+			} else {
+				p.Properties[k] = v
+			}
 		}
 		p.Dependencies = append(p.Dependencies, profile.Dependencies...)
 		p.DependencyManagement = append(profile.DependencyManagement, p.DependencyManagement...)
@@ -255,11 +274,15 @@ func (p *Pom) scenarioProfileActivation(ctx context.Context, scenario *mavenvers
 	if len(conditions) == 0 && a.Property.Name == "" {
 		return false, true
 	}
+	deferred, lazy := ctx.Value(deferredActivationKey{}).(*Pom)
+	if lazy {
+		deferred.deferredConditions = conditions
+	}
 	possible, certain := scenario.EvaluateActivation(conditions...)
 	if !possible || certain {
 		return possible, true
 	}
-	if explore {
+	if !lazy && explore {
 		return scenario.Activate(conditions...), true
 	}
 	for _, reason := range reasons {
@@ -274,4 +297,35 @@ func profileAffectsDependencyGraph(ctx context.Context, profile Pom) bool {
 	external, _ := ctx.Value(dependencyModelKey{}).(bool)
 	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement) > 0 ||
 		len(profile.Properties) > 0 || !external && len(profile.Modules) > 0 || len(profile.Repositories) > 0
+}
+
+func profileHasDirectGraphEffects(ctx context.Context, profile Pom) bool {
+	external, _ := ctx.Value(dependencyModelKey{}).(bool)
+	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement) > 0 || len(profile.Repositories) > 0 || !external && len(profile.Modules) > 0
+}
+
+// defaultSuppressors retains every possible automatic activation. Values of a
+// property-only default Profile decide suppression when actually interpolated.
+func (p *Pom) defaultSuppressors(ctx context.Context, explicit, disabled map[string]bool) [][]mavenversion.ActivationCondition {
+	if mavenversion.ScenarioFrom(ctx) == nil {
+		return nil
+	}
+	var groups [][]mavenversion.ActivationCondition
+	for _, profile := range p.Profiles {
+		if disabled[profile.ID] {
+			continue
+		}
+		if explicit[profile.ID] {
+			return [][]mavenversion.ActivationCondition{{}}
+		}
+		probe := *p
+		probe.Issues = nil
+		probe.Diagnostics = nil
+		probeCtx := context.WithValue(ctx, deferredActivationKey{}, &profile)
+		possible, _ := probe.scenarioProfileActivation(probeCtx, mavenversion.ScenarioFrom(ctx), profile.Activation, false)
+		if possible {
+			groups = append(groups, profile.deferredConditions)
+		}
+	}
+	return groups
 }

@@ -31,6 +31,8 @@ type Pom struct {
 	ID                   string           `xml:"id"`
 	Activation           Activation       `xml:"activation"`
 	Issues               []string         `xml:"-"`
+	deferredConditions   []mavenversion.ActivationCondition
+	defaultSuppression   [][]mavenversion.ActivationCondition
 	rawVersion           string
 	activeProfileIDs     map[string]bool
 	// 当前pom对应的文件信息
@@ -66,6 +68,7 @@ type PomDependency struct {
 
 // Property pom属性
 type Property struct {
+	conditional *mavenversion.ConditionalProperty[*Property]
 	// 属性名
 	Key string
 	// 属性值
@@ -293,6 +296,15 @@ func (p *Pom) interpolate(value string, state *mavenInterpolation) (string, *Pro
 	result := propertyReg.ReplaceAllStringFunc(value, func(expression string) string {
 		key := expression[2 : len(expression)-1]
 		property := p.Properties[key]
+		definition := property
+		for property != nil && property.conditional != nil {
+			property = property.conditional.Read()
+		}
+		if property != nil && property.Define == nil && definition != nil {
+			item := *property
+			item.Define = definition.Define
+			property = &item
+		}
 		if property == nil || state.visiting[key] || len(state.visiting) >= maxMavenPropertyDepth || state.remaining <= 0 {
 			return expression
 		}
