@@ -639,3 +639,8 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Scenario conditions, owner path, origin references, exclusions and original version survive the native inventory adapter; output enforces declaration limits. Root optional and another effective path remain unaffected.
 - Java/inventory/endpoint tests and vet pass. Six coordinated real Maven cases pass. Real vrs-web remains 382 components with 862 standalone records; structured-platform remains 309 with 748 records. Each CLI/SDK pair has exactly equal declaration arrays; cross-engine path evidence counts need not agree.
 - Compile checks caught scenario-condition assignment in the wrong loop before acceptance. No native mediation sharing, main merge, tag, push or running-service replacement. Existing private POM and environment coverage gaps remain.
+
+## 2026-12-24: Make the release module independently buildable
+
+- Coordinated workspace tests concealed the stale scago v0.1.3 requirement. Without go.work, v3.1.21 cannot compile the metadata-session and target-environment APIs. Pin scago v0.1.4 and tidy module checksums; parser behavior is unchanged.
+- GOWORK=off go test -mod=readonly ./... -count=1, go vet ./... and go mod verify pass independently. Prepare v3.1.22 for the dependency repair; keep v3.1.21 immutable and disable workspace replacements in release and consumer verification.
