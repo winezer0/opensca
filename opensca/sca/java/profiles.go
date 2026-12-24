@@ -93,6 +93,19 @@ func (p *Pom) applyProfiles(ctx context.Context) {
 				p.Diagnostics = append(p.Diagnostics, scenario.ProfileDecision(p.profileOwner(), profile.ID, profile.Activation.JDK, matched))
 			}
 		}
+		if !p.profileMayAffectDependencies(ctx, profile) {
+			// The activation remains unknown, but a graph-neutral Profile
+			// cannot make dependency coverage incomplete. Preserve typed
+			// evidence without reintroducing it as a legacy coverage issue.
+			p.Issues = p.Issues[:issueStart]
+			for i := diagnosticStart; i < len(p.Diagnostics); i++ {
+				if p.Diagnostics[i].Code == inventory.DiagnosticProfileActivationUnknown {
+					p.Diagnostics[i].Category = inventory.DiagnosticPolicy
+					p.Diagnostics[i].CoverageImpact = inventory.CoverageNone
+					p.Diagnostics[i].Severity = inventory.DiagnosticSeverityInfo
+				}
+			}
+		}
 		for i := issueStart; i < len(p.Issues); i++ {
 			p.Issues[i] = fmt.Sprintf(profileActivationDiagnostic, profile.ID, p.Issues[i])
 		}
@@ -310,6 +323,21 @@ func profileAffectsDependencyGraph(ctx context.Context, profile Pom) bool {
 	external, _ := ctx.Value(dependencyModelKey{}).(bool)
 	return len(profile.Dependencies) > 0 || len(profile.DependencyManagement) > 0 ||
 		len(profile.Properties) > 0 || !external && len(profile.Modules) > 0 || len(profile.Repositories) > 0
+}
+
+// Properties are conservatively relevant because consumers may reference them
+// across POM inheritance. A neutral automatic Profile can still suppress a
+// dependency-bearing or property-bearing activeByDefault sibling.
+func (p *Pom) profileMayAffectDependencies(ctx context.Context, profile Pom) bool {
+	if profileAffectsDependencyGraph(ctx, profile) {
+		return true
+	}
+	for _, candidate := range p.Profiles {
+		if candidate.Activation.ActiveByDefault && profileAffectsDependencyGraph(ctx, candidate) {
+			return true
+		}
+	}
+	return false
 }
 
 func profileHasDirectGraphEffects(ctx context.Context, profile Pom) bool {
