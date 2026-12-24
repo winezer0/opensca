@@ -1,6 +1,7 @@
 package java
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/scago/dependencycache"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 
 	"github.com/winezer0/opensca/v3/opensca/model"
@@ -50,12 +52,11 @@ func localRepository(ctx context.Context) (string, error) {
 }
 
 func readPomFile(ctx context.Context, path string) *Pom {
-	f, err := os.Open(path)
+	data, err := dependencycache.ReadFile(ctx, path)
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
-	p := ReadPomAt(ctx, f, path)
+	p := ReadPomAt(ctx, bytes.NewReader(data), path)
 	if p != nil {
 		p.File = model.NewFile(path, path)
 	}

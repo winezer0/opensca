@@ -103,7 +103,7 @@ func requestRepository(ctx context.Context, client RepositoryClient, route strin
 		defer closeRepositoryResponse(ctx, response)
 	}
 	if err != nil {
-		result.err, result.retry = err, retryableRepositoryError(err)
+		result.err, result.retry = err, retryableRepositoryError(err) && !errors.Is(err, dependencycache.ErrCooldown)
 		return result
 	}
 	if outcome := response.Header.Get(dependencycache.OutcomeHeader); outcome != "" {
@@ -112,7 +112,7 @@ func requestRepository(ctx context.Context, client RepositoryClient, route strin
 	result.status = response.StatusCode
 	if response.StatusCode != http.StatusOK {
 		result.err = inventory.MetadataHTTPError{Status: response.StatusCode}
-		result.retry = retryableRepositoryStatus(response.StatusCode)
+		result.retry = retryableRepositoryStatus(response.StatusCode) && response.Header.Get(dependencycache.OutcomeHeader) != dependencycache.OutcomeCooldown
 		result.delay = repositoryRetryAfter(response.Header.Get("Retry-After"), time.Now())
 		return result
 	}
