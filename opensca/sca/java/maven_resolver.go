@@ -12,7 +12,6 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/model"
 )
 
-const missingMavenMetadata = "missing Maven metadata: %s"
 const missingMavenPOM = "not found pom %s"
 const unresolvedMavenModel = "unresolved Maven model: %s (%s)"
 
@@ -44,7 +43,6 @@ func (r pomResolver) resolve(dep PomDependency, repositories ...[]Repository) *P
 	p := r.load(dep, repositories...)
 	if p == nil {
 		logs.From(r.ctx).Warnf(missingMavenPOM, dep.Index3())
-		model.AddDiagnostic(r.ctx, fmt.Sprintf(missingMavenMetadata, dep.GAV()))
 		return nil
 	}
 	return r.withRepositories(p, repositories...)

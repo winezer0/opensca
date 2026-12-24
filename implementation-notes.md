@@ -654,3 +654,8 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - SQLite diagnostic arrays match API readback SHA256 for both engines: MurphySec 9a4d8f438d10b208c0bde72d4c7cd4731678de439dcf9f121a8be654589b3213; OpenSCA c375622a46c473e48673e2835808641da01a3eba97edc3a9108b944418e33975.
 - Maven 3.10.3 / dependency plugin 3.8.1 on JDK 21.0.3 independently confirms the four JavaFX base/classified identities. Do not set javafx.platform=win in that control: its upstream custom-profile property self-reference prevents interpolation. This validates the JavaFX subtree, not the entire private project graph.
 - No main merge, tag or formal TanSpec dependency update. Public GitHub platform reference lookup still times out; the successful control uses a local fixed-commit clone and generated lockfile.
+
+## 2026-12-25: Authoritative Maven metadata failure diagnostics
+
+- The downloader emitted typed terminal failure codes, while pomResolver added a second generic legacy issue for the same lookup. Move terminal failure ownership entirely to the metadata source boundary; the resolver keeps its log but adds no duplicate issue. Custom sources without a reason report metadata_unavailable rather than claiming not-found; cancellation/invalid coordinates retain typed failures. No message parsing or UI filtering.
+- Regression covers 404/401/403/503, recovered fallback and a custom nil source, with native inventory conversion asserting one diagnostic and retained POM/coverage. Six new cases plus existing repository fallback and BOM timeout controls pass (16 targeted tests). Further Profile/cycle and real-project acceptance follows on this branch; do not merge or release yet.

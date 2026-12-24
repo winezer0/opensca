@@ -13,15 +13,26 @@ import (
 	"github.com/winezer0/scago/inventory"
 )
 
+const missingMavenMetadata = "missing Maven metadata: %s"
+
 const invalidMavenPOMError = "invalid Maven POM for %s:%s:%s"
 
 func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos ...common.RepoConfig) *Pom {
 	ctx = context.WithValue(ctx, dependencyModelKey{}, true)
-	if origin, ok := ctx.Value(mavenOriginKey{}).(MavenOrigin); ok {
-		return origin(ctx, groupId, artifactId, version)
-	}
 	dep := PomDependency{GroupId: groupId, ArtifactId: artifactId, Version: version}
-	if !validMavenCoordinates(dep) || ctx.Err() != nil {
+	if ctx.Err() != nil {
+		reportMavenMetadataFailure(ctx, dep, []string{inventory.MetadataFailureCode(ctx.Err())})
+		return nil
+	}
+	if origin, ok := ctx.Value(mavenOriginKey{}).(MavenOrigin); ok {
+		p := origin(ctx, groupId, artifactId, version)
+		if p == nil {
+			reportMavenMetadataFailure(ctx, dep, nil)
+		}
+		return p
+	}
+	if !validMavenCoordinates(dep) {
+		reportMavenMetadataFailure(ctx, dep, []string{inventory.MetadataInvalid})
 		return nil
 	}
 	if p := loadFromM2(ctx, groupId, artifactId, version); p != nil {
@@ -42,12 +53,25 @@ func mavenOrigin(ctx context.Context, groupId, artifactId, version string, repos
 		return nil
 	}, repos...)
 	if !ok || ctx.Err() != nil {
-		for _, code := range failures.Codes() {
-			model.AddStructuredDiagnostic(ctx, inventory.Diagnostic{Code: code, Message: code + " " + dep.GAV(), Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete, POM: dep.GAV()})
+		codes := failures.Codes()
+		if ctx.Err() != nil {
+			codes = []string{inventory.MetadataFailureCode(ctx.Err())}
 		}
+		reportMavenMetadataFailure(ctx, dep, codes)
 		return nil
 	}
 	return accepted
+}
+
+// reportMavenMetadataFailure owns terminal source failures. The resolver must
+// not add a second generic issue, and recovered repository attempts stay silent.
+func reportMavenMetadataFailure(ctx context.Context, dep PomDependency, codes []string) {
+	if len(codes) == 0 {
+		codes = []string{inventory.MetadataUnavailable}
+	}
+	for _, code := range codes {
+		model.AddStructuredDiagnostic(ctx, inventory.Diagnostic{Code: code, Message: fmt.Sprintf(missingMavenMetadata, dep.GAV()), Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete, POM: dep.GAV()})
+	}
 }
 
 // mavenResolutionKey identifies task-local parsed-model sharing, not disk storage.
