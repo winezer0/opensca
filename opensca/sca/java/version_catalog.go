@@ -49,7 +49,9 @@ func (catalog *mavenVersionCatalog) versions(request mavenRequirement) ([]string
 			}
 		}
 	}
-	if !mavenOffline(ctx) && ctx.Err() == nil {
+	// Repository clients enforce offline after checking the download cache.
+	// Skipping them here would discard metadata already available locally.
+	if ctx.Err() == nil {
 		catalog.readRepositories(ctx, request, &result)
 	}
 	catalog.entries[key] = result
