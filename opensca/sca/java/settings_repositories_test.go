@@ -69,7 +69,8 @@ func TestMirrorMatchingExactExclusionAndExternal(t *testing.T) {
 		{"external:http:*", "public", "https://repo.invalid", false},
 		{"external:http:*", "public", "http://repo.invalid", true},
 	} {
-		if got := mirrorMatches(test.pattern, common.RepoConfig{ID: test.id, Url: test.address}); got != test.want {
+		mirrors := []settingsMirror{{ID: "matched", MirrorOf: test.pattern}}
+		if got := selectedMirror(mirrors, common.RepoConfig{ID: test.id, Url: test.address}) != nil; got != test.want {
 			t.Fatalf("mirror %s %s=%t", test.pattern, test.address, got)
 		}
 	}

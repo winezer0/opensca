@@ -2,12 +2,11 @@ package java
 
 import (
 	"context"
-	"net"
-	"net/url"
 	"strings"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/mavenrepo"
 )
 
 const (
@@ -116,43 +115,13 @@ func encryptedCredential(value string) bool {
 }
 
 func selectedMirror(mirrors []settingsMirror, repository common.RepoConfig) *settingsMirror {
-	// Maven exact IDs take precedence over wildcard declarations.
-	for i := range mirrors {
-		if mirrors[i].MirrorOf == repository.ID && repository.ID != "" {
-			return &mirrors[i]
-		}
+	shared := make([]mavenrepo.Mirror, len(mirrors))
+	for i, mirror := range mirrors {
+		shared[i] = mavenrepo.Mirror{ID: mirror.ID, URL: mirror.URL, MirrorOf: mirror.MirrorOf, Blocked: mirror.Blocked}
 	}
-	for i := range mirrors {
-		if mirrorMatches(mirrors[i].MirrorOf, repository) {
-			return &mirrors[i]
-		}
+	index := mavenrepo.SelectMirror(shared, mavenrepo.Repository{ID: repository.ID, URL: repository.Url})
+	if index < 0 {
+		return nil
 	}
-	return nil
-}
-
-func mirrorMatches(pattern string, repository common.RepoConfig) bool {
-	matched := false
-	u, _ := url.Parse(repository.Url)
-	external := u != nil && u.Scheme != "file" && !localRepositoryHost(u.Hostname())
-	for _, token := range strings.Split(pattern, ",") {
-		token = strings.TrimSpace(token)
-		if token == "!"+repository.ID && repository.ID != "" {
-			return false
-		}
-		if token == repository.ID && repository.ID != "" {
-			matched = true
-		}
-		if token == "*" || token == "external:*" && external || token == "external:http:*" && external && u.Scheme == "http" {
-			matched = true
-		}
-	}
-	return matched
-}
-
-func localRepositoryHost(host string) bool {
-	if strings.EqualFold(host, "localhost") || host == "" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return &mirrors[index]
 }

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/scago/mavenrepo"
 )
 
 func TestMavenRangeCatalogUsesMirrorBackupAndCredentials(t *testing.T) {
@@ -67,7 +68,7 @@ func TestMavenRangeCatalogUsesMirrorBackupAndCredentials(t *testing.T) {
 
 func TestMavenCatalogRejectsInvalidOrForeignMetadata(t *testing.T) {
 	dep := PomDependency{GroupId: "g", ArtifactId: "target"}
-	for _, body := range []string{`<project/>`, `<metadata>`, `<metadata><groupId>other</groupId></metadata>`, `<metadata><artifactId>other</artifactId></metadata>`, strings.Repeat(" ", maxMavenCatalogBytes+1)} {
+	for _, body := range []string{`<project/>`, `<metadata>`, `<metadata><groupId>other</groupId></metadata>`, `<metadata><artifactId>other</artifactId></metadata>`, strings.Repeat(" ", mavenrepo.MaxMetadataBytes+1)} {
 		if _, err := readMavenCatalog(strings.NewReader(body), dep); err == nil {
 			t.Fatal("invalid metadata accepted")
 		}

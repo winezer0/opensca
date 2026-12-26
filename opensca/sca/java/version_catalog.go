@@ -2,8 +2,7 @@ package java
 
 import (
 	"context"
-	"encoding/xml"
-	"fmt"
+	"github.com/winezer0/scago/mavenrepo"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 	"io"
 	"os"
@@ -11,12 +10,6 @@ import (
 	"strings"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
-)
-
-const (
-	maxMavenCatalogBytes    = 16 << 20
-	invalidMavenCatalogSize = "invalid Maven version metadata size"
-	invalidMavenCatalog     = "invalid Maven version metadata"
 )
 
 type mavenCatalogResult struct {
@@ -126,21 +119,12 @@ func (catalog *mavenVersionCatalog) readRepositories(ctx context.Context, reques
 }
 
 func readMavenCatalog(reader io.Reader, dep PomDependency) ([]string, error) {
-	data, err := io.ReadAll(io.LimitReader(reader, maxMavenCatalogBytes+1))
-	if err != nil || len(data) > maxMavenCatalogBytes {
-		return nil, fmt.Errorf(invalidMavenCatalogSize)
-	}
-	var metadata struct {
-		XMLName  xml.Name `xml:"metadata"`
-		Group    string   `xml:"groupId"`
-		Artifact string   `xml:"artifactId"`
-		Versions []string `xml:"versioning>versions>version"`
-	}
-	if xml.Unmarshal(data, &metadata) != nil || metadata.Group != "" && metadata.Group != dep.GroupId || metadata.Artifact != "" && metadata.Artifact != dep.ArtifactId {
-		return nil, fmt.Errorf(invalidMavenCatalog)
+	versions, err := mavenrepo.ReadMetadata(reader, mavenrepo.MetadataOptions{Group: dep.GroupId, Artifact: dep.ArtifactId})
+	if err != nil {
+		return nil, err
 	}
 	var valid []string
-	for _, version := range metadata.Versions {
+	for _, version := range versions {
 		if (mavenversion.Constraints{}).Matches(version) {
 			valid = append(valid, version)
 		}
