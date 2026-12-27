@@ -14,6 +14,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/cache"
+	"github.com/winezer0/scago/inventory"
 )
 
 const invalidNpmMetadataError = "invalid npm metadata for %s@%s"
@@ -32,6 +33,8 @@ type PackageJson struct {
 	DevDependencies      map[string]string `json:"devDependencies"`
 	PeerDependencies     map[string]string `json:"peerDependencies"`
 	OptionalDependencies map[string]string `json:"optionalDependencies"`
+	Overrides            json.RawMessage   `json:"overrides"`
+	Workspaces           json.RawMessage   `json:"workspaces"`
 	PeerDependenciesMeta map[string]struct {
 		Optional bool `json:"optional"`
 	} `json:"peerDependenciesMeta"`
@@ -198,14 +201,29 @@ func ParsePackageJsonWithNode(pkgjson *PackageJson, nodeMap map[string]*PackageJ
 
 	// 根节点需要添加开发组件 (需要在构建依赖图之前先添加开发组件 否则不会构建开发组件的子依赖)
 	for name, version := range pkgjson.DevDependencies {
-		root.AppendChild(findDep(true, name, version, pkgjson.File.Relpath()))
+		if production, ok := pkgjson.OptionalDependencies[name]; ok {
+			appendNpmDeclaration(root, findDep(false, name, production, pkgjson.File.Relpath()), version, npmDevDependencies, false)
+			continue
+		}
+		if production, ok := pkgjson.Dependencies[name]; ok {
+			appendNpmDeclaration(root, findDep(false, name, production, pkgjson.File.Relpath()), version, npmDevDependencies, false)
+			continue
+		}
+		appendNpmDeclaration(root, findDep(true, name, version, pkgjson.File.Relpath()), version, npmDevDependencies, false)
 	}
 
 	// 遍历*路径*构建依赖图
 	root.ForEachPath(func(p, n *model.DepGraph) bool {
 		js := n.Expand.(*PackageJson)
 		for name, version := range js.Dependencies {
-			n.AppendChild(findDep(false, name, version, js.File.Relpath()))
+			if _, overridden := js.OptionalDependencies[name]; overridden {
+				n.UnpropagatedDeclarations = append(n.UnpropagatedDeclarations, shadowedNpmDeclaration(js, name, version))
+				continue
+			}
+			appendNpmDeclaration(n, findDep(n.Develop, name, version, js.File.Relpath()), version, npmDependencies, false)
+		}
+		for name, version := range js.OptionalDependencies {
+			appendNpmDeclaration(n, findDep(n.Develop, name, version, js.File.Relpath()), version, npmOptionalDependencies, true)
 		}
 		return true
 	})
@@ -391,7 +409,19 @@ func ParsePackageJsonWithLockV3(pkgjson *PackageJson, pkglock *PackageLock) *mod
 		}
 
 		for name, version := range njs.js.OptionalDependencies {
-			appendNpmDeclaration(n, findDep(name, njs.path), version, npmOptionalDependencies, true)
+			target := findDep(name, njs.path)
+			if target == nil {
+				d := shadowedNpmDeclaration(pkgjson, name, version)
+				d.DeclaredScope, d.Reason = npmOptionalDependencies, inventory.ReasonNPMOptionalNotLocked
+				optional := true
+				d.Optional = &optional
+				d.Context = map[string]string{npmLockImporter: njs.path}
+				if njs.path != "" && pkglock.File != nil {
+					d.Evidence[0].Location.Path = pkglock.File.Relpath()
+				}
+				n.UnpropagatedDeclarations = append(n.UnpropagatedDeclarations, d)
+			}
+			appendNpmDeclaration(n, target, version, npmOptionalDependencies, true)
 		}
 
 		for name, version := range njs.js.DevDependencies {

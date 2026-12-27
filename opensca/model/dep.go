@@ -428,6 +428,9 @@ func (s *DepGraphMap) LoadOrStore(words ...string) *DepGraph {
 
 // DependencyDeclaration preserves native per-edge evidence before winner nodes are shared.
 type DependencyDeclaration struct {
+	// EffectiveScope is the declaring edge's normalized usage, independently of
+	// a shared target node's aggregate Develop flag. Empty means unreported.
+	EffectiveScope   string
 	Conditions       []string
 	Evidence         []inventory.Reference
 	DecisionEvidence []inventory.Reference

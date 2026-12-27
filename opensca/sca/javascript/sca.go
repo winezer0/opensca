@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/filter"
+	"github.com/winezer0/scago/inventory"
 )
 
 type Sca struct{}
@@ -121,17 +122,26 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 		if invalidLocks[dir] || pnpmClaimed[dir] {
 			continue
 		}
+		emit := func(graph *model.DepGraph) {
+			if graph == nil {
+				return
+			}
+			decisions, issues := inventory.NPMOverrideObservations(js.Overrides, js.File.Relpath(), npmProjectRoot(dir, jsonMap))
+			graph.Decisions = append(graph.Decisions, decisions...)
+			graph.Diagnostics = append(graph.Diagnostics, issues...)
+			call(js.File, graph)
+		}
 
 		// 尝试从package-lock.json获取
 		if lock, ok := lockMap[dir]; ok {
-			call(js.File, ParsePackageJsonWithLock(js, lock))
+			emit(ParsePackageJsonWithLock(js, lock))
 			continue
 		}
 
 		// 尝试从yarn.lock获取
 		if js.File != nil {
 			if yarn, ok := yarnMap[dir]; ok {
-				call(js.File, ParsePackageJsonWithYarnLock(js, yarn))
+				emit(ParsePackageJsonWithYarnLock(js, yarn))
 				continue
 			}
 		}
@@ -143,7 +153,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 		}
 
 		// 尝试从node_modules及外部源获取
-		call(js.File, ParsePackageJsonWithNode(js, nodeMap, jsonNameMap))
+		emit(ParsePackageJsonWithNode(js, nodeMap, jsonNameMap))
 	}
 
 	// A package-lock.json is sufficient input when its package.json is absent.

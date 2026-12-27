@@ -144,6 +144,9 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 				if child.Develop {
 					declaration.Scope = inventory.ScopeDevelopment
 				}
+				if native.EffectiveScope != "" {
+					declaration.Scope, declaration.EffectiveScope = native.EffectiveScope, native.EffectiveScope
+				}
 				declaration.ID = inventory.DeclarationID(target.ComponentID, declaration)
 				if index, exists := indexes[target.ComponentID]; exists {
 					document.Components[index].Declarations = append(document.Components[index].Declarations, declaration)
