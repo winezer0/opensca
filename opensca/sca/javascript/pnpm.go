@@ -13,7 +13,7 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/scago/localpackage"
+	"github.com/winezer0/scago/npmsource"
 	"gopkg.in/yaml.v3"
 )
 
@@ -78,7 +78,7 @@ func pnpmKeys[V any](m map[string]V) []string {
 }
 
 func pnpmVersion(s string) string {
-	if strings.HasPrefix(s, localpackage.FilePrefix) {
+	if npmsource.IsSource(s) {
 		return strings.SplitN(s, "(", 2)[0]
 	}
 	if i := strings.IndexAny(s, "(_"); i >= 0 {
@@ -91,8 +91,10 @@ func pnpmVersion(s string) string {
 // and @scope/name@1.0 (v9), preserving peer suffixes for snapshot lookup.
 func pnpmIdentity(key string, major string) (string, string) {
 	key = strings.TrimPrefix(key, "/")
-	if i := strings.Index(key, "@file:"); i > 0 {
-		return key[:i], key[i+1:]
+	for _, prefix := range []string{"@file:", "@https://", "@http://"} {
+		if i := strings.Index(key, prefix); i > 0 {
+			return key[:i], key[i+1:]
+		}
 	}
 	if major == "5" {
 		start := 0
@@ -184,34 +186,34 @@ func buildPnpmGraph(ctx context.Context, source pnpmGraphSource, lock *pnpmLock,
 		entries = lock.Snapshots
 	}
 	nodes := map[string]*model.DepGraph{}
-	localMetadata := map[string]*pnpmPackage{}
-	locals := newPnpmLocalResolver(source.parent, file)
+	sourceMetadata := map[string]*pnpmPackage{}
+	sources := newPnpmSourceResolver(source.parent, file)
 	for _, key := range pnpmKeys(entries) {
 		pkg := entries[key]
 		if pkg == nil {
 			return nil, fmt.Errorf("null package %q", key)
 		}
 		name, version := pnpmIdentity(key, major)
-		if strings.HasPrefix(key, localpackage.FilePrefix) {
+		if npmsource.IsSource(key) {
 			name, version = pkg.Name, key
 		}
-		if (name == "" || version == "" || strings.ContainsAny(pnpmVersion(version), ":/")) && !strings.HasPrefix(version, localpackage.FilePrefix) {
+		if (name == "" || version == "" || strings.ContainsAny(pnpmVersion(version), ":/")) && !npmsource.IsSource(version) {
 			return nil, fmt.Errorf("unsupported package source %q", key)
 		}
 		meta := pkg
 		if major == "9" {
 			meta = lock.Packages[name+"@"+pnpmVersion(version)]
 			if meta == nil {
-				if strings.HasPrefix(version, localpackage.FilePrefix) {
+				if npmsource.IsSource(version) {
 					meta = &pnpmPackage{}
 				} else {
 					return nil, fmt.Errorf("snapshot %q has no package metadata", key)
 				}
 			}
 		}
-		if strings.HasPrefix(version, localpackage.FilePrefix) {
-			localMetadata[key] = meta
-			nodes[key] = locals.node(ctx, name, pnpmVersion(version), meta)
+		if npmsource.IsSource(version) {
+			sourceMetadata[key] = meta
+			nodes[key] = sources.node(ctx, name, pnpmVersion(version), meta)
 			continue
 		}
 		if meta.Name != "" {
@@ -240,17 +242,24 @@ func buildPnpmGraph(ctx context.Context, source pnpmGraphSource, lock *pnpmLock,
 		candidates := []string{version, "/" + version, name + "@" + version, "/" + name + "@" + version, "/" + name + "/" + version}
 		for _, key := range candidates {
 			if n := nodes[key]; n != nil {
-				if meta, local := localMetadata[key]; local {
+				if meta, local := sourceMetadata[key]; local {
 					// Source-only package keys learn the declared name from their incoming edge.
-					checked := locals.node(ctx, name, n.DeclaredVersion, meta)
+					checked := sources.node(ctx, name, n.DeclaredVersion, meta)
 					n.Name, n.Version, n.VersionSource, n.Diagnostics = checked.Name, checked.Version, checked.VersionSource, checked.Diagnostics
 				}
 				return n, nil
 			}
 		}
-		if strings.HasPrefix(version, localpackage.FilePrefix) {
-			n := locals.node(ctx, name, pnpmVersion(version), &pnpmPackage{})
-			n.Diagnostics = append(n.Diagnostics, pnpmDiagnostic(file, diagnosticPnpmSnapshotMissing, "local package has no locked dependency snapshot: "+name+"@"+version))
+		if npmsource.IsSource(version) {
+			meta := &pnpmPackage{}
+			for _, key := range candidates {
+				if locked := lock.Packages[key]; locked != nil {
+					meta = locked
+					break
+				}
+			}
+			n := sources.node(ctx, name, pnpmVersion(version), meta)
+			n.Diagnostics = append(n.Diagnostics, pnpmDiagnostic(file, diagnosticPnpmSnapshotMissing, "package source has no locked dependency snapshot: "+name+"@"+version))
 			return n, nil
 		}
 		return nil, fmt.Errorf("unresolved dependency %s@%s in %s", name, version, importer)

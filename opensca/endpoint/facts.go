@@ -2,7 +2,7 @@ package endpoint
 
 import (
 	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/scago/localpackage"
+	"github.com/winezer0/scago/npmsource"
 	"github.com/winezer0/scago/versionaudit"
 )
 
@@ -33,7 +33,7 @@ func fact(n *model.DepGraph) *model.DepGraph {
 		declaration, err := versionaudit.ParseDeclaration(versionaudit.Declaration{Ecosystem: string(base.Language), Name: base.Name, Constraint: base.DeclaredVersion})
 		if err == nil && declaration.Exact != "" {
 			base.VersionSource = string(versionaudit.DeclaredExact)
-		} else if !hasLocalIdentityDiagnostic(base) {
+		} else if !hasSourceIdentityDiagnostic(base) {
 			base.Issues = append(base.Issues, missingConcreteVersionDiagnostic+nameForDiagnostic(n))
 		}
 	} else if base.VersionSource == "" {
@@ -42,11 +42,11 @@ func fact(n *model.DepGraph) *model.DepGraph {
 	return base
 }
 
-// hasLocalIdentityDiagnostic prevents an attributed parser diagnosis from also
+// hasSourceIdentityDiagnostic prevents an attributed parser diagnosis from also
 // becoming an unlinked legacy "version undetermined" warning.
-func hasLocalIdentityDiagnostic(node *model.DepGraph) bool {
+func hasSourceIdentityDiagnostic(node *model.DepGraph) bool {
 	for _, d := range node.Diagnostics {
-		if d.Code == localpackage.DiagnosticUnresolved || d.Code == localpackage.DiagnosticConflict {
+		if d.Code == npmsource.DiagnosticUnresolved || d.Code == npmsource.DiagnosticConflict {
 			return true
 		}
 	}

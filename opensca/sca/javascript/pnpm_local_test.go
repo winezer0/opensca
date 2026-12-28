@@ -7,7 +7,7 @@ import (
 	nativeinventory "github.com/winezer0/opensca/v3/opensca/inventory"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/scago/inventory"
-	"github.com/winezer0/scago/localpackage"
+	"github.com/winezer0/scago/npmsource"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,12 +59,12 @@ func TestPnpmLocalIdentityAndPartialGraph(t *testing.T) {
 			name, metadata, body, wantSource string
 			unresolved, snapshot             bool
 		}{
-			{"archive", "", `{"name":"fixture","version":"2.9.3"}`, localpackage.VersionSourceArchive, false, true},
-			{"lock-metadata", "name: fixture, version: 2.9.3,", "", localpackage.VersionSourceLockfile, false, true},
+			{"archive", "", `{"name":"fixture","version":"2.9.3"}`, npmsource.VersionSourceArchive, false, true},
+			{"lock-metadata", "name: fixture, version: 2.9.3,", "", npmsource.VersionSourceLocalLockfile, false, true},
 			{"missing", "", "", "unresolved", true, true},
 			{"corrupt", "", "not-json", "unresolved", true, true},
 			{"conflict", "", `{"name":"different","version":"2.9.3"}`, "unresolved", true, true},
-			{"missing-snapshot", "", `{"name":"fixture","version":"2.9.3"}`, localpackage.VersionSourceArchive, false, false},
+			{"missing-snapshot", "", `{"name":"fixture","version":"2.9.3"}`, npmsource.VersionSourceArchive, false, false},
 		} {
 			t.Run(fmt.Sprintf("v%d/%s", major, tc.name), func(t *testing.T) {
 				root := t.TempDir()
@@ -107,7 +107,7 @@ func TestPnpmLocalIdentityAndPartialGraph(t *testing.T) {
 				if !tc.unresolved && local.Version != "2.9.3" {
 					t.Fatalf("archive filename became version: %+v", local)
 				}
-				if local.Context[localpackage.ContextSource] != "file:vendor/renamed_pkg@build.tgz" {
+				if local.Context[npmsource.ContextSource] != "file:vendor/renamed_pkg@build.tgz" {
 					t.Fatalf("source lost %+v", local)
 				}
 				if tc.unresolved {
