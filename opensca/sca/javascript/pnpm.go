@@ -13,7 +13,13 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/localpackage"
 	"gopkg.in/yaml.v3"
+)
+
+const (
+	diagnosticPnpmLockInvalid     = "pnpm_lock_invalid"
+	diagnosticPnpmSnapshotMissing = "pnpm_snapshot_missing"
 )
 
 type pnpmRef string
@@ -72,6 +78,9 @@ func pnpmKeys[V any](m map[string]V) []string {
 }
 
 func pnpmVersion(s string) string {
+	if strings.HasPrefix(s, localpackage.FilePrefix) {
+		return strings.SplitN(s, "(", 2)[0]
+	}
 	if i := strings.IndexAny(s, "(_"); i >= 0 {
 		return s[:i]
 	}
@@ -82,6 +91,9 @@ func pnpmVersion(s string) string {
 // and @scope/name@1.0 (v9), preserving peer suffixes for snapshot lookup.
 func pnpmIdentity(key string, major string) (string, string) {
 	key = strings.TrimPrefix(key, "/")
+	if i := strings.Index(key, "@file:"); i > 0 {
+		return key[:i], key[i+1:]
+	}
 	if major == "5" {
 		start := 0
 		if strings.HasPrefix(key, "@") {
@@ -102,7 +114,7 @@ func pnpmIdentity(key string, major string) (string, string) {
 	return "", ""
 }
 
-func readPnpmLock(ctx context.Context, file *model.File, manifests map[string]*PackageJson) (*model.DepGraph, []string, error) {
+func readPnpmLock(ctx context.Context, parent, file *model.File, manifests map[string]*PackageJson) (*model.DepGraph, []string, error) {
 	var lock pnpmLock
 	var parseErr error
 	err := file.OpenReader(func(reader io.Reader) {
@@ -135,11 +147,14 @@ func readPnpmLock(ctx context.Context, file *model.File, manifests map[string]*P
 		}
 		lock.Importers = map[string]*pnpmImporter{".": &lock.pnpmImporter}
 	}
-	root, err := buildPnpmGraph(ctx, file, &lock, major, manifests)
+	root, err := buildPnpmGraph(ctx, pnpmGraphSource{parent: parent, file: file}, &lock, major, manifests)
 	return root, pnpmKeys(lock.Importers), err
 }
 
-func buildPnpmGraph(ctx context.Context, file *model.File, lock *pnpmLock, major string, manifests map[string]*PackageJson) (*model.DepGraph, error) {
+type pnpmGraphSource struct{ parent, file *model.File }
+
+func buildPnpmGraph(ctx context.Context, source pnpmGraphSource, lock *pnpmLock, major string, manifests map[string]*PackageJson) (*model.DepGraph, error) {
+	file := source.file
 	dir := path.Dir(strings.ReplaceAll(file.Relpath(), `\`, "/"))
 	root := &model.DepGraph{Path: file.Relpath(), Project: true}
 	if js := manifests[dir]; js != nil {
@@ -169,21 +184,35 @@ func buildPnpmGraph(ctx context.Context, file *model.File, lock *pnpmLock, major
 		entries = lock.Snapshots
 	}
 	nodes := map[string]*model.DepGraph{}
+	localMetadata := map[string]*pnpmPackage{}
+	locals := newPnpmLocalResolver(source.parent, file)
 	for _, key := range pnpmKeys(entries) {
 		pkg := entries[key]
 		if pkg == nil {
 			return nil, fmt.Errorf("null package %q", key)
 		}
 		name, version := pnpmIdentity(key, major)
-		if name == "" || version == "" || strings.ContainsAny(pnpmVersion(version), ":/") {
+		if strings.HasPrefix(key, localpackage.FilePrefix) {
+			name, version = pkg.Name, key
+		}
+		if (name == "" || version == "" || strings.ContainsAny(pnpmVersion(version), ":/")) && !strings.HasPrefix(version, localpackage.FilePrefix) {
 			return nil, fmt.Errorf("unsupported package source %q", key)
 		}
 		meta := pkg
 		if major == "9" {
 			meta = lock.Packages[name+"@"+pnpmVersion(version)]
 			if meta == nil {
-				return nil, fmt.Errorf("snapshot %q has no package metadata", key)
+				if strings.HasPrefix(version, localpackage.FilePrefix) {
+					meta = &pnpmPackage{}
+				} else {
+					return nil, fmt.Errorf("snapshot %q has no package metadata", key)
+				}
 			}
+		}
+		if strings.HasPrefix(version, localpackage.FilePrefix) {
+			localMetadata[key] = meta
+			nodes[key] = locals.node(ctx, name, pnpmVersion(version), meta)
+			continue
 		}
 		if meta.Name != "" {
 			name = meta.Name
@@ -211,8 +240,18 @@ func buildPnpmGraph(ctx context.Context, file *model.File, lock *pnpmLock, major
 		candidates := []string{version, "/" + version, name + "@" + version, "/" + name + "@" + version, "/" + name + "/" + version}
 		for _, key := range candidates {
 			if n := nodes[key]; n != nil {
+				if meta, local := localMetadata[key]; local {
+					// Source-only package keys learn the declared name from their incoming edge.
+					checked := locals.node(ctx, name, n.DeclaredVersion, meta)
+					n.Name, n.Version, n.VersionSource, n.Diagnostics = checked.Name, checked.Version, checked.VersionSource, checked.Diagnostics
+				}
 				return n, nil
 			}
+		}
+		if strings.HasPrefix(version, localpackage.FilePrefix) {
+			n := locals.node(ctx, name, pnpmVersion(version), &pnpmPackage{})
+			n.Diagnostics = append(n.Diagnostics, pnpmDiagnostic(file, diagnosticPnpmSnapshotMissing, "local package has no locked dependency snapshot: "+name+"@"+version))
+			return n, nil
 		}
 		return nil, fmt.Errorf("unresolved dependency %s@%s in %s", name, version, importer)
 	}
@@ -271,7 +310,7 @@ func buildPnpmGraph(ctx context.Context, file *model.File, lock *pnpmLock, major
 	// edge with its own occurrence; repeated nodes are leaves whose outgoing
 	// edges have already been emitted elsewhere. This also terminates cycles.
 	copyNode := func(n *model.DepGraph) *model.DepGraph {
-		return &model.DepGraph{Name: n.Name, Version: n.Version, Path: n.Path, Project: n.Project, Develop: n.Develop}
+		return n.CloneMetadata()
 	}
 	result := copyNode(root)
 	type pair struct{ source, target *model.DepGraph }
@@ -298,11 +337,11 @@ func buildPnpmGraph(ctx context.Context, file *model.File, lock *pnpmLock, major
 // scanPnpm handles independent projects and workspaces before npm fallback.
 // Even an invalid lockfile claims its directory: fallback must not turn an
 // unresolved pnpm project into apparently complete npm-registry output.
-func scanPnpm(ctx context.Context, files map[string]*model.File, manifests map[string]*PackageJson, call model.ResCallback) map[string]bool {
+func scanPnpm(ctx context.Context, parent *model.File, files map[string]*model.File, manifests map[string]*PackageJson, call model.ResCallback) map[string]bool {
 	claimed := map[string]bool{}
 	for _, dir := range pnpmKeys(files) {
 		file := files[dir]
-		root, importers, err := readPnpmLock(ctx, file, manifests)
+		root, importers, err := readPnpmLock(ctx, parent, file, manifests)
 		claimed[dir] = true
 		if err != nil {
 			for jsdir := range manifests {
@@ -310,7 +349,7 @@ func scanPnpm(ctx context.Context, files map[string]*model.File, manifests map[s
 					claimed[jsdir] = true
 				}
 			}
-			model.AddDiagnostic(ctx, fmt.Sprintf("invalid %s: %v; dependency data may be incomplete", file.Relpath(), err))
+			model.AddStructuredDiagnostic(ctx, pnpmDiagnostic(file, diagnosticPnpmLockInvalid, fmt.Sprintf("invalid %s: %v; dependency data may be incomplete", file.Relpath(), err)))
 			continue
 		}
 		for _, importer := range importers {

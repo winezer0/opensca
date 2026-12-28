@@ -116,7 +116,7 @@ func (sca Sca) Sca(ctx context.Context, parent *model.File, files []*model.File,
 		model.AddDiagnostic(ctx, fmt.Sprintf("orphan %s ignored: package.json is missing; dependency data may be incomplete", lockPath))
 	}
 
-	pnpmClaimed := scanPnpm(ctx, pnpmFiles, jsonMap, call)
+	pnpmClaimed := scanPnpm(ctx, parent, pnpmFiles, jsonMap, call)
 	// 遍历非node_modules下的package.json
 	for dir, js := range jsonMap {
 		if invalidLocks[dir] || pnpmClaimed[dir] {
