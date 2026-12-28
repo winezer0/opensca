@@ -45,7 +45,9 @@ func AddDiagnostic(ctx context.Context, issue string) {
 	}
 }
 
-// AddGraphs includes node issues in the task diagnostics without changing graphs.
+// AddGraphs includes node issues and coverage-affecting structured diagnostics
+// in task diagnostics without changing graphs. Apply dependency scope first
+// when collecting diagnostics for a restricted view.
 // Shared nodes and cycles are visited once; List returns sorted, unique issues.
 // Call after graph producers have stopped mutating the supplied graphs.
 func (d *Diagnostics) AddGraphs(roots ...*DepGraph) {
@@ -57,6 +59,11 @@ func (d *Diagnostics) AddGraphs(roots ...*DepGraph) {
 			}
 			visited[node] = true
 			d.add(node.Issues...)
+			for _, diagnostic := range node.Diagnostics {
+				if diagnostic.Incomplete() {
+					d.add(diagnostic.Message)
+				}
+			}
 			return true
 		})
 	}
