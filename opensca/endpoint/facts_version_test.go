@@ -18,7 +18,7 @@ func TestFactsVersionEvidence(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			n := &model.DepGraph{Name: "vue", Version: test.actual, DeclaredVersion: test.declared, Develop: true, Language: model.Lan_JavaScript}
 			got := Facts(n)
-			if got.Version != test.actual || got.DeclaredVersion != test.declared || got.VersionSource != test.source || (len(got.Issues) > 0) != test.warned {
+			if got.Version != test.actual || got.DeclaredVersion != test.declared || got.VersionSource != test.source || (len(got.Diagnostics) > 0) != test.warned {
 				t.Fatalf("facts=%+v", got)
 			}
 			if n.VersionSource != "" || len(n.Issues) > 0 {

@@ -2,6 +2,7 @@ package endpoint
 
 import (
 	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/npmsource"
 	"github.com/winezer0/scago/versionaudit"
 )
@@ -34,7 +35,7 @@ func fact(n *model.DepGraph) *model.DepGraph {
 		if err == nil && declaration.Exact != "" {
 			base.VersionSource = string(versionaudit.DeclaredExact)
 		} else if !hasSourceIdentityDiagnostic(base) {
-			base.Issues = append(base.Issues, missingConcreteVersionDiagnostic+nameForDiagnostic(n))
+			base.Diagnostics = append(base.Diagnostics, inventory.Diagnostic{Code: inventory.DiagnosticDependencyVersionUnresolved, Message: missingConcreteVersionDiagnostic + nameForDiagnostic(n), Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete})
 		}
 	} else if base.VersionSource == "" {
 		base.VersionSource = string(versionaudit.Actual)

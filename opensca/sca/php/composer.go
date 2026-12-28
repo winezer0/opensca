@@ -15,11 +15,13 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/logs"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/cache"
+	"github.com/winezer0/scago/inventory"
 )
 
 const invalidComposerMetadataError = "invalid Composer metadata for %s@%s"
 
 type ComposerJson struct {
+	Version    string            `json:"version"`
 	Name       string            `json:"name"`
 	License    string            `json:"license"`
 	Require    map[string]string `json:"require"`
@@ -28,10 +30,12 @@ type ComposerJson struct {
 }
 
 type ComposerLock struct {
+	File        *model.File        `json:"-"`
 	Packages    []*ComposerPackage `json:"packages"`
 	PackagesDev []*ComposerPackage `json:"packages-dev"`
 }
 type ComposerPackage struct {
+	File       *model.File       `json:"-"`
 	Name       string            `json:"name"`
 	Version    string            `json:"version"`
 	License    []string          `json:"license"`
@@ -75,6 +79,13 @@ func ParseComposerJsonWithLock(json *ComposerJson, lock *ComposerLock) *model.De
 	// 第二次遍历记录依赖关系
 	for _, pkg := range append(lock.Packages, lock.PackagesDev...) {
 		dep := _dep(pkg.Name)
+		source := lock.File
+		if source == nil {
+			source = pkg.File
+		}
+		if source != nil {
+			dep.Evidence = append(dep.Evidence, inventory.Reference{Location: &inventory.Location{Path: source.Relpath(), LineBase: -1, ColumnBase: -1}})
+		}
 		for name := range pkg.Require {
 			if skip(name) {
 				continue
@@ -96,7 +107,14 @@ func ParseComposerJsonWithLock(json *ComposerJson, lock *ComposerLock) *model.De
 		if skip(name) {
 			continue
 		}
-		root.AppendChild(_dep(name))
+		dep := _dep(name)
+		if declared, ok := json.Require[name]; ok {
+			dep.DeclaredVersion = declared
+		} else {
+			dep.DeclaredVersion = json.RequireDev[name]
+			dep.Develop = true
+		}
+		root.AppendChild(dep)
 	}
 
 	return root

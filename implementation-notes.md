@@ -726,3 +726,16 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - User confirmed including the actual repository's xlsx HTTPS archive. pnpm now uses shared scago/npmsource for both file and HTTP(S) declarations, retaining source syntax separately and reading concrete remote identity only from the lockfile. Missing remote metadata creates an attributed coverage diagnosis while unrelated dependencies remain available. No remote download fallback exists.
 - Exported SDK tests cover pnpm 5/6/9 with concrete remote metadata, missing metadata, ranges and name conflicts. A counting HTTP server records zero requests even with networking enabled.
 - Read-only replay of current commit 91f95e84 now succeeds through the real TanSpec adapter with 757 components, 1430 nodes, 1429 relations and zero diagnostics. vite-auto-import-svg is 2.9.3/local_lockfile; xlsx is 0.20.3/remote_lockfile. Source URIs are retained in declarations/context. This supersedes the preceding entry's real-repository blocker, without claiming replay of the unavailable historical task commit or equality with the other SDK's existing graph coverage.
+
+## 2026-12-28: Composer local version evidence
+
+- PHP discovery accepts the owning project's vendor/composer/installed.json (Composer 1 arrays and Composer 2 envelopes), bounded to 4 MiB. composer.lock remains authoritative when present. Explicit concrete versions from canonical vendor/package composer.json are a final local fallback; other modules, documentation manifests and registry candidates cannot supply installed versions.
+- Retain declaration ranges and metadata file evidence alongside concrete versions. Missing versions become attributed structured diagnostics through Facts and inventory occurrence binding, so development-only gaps can be evaluated against audit policy without discarding diagnostics.
+- Verified PHP, endpoint and inventory package tests in the TanSpec local go.work; scoped vet passed. Original private repository commit replay is pending because its task source snapshot was cleaned and direct SSH access is unavailable. No release or binary rebuild.
+
+
+## 2026-12-29: Coordinated v3.1.29 release
+
+- User approved publishing main, including its existing pnpm local/HTTP archive identity fixes, together with Composer installed-version evidence and structured unresolved-version diagnostics. Pin the actual published scago v0.1.8; no local replacement or workspace is required. The shared inventory package owns the new diagnostic code.
+- Composer lock remains authoritative. Owning-project installed metadata supports Composer 1/2 and the 4 MiB limit; explicit canonical vendor-manifest versions are a local fallback. Preserve declaration ranges, version-source evidence and development attribution; other projects, documentation manifests and registry candidates do not establish installed versions. Added oversized, malformed and invalid-entry metadata boundary tests.
+- GOWORK=off go test -mod=readonly on PHP, JavaScript, endpoint, format, detail and SDK packages passed. Selected-run statement coverage was 83.4%, 79.5%, 91.1%, 34.2%, 33.7%, 69.4% respectively; matching vet passed. No local full-suite/race or original private-repository replay claim. Existing release workflow will run its declared test/build gates and publish versioned platform assets.
