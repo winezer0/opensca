@@ -1,5 +1,9 @@
 ## 2026-12-29: Stable scago SDK and native graph ownership
 
+- Publication approved by the user: pin published scago v0.1.9 (857a531), replacing the temporary pseudo-version. Standalone validation uses GOWORK=off without local replacements. The patch release is v3.1.31; existing tag-triggered CI publishes native CLI assets. The earlier pending-release descriptions below record the investigation state and are superseded by this release pin.
+- Standalone release verification passed with published scago v0.1.9: selected inventory/Java tests (73.8%/67.9% coverage), package vet and native CLI build. Module tidy removed only obsolete dependency checksums; no workspace replacement is needed.
+
+
 - Updated the native Maven Explore caller and three related tests to pass explicit zero-valued `inventory.MavenExplorationLimits`, using bounded SDK defaults. go.mod/go.sum pin the retrievable baseline `v0.1.9-0.20261229135814-7b8e629ec8c7`; final core provenance fixes are not yet published.
 - TanSpec schema-1.4 integration exposed a native export defect: each node used its own source path as its module, splitting parent/child occurrences across different graph owners. Export now creates explicit root graphs and keys native occurrences by root plus pointer. A pointer shared across roots remains an occurrence in each graph. Original source locations remain separate from graph ownership; declaration and diagnostic module attribution use the owning graph. No downstream validation relaxation or source path substitution was used.
 - The new two-root/shared-child regression checks two graphs, four nodes, two edges, one component with two declarations and JSON roundtrip. Inventory package tests pass (80.0% coverage); selected Java target/profile/deferred/conditional/session tests pass (52.7%). Targeted vet and formatting/whitespace checks pass. Source-built CLI, native Local adapter and TanSpec publication/parity tests pass in a temporary workspace.
