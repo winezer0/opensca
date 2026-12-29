@@ -6,7 +6,13 @@ import (
 	"github.com/winezer0/scago/inventory"
 )
 
-const moduleContext = "module"
+const moduleContext = inventory.ContextModule
+
+// A reused native pointer belongs to a separate occurrence in each root graph.
+type occurrenceKey struct {
+	root int
+	node *model.DepGraph
+}
 
 // retainOccurrences keeps source nodes distinct even when their package PURLs match.
 func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, limit int) error {
@@ -23,20 +29,34 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 	type entry struct {
 		node *model.DepGraph
 		ref  string
+		root int
 	}
 	stack := make([]entry, 0, len(roots))
+	graphs := make(map[int]inventory.Graph, len(roots))
 	for i, root := range roots {
-		stack = append(stack, entry{root, fmt.Sprint(i)})
+		if root == nil {
+			continue
+		}
+		module := root.Path
+		if module == "" {
+			module = root.SourcePath
+		}
+		graph := inventory.Graph{Origin: document.Origin, Module: module, OriginalRef: fmt.Sprint(i)}
+		graph.ID = inventory.GraphID(graph)
+		graphs[i] = graph
+		document.Graphs = append(document.Graphs, graph)
+		stack = append(stack, entry{root, fmt.Sprint(i), i})
 	}
-	refs := make(map[*model.DepGraph]string)
-	nodes := make(map[*model.DepGraph]inventory.Node)
+	refs := make(map[occurrenceKey]string)
+	nodes := make(map[occurrenceKey]inventory.Node)
 	for len(stack) > 0 {
 		current := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		if current.node == nil {
 			continue
 		}
-		if _, exists := nodes[current.node]; exists {
+		key := occurrenceKey{current.root, current.node}
+		if _, exists := nodes[key]; exists {
 			continue
 		}
 		if len(nodes) >= limit {
@@ -48,14 +68,16 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		}
 		component.ID = inventory.ComponentID(component, document.Origin)
 		ref := current.ref
-		if previous, exists := refs[current.node]; exists {
+		if previous, exists := refs[key]; exists {
 			ref = previous
 		} else {
-			refs[current.node] = ref
+			refs[key] = ref
 		}
-		node := inventory.Occurrence(component, document.Origin, ref, map[string]string{moduleContext: current.node.Path})
+		graph := graphs[current.root]
+		node := inventory.Occurrence(component, document.Origin, ref, map[string]string{moduleContext: graph.Module})
+		node.GraphID = graph.ID
 		node.Project = current.node.Project && !current.node.ProjectDependency || current.node.Name == "" && component.PURL == ""
-		nodes[current.node] = node
+		nodes[key] = node
 		sourcePath := current.node.SourcePath
 		if sourcePath == "" {
 			sourcePath = current.node.Path
@@ -70,17 +92,17 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 				return fmt.Errorf("native inventory exceeds declaration limit")
 			}
 			d.ID = ""
-			d.Context = cloneUnpropagatedContext(d.Context, current.node.Path)
+			d.Context = cloneUnpropagatedContext(d.Context, graph.Module)
 			document.Declarations = append(document.Declarations, d)
 		}
 		for _, diagnostic := range current.node.Diagnostics {
-			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: current.node.Path, Scope: dependencyScope(current.node), Evidence: node.Evidence}}
+			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: graph.Module, Scope: dependencyScope(current.node), Evidence: node.Evidence}}
 			// A graph-attached problem affects this resolved instance. Task-level
 			// diagnostics are separately retained with unknown attribution.
 			diagnostic.AttributionComplete = true
 			document.Diagnostics = append(document.Diagnostics, diagnostic)
 		}
-		nodes[current.node] = node
+		nodes[key] = node
 		document.Nodes = append(document.Nodes, node)
 		for _, decision := range current.node.Decisions {
 			decision.Evidence = append(append([]inventory.Reference(nil), decision.Evidence...), evidence)
@@ -102,17 +124,18 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		}
 		for i, child := range current.node.Children {
 			childRef := fmt.Sprint(ref, "/", i)
-			if _, exists := refs[child]; !exists {
-				refs[child] = childRef
+			childKey := occurrenceKey{current.root, child}
+			if _, exists := refs[childKey]; !exists {
+				refs[childKey] = childRef
 			}
-			stack = append(stack, entry{child, childRef})
+			stack = append(stack, entry{child, childRef, current.root})
 		}
 	}
 	// Native per-parent declarations are authoritative when the resolver exposes them.
 	nativeTargets := make(map[string]bool)
 	for original := range nodes {
-		for _, declaration := range original.Declarations {
-			if target, exists := nodes[declaration.Target]; exists {
+		for _, declaration := range original.node.Declarations {
+			if target, exists := nodes[occurrenceKey{original.root, declaration.Target}]; exists {
 				nativeTargets[target.ID] = true
 			}
 		}
@@ -127,18 +150,19 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		document.Components[i].Declarations = retained
 	}
 	for original, node := range nodes {
-		for _, child := range original.Children {
-			target, exists := nodes[child]
+		for _, child := range original.node.Children {
+			childKey := occurrenceKey{original.root, child}
+			target, exists := nodes[childKey]
 			if !exists {
 				continue
 			}
 			relation := inventory.Dependency(node.ID, target.ID)
-			for _, native := range original.Declarations {
+			for _, native := range original.node.Declarations {
 				if native.Target != child {
 					continue
 				}
 				optional := native.Optional
-				evidence := inventory.Reference{NodeID: refs[child], EdgeID: relation.ID, Location: &inventory.Location{Path: original.SourcePath, LineBase: -1, ColumnBase: -1}}
+				evidence := inventory.Reference{NodeID: refs[childKey], EdgeID: relation.ID, Location: &inventory.Location{Path: original.node.SourcePath, LineBase: -1, ColumnBase: -1}}
 				declaration := inventory.Declaration{NodeID: target.ID, Version: native.Version, Scope: native.Scope, DeclaredScope: native.Scope, Conditions: append([]string(nil), native.Conditions...), Optional: optional, Exclusions: append([]string(nil), native.Exclusions...), Evidence: []inventory.Reference{evidence}}
 				declaration.Evidence = append(append([]inventory.Reference(nil), native.Evidence...), evidence)
 				if child.Develop {

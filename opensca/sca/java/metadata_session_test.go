@@ -12,6 +12,7 @@ import (
 
 	"github.com/winezer0/opensca/v3/opensca/common"
 	"github.com/winezer0/scago/dependencycache"
+	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 )
 
@@ -29,7 +30,7 @@ func TestMetadataSessionReusesBytesWithoutSharingProfileModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	results, _, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (string, error) {
+	results, _, err := mavenversion.Explore(ctx, targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (string, error) {
 		var data []byte
 		ok := common.DownloadUrlFromRepos(branch, mavenRepositoryClient(branch), "a.pom", func(_ common.RepoConfig, reader io.Reader) error {
 			var e error

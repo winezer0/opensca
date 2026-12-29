@@ -8,6 +8,35 @@ import (
 	"testing"
 )
 
+func TestGraphOwnershipIsIndependentOfSourceLocation(t *testing.T) {
+	shared := &model.DepGraph{Name: "shared", PackageURL: "pkg:npm/shared@1", Version: "1", Path: "lock/shared@1", SourcePath: "pnpm-lock.yaml/shared@1"}
+	var roots []*model.DepGraph
+	for _, path := range []string{"first/package.json", "second/package.json"} {
+		root := &model.DepGraph{Name: path, Project: true, Path: path}
+		root.AppendChild(shared)
+		roots = append(roots, root)
+	}
+	document, err := FromGraphs(roots, inventory.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Graphs) != 2 || len(document.Nodes) != 4 || len(document.Relations) != 2 || len(document.Components) != 1 || len(document.Components[0].Declarations) != 2 {
+		t.Fatalf("independent root occurrences collapsed: %+v", document)
+	}
+	for _, evidence := range document.Components[0].Evidence {
+		if evidence.Location == nil || evidence.Location.Path != shared.SourcePath {
+			t.Fatal("source location was replaced by graph ownership")
+		}
+	}
+	data, err := inventory.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := inventory.Unmarshal(data); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestNativeManagementEvidenceStaysBoundToModule(t *testing.T) {
 	var roots []*model.DepGraph
 	for i, version := range []string{"2", "3"} {
