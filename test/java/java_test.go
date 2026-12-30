@@ -1,14 +1,19 @@
 package java
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"testing"
 
+	"github.com/winezer0/opensca/v3/opensca"
 	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v3/opensca/endpoint"
+	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
 	"github.com/winezer0/opensca/v3/opensca/settings"
 	"github.com/winezer0/opensca/v3/test/tool"
+	"github.com/winezer0/scago/inventory"
 )
 
 var cases = []tool.TaskCase{
@@ -242,5 +247,79 @@ func Test_JavaWithMvn(t *testing.T) {
 	if _, err := exec.LookPath("mvn"); err != nil {
 		t.Fatal("live Maven test requested but mvn is unavailable:", err)
 	}
-	tool.RunTaskCase(t, settings.Config{Optional: common.ExecutionOptions{Build: common.BuildOn}}, java.Sca{NotUseStatic: true})(cases)
+	tool.RunTaskCase(t, settings.Config{Optional: common.ExecutionOptions{Build: common.BuildOn}}, java.Sca{NotUseStatic: true})(nativeCases())
+}
+
+// nativeCases retains all original static assertions. Maven 3.9.9 / dependency
+// plugin 3.9.0 confirms managed test dependencies in these native observations.
+func nativeCases() []tool.TaskCase {
+	result := append([]tool.TaskCase(nil), cases...)
+	for i := range result {
+		c := &result[i]
+		c.Verify = verifyNativeMavenResult
+		if c.Path != "3" && c.Path != "16" {
+			continue
+		}
+		c.Result = endpoint.Project(c.Result, false)
+		c.Result.ForEachNode(func(_ *model.DepGraph, parent *model.DepGraph) bool {
+			if c.Path == "3" && parent.Name == "spring-context" {
+				parent.AppendChild(tool.DevDep3("org.springframework", "spring-expression", "4.3.5.RELEASE",
+					tool.DevDep3("org.springframework", "spring-core", "4.3.7.RELEASE")))
+			}
+			if c.Path == "16" && parent.Name == "alibabacloud-dkms-gcs-sdk" {
+				parent.AppendChild(tool.DevDep3("com.aliyun", "tea", "1.2.3"))
+			}
+			return true
+		})
+	}
+	return result
+}
+
+func verifyNativeMavenResult(t *testing.T, native opensca.TaskResult) {
+	t.Helper()
+	if len(native.Diagnostics) != 0 {
+		t.Fatalf("native observation incomplete: %v", native.Diagnostics)
+	}
+	result, err := native.InventoryResult(inventory.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read inventory.Result
+	if err = json.Unmarshal(data, &read); err != nil {
+		t.Fatal(err)
+	}
+	if len(read.Document.Relations) != len(result.Document.Relations) || len(read.Document.Nodes) != len(result.Document.Nodes) {
+		t.Fatal("native paths lost during result roundtrip")
+	}
+	if _, err := read.ForScope(inventory.Scope{ExcludeDev: true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNativeMavenExpectationsDoNotMutateStaticFixtures(t *testing.T) {
+	native := nativeCases()
+	for _, path := range []string{"3", "16"} {
+		for i, c := range cases {
+			if c.Path != path {
+				continue
+			}
+			if native[i].Result == c.Result {
+				t.Fatal("native fixture aliases static graph")
+			}
+			count := 0
+			c.Result.ForEachNode(func(_ *model.DepGraph, node *model.DepGraph) bool {
+				if node.Develop {
+					count++
+				}
+				return true
+			})
+			if count != 0 {
+				t.Fatalf("static expectation changed for %s", path)
+			}
+		}
+	}
 }

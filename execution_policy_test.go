@@ -19,6 +19,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
 	"github.com/winezer0/opensca/v3/opensca/sca/python"
 	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/scago/inventory"
 )
 
 // policyTools runs fixed, local programs instead of Maven/Go/Gradle/pipenv.
@@ -33,7 +34,13 @@ func main(){
  if _,err=fmt.Fprintln(f,name);err!=nil{panic(err)};if err=f.Close();err!=nil{panic(err)}
  if os.Getenv("OPENSCA_TEST_BUILD_FAIL")=="true"{os.Exit(1)}
  switch name{
- case "mvn":fmt.Print("[INFO] --- dependency:3.0:tree (default-cli) @ app ---\n[INFO] fixture:app:jar:1\n[INFO] +- fixture:leaf:jar:3:compile\n")
+ case "mvn":
+ if os.Getenv("OPENSCA_TEST_MAVEN_DETAIL_FAIL")=="true"{for _,arg:=range os.Args[1:]{if arg=="-Dverbose=true"{os.Exit(1)}}}
+ for _,arg:=range os.Args[1:]{
+ if strings.HasPrefix(arg,"-DoutputFile="){
+ data:="{\"groupId\":\"fixture\",\"artifactId\":\"app\",\"version\":\"1\",\"type\":\"jar\",\"children\":[{\"groupId\":\"fixture\",\"artifactId\":\"leaf\",\"version\":\"3\",\"type\":\"jar\",\"scope\":\"compile\",\"optional\":\"false\",\"children\":[]}]}";
+ if err:=os.WriteFile(strings.TrimPrefix(arg,"-DoutputFile="),[]byte(data),0600);err!=nil{panic(err)}
+ }}
  case "go":fmt.Print("fixture/app fixture/leaf@v3.0.0\n")
  case "gradle":fmt.Print("openscaDepStart[{\"groupId\":\"fixture\",\"artifactId\":\"leaf\",\"version\":\"3\"}]openscaDepEnd")
  case "pipenv":if len(os.Args)>1&&os.Args[1]=="graph"{fmt.Println("leaf==3")}
@@ -242,5 +249,41 @@ func TestExternalBuildFailureIsReported(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestMavenDetailedObservationFailureRetainsSelected(t *testing.T) {
+	policyTools(t)
+	t.Setenv("OPENSCA_TEST_BUILD_LOG", filepath.Join(t.TempDir(), "build.log"))
+	t.Setenv("OPENSCA_TEST_MAVEN_DETAIL_FAIL", "true")
+	ctx, cleanup, err := settings.Assemble(context.Background(), settings.Config{Offline: true, CacheDir: t.TempDir(), Optional: common.ExecutionOptions{Build: common.BuildOn}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	ctx, diagnostics := model.WithDiagnostics(ctx)
+	path := filepath.Join(t.TempDir(), "pom.xml")
+	if err := os.WriteFile(path, []byte("<project/>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	pom := &java.Pom{File: model.NewFile(path, "pom.xml")}
+	pom.GroupId, pom.ArtifactId, pom.Version = "fixture", "app", "1"
+	root := java.MvnTree(ctx, pom)
+	if root == nil || len(root.Children) != 1 || root.Children[0].Name != "leaf" || root.Children[0].Version != "3" {
+		t.Fatalf("selected facts lost: %+v", root)
+	}
+	if len(root.Diagnostics) != 1 || len(diagnostics.List()) == 0 {
+		t.Fatal("second observation failure was hidden")
+	}
+	native := opensca.TaskResult{Deps: []*model.DepGraph{root}, Diagnostics: diagnostics.List()}
+	result, err := native.InventoryResult(inventory.Limits{})
+	if err != nil || result.Status != inventory.StatusPartial {
+		t.Fatalf("publication: %+v %v", result, err)
+	}
+	for _, scope := range []inventory.Scope{{}, {ExcludeDev: true}, {DirectOnly: true}} {
+		view, err := result.ForScope(scope)
+		if err != nil || len(inventory.ForMatching(view.Document).Components) != 1 {
+			t.Fatalf("known candidate lost after failure/scope: %+v %v", view, err)
+		}
 	}
 }

@@ -97,7 +97,11 @@ func TestMavenSharedScopeReferencesUseEffectiveScope(t *testing.T) {
 }
 
 func TestMavenNativeProvidedIsAuditable(t *testing.T) {
-	root := parseMvnTree([]string{"g:app:jar:1", "+- g:a:jar:1:provided", "\\- g:b:test-jar:1:test"})
+	tree := &nativeMavenTree{Group: "g", Name: "app", Type: "jar", Version: "1", Children: []*nativeMavenTree{
+		{Group: "g", Name: "a", Type: "jar", Version: "1", Scope: mavenScopeProvided},
+		{Group: "g", Name: "b", Type: "test-jar", Classifier: "tests", Version: "1", Scope: mavenScopeTest},
+	}}
+	root := reconcileMavenTrees(tree, tree, "pom.xml")
 	if root == nil || len(root.Children) != 2 || root.Children[0].Develop || !root.Children[1].Develop || root.Children[1].Classifier != "tests" {
 		t.Fatalf("native scope/default identity lost: %+v", root)
 	}

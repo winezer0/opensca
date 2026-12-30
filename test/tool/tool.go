@@ -108,6 +108,7 @@ func DevDep(name, version string, children ...*model.DepGraph) *model.DepGraph {
 }
 
 type TaskCase struct {
+	Verify           func(*testing.T, opensca.TaskResult)
 	Path             string
 	Result           *model.DepGraph
 	VersionDirectory opensca.VersionDirectory
@@ -169,6 +170,9 @@ func RunTaskCase(t *testing.T, cfg settings.Config, sca ...sca.Sca) func(cases [
 				result := &model.DepGraph{}
 				for _, dep := range r.Deps {
 					result.AppendChild(dep)
+				}
+				if c.Verify != nil {
+					c.Verify(t, r)
 				}
 				if Diff(result, c.Result) {
 					logs.Debugf("%s\nres:\n%sstd:\n%s", c.Path, result.Tree(false, true), c.Result.Tree(false, true))
