@@ -748,3 +748,21 @@ Validation: targeted facts, SDK scope, npm parsing and CLI outcome packages pass
 - Model/scope/exit targeted tests and vet passed. A separately built candidate CLI passed the originally failing real Python-range test, real npm inventory, CLI/SDK parity, Composer evidence and TanSpec worker/publication/HTTP list/detail/CSV/JSON/XLSX acceptance (two components and one diagnostic per engine). v3.1.29 is immutable; a corrective patch release requires a new version. No tag was replaced.
 
 - User explicitly approved corrective release v3.1.30 after reviewing the candidate regression results. Publish a new immutable tag; v3.1.29 is not overwritten.
+
+## 2026-12-29：scago 1.3 原生 SDK 契约适配（候选）
+
+- 以 51c6672 的独立 feat/scago-sdk-contract worktree 实施，原 main 中 php/repository_fallback_test.go 未提交改动保持原样。共享 scago 使用独立 feat/core-convergence 工作区临时联验，正式依赖版本未修改或发布。
+- 原因：旧适配器以每个依赖的 Path 建图边界，原诊断测试在 1.3 校验下复现 crosses graph boundary；全局节点指针去重会跨独立根复用实例，且节点 Context 丢失 framework 条件。现按每个根独立保留 DAG，Graph.OriginalRef 记录根引用，路径证据与图模块分开；DirectKnown 明确传递性得到保留，未知仍按实际结构证据归一化。
+- TaskResult.InventoryResult(limits) 复用 Inventory/FromAnalysis/FromGraphs，再调用共享 NewResult 发布；没有第二套遍历或状态实现。Error 与转换错误保留为执行诊断，有事实时 partial。上游未报告完整发现/解析边界，成功时保守标记 analysis_coverage_unknown，而非冒充 scago 原生 complete。规则观察只在已知节点、原版本表达式与声明匹配时关联，不把 Go/NPM 模块规则猜成最终解析。
+- 独立未传播语法绑定已知 owner 节点，源路径相同的独立根不再把观察合并；条件、framework、未知身份与 native evidence 仍保留。新旧 SDK 入口按 Document/Result 的返回责任分开，CLI Document 格式继续复用原映射，冻结旧基线不改写。
+- 验证增加共享 DAG/循环、多根同指针、节点上限、跨文件证据、未知/明确传递性、开发匹配候选、缺失版本原因、结果保存读回、任务取消/超时与 partial 事实。复用已有 settings parent/BOM/profile/传递依赖用例核验发布后两项匹配候选和两条路径，且没有新增网络请求。
+- 正式合并/发布 scago 后再固定引擎依赖；TanSpec 接入、旧 JSON 迁移及实际漏洞数据库结果不属于本轮。没有替换原生解析器或增加比较器。
+
+### 本轮验收
+
+- 通过共享脚本在临时 workspace 运行 `go test -mod=readonly -count=1 -cover -timeout=120s ./opensca/inventory ./opensca ./cmd/format ./opensca/settings` 与同范围 go vet；覆盖率为 85.3%/69.8%/34.2%/91.8%，包括既有低覆盖格式路径，不宣称统一 80% 达标。
+- 核心生产依赖检查和 worktree git diff --check 通过。最终联验日志在 C:/ISEC/Deving/scago-acceptance-20261228/sdk-contract-20261229/sdk-verification-owned-evidence.log。没有运行全仓/race、真实公共项目重采集或 TanSpec 实际漏洞匹配；现有公开主分支及其 PHP 未提交测试未被修改。
+
+## 2026-12-29：共享 Maven 探索配置迁移
+
+共享 mavenversion.Explore 原接口增加 inventory.MavenExplorationLimits 参数，原生场景入口和相关测试直接迁移，当前传零值继续使用128次尝试/16个完成场景，不接入scago解析引擎替换。核心schema升级1.4，旧原始产物保持原版本；本候选仅临时Go workspace联验，未发布或改模块依赖。原生Maven Target/Deferred/MetadataSession/ProfileDiagnostic相关回归，以及共享SDK联验脚本各相关包测试/vet通过。累计资源控制和最终真实项目复验仍由scago进行中的完整Goal承担，不据本接口迁移宣称完成。

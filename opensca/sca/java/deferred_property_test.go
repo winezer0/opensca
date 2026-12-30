@@ -3,6 +3,7 @@ package java
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 	"slices"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func TestDeferredProfileProperties(t *testing.T) {
 			targets, _ := mavenversion.Targets("21", "")
 			cfg := javaConfig(t)
 			cfg.Java.JDK = "21"
-			results, _, err := mavenversion.Explore(javaContext(t, cfg), targets, func(branch context.Context) (string, error) {
+			results, _, err := mavenversion.Explore(javaContext(t, cfg), targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (string, error) {
 				parent := ReadPom(branch, strings.NewReader(model))
 				child := &Pom{Properties: PomProperties{}}
 				for k, v := range parent.Properties {

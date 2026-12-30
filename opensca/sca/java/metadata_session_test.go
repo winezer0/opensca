@@ -2,6 +2,7 @@ package java
 
 import (
 	"context"
+	"github.com/winezer0/scago/inventory"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -29,7 +30,7 @@ func TestMetadataSessionReusesBytesWithoutSharingProfileModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	results, _, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (string, error) {
+	results, _, err := mavenversion.Explore(ctx, targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (string, error) {
 		var data []byte
 		ok := common.DownloadUrlFromRepos(branch, mavenRepositoryClient(branch), "a.pom", func(_ common.RepoConfig, reader io.Reader) error {
 			var e error

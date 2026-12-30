@@ -3,6 +3,7 @@ package java
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/scago/inventory"
 	"strings"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestTargetProfilesSkipGraphNeutralBranches(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			results, _, err := mavenversion.Explore(javaContext(t, cfg), targets, func(branch context.Context) (*Pom, error) {
+			results, _, err := mavenversion.Explore(javaContext(t, cfg), targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (*Pom, error) {
 				return ReadPom(branch, strings.NewReader(`<project><groupId>g</groupId><artifactId>root</artifactId><version>1</version><profiles>`+profiles.String()+`</profiles></project>`)), nil
 			})
 			if err != nil {
@@ -113,7 +114,7 @@ func TestTargetProfilePredicateCorrelation(t *testing.T) {
 			}
 			cfg := javaConfig(t)
 			cfg.Java.JDK = "21"
-			results, _, err := mavenversion.Explore(javaContext(t, cfg), targets, func(branch context.Context) (int, error) {
+			results, _, err := mavenversion.Explore(javaContext(t, cfg), targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (int, error) {
 				n := 0
 				for _, model := range models {
 					p := ReadPom(branch, strings.NewReader(model))
@@ -150,7 +151,7 @@ func TestTargetDependencyModelModules(t *testing.T) {
 			cfg.Java.JDK = "21"
 			ctx := context.WithValue(javaContext(t, cfg), dependencyModelKey{}, external)
 			targets, _ := mavenversion.Targets("21", "")
-			results, _, err := mavenversion.Explore(ctx, targets, func(branch context.Context) (*Pom, error) {
+			results, _, err := mavenversion.Explore(ctx, targets, inventory.MavenExplorationLimits{}, func(branch context.Context) (*Pom, error) {
 				return ReadPom(branch, strings.NewReader("<project><groupId>g</groupId><artifactId>root</artifactId><version>1</version><profiles><profile><id>modules</id><activation><jdk>[invalid</jdk></activation><modules><module>child</module></modules></profile></profiles></project>")), nil
 			})
 			want := 2

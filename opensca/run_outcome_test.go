@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca"
 	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/scago/inventory"
 )
 
 type outcomeProbe struct {
@@ -65,6 +66,17 @@ func TestRunTaskFinalizesOutcomesBeforeCleanup(t *testing.T) {
 			want := []string{"leaf issue", "root issue", "shared issue"}
 			if len(result.Deps) != 1 || !reflect.DeepEqual(result.Diagnostics, want) {
 				t.Fatalf("graphs=%d diagnostics=%v, want %v", len(result.Deps), result.Diagnostics, want)
+			}
+			published, err := result.InventoryResult(inventory.Limits{})
+			if err != nil || published.Status != inventory.StatusPartial || len(published.Document.Nodes) != 2 {
+				t.Fatalf("SDK publication lost native outcome: %+v %v", published, err)
+			}
+			failed := false
+			for _, diagnostic := range published.AllDiagnostics() {
+				failed = failed || diagnostic.Code == inventory.DiagnosticExecutionFailed
+			}
+			if failed != (test.want != nil) {
+				t.Fatal("producer cancellation and publication disagree")
 			}
 		})
 	}

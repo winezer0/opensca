@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/scago/inventory"
 )
 
-const moduleContext = "module"
+const moduleContext = inventory.ContextModule
 
 // retainOccurrences keeps source nodes distinct even when their package PURLs match.
 func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, limit int) error {
@@ -20,14 +20,35 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		component.Declarations, component.Evidence = nil, nil
 		indexes[component.ID] = i
 	}
+	for i, root := range roots {
+		if root == nil {
+			continue
+		}
+		if err := retainGraphOccurrences(document, root, i, limit, indexes); err != nil {
+			return err
+		}
+	}
+	bindNativeDecisions(document)
+	return nil
+}
+
+// retainGraphOccurrences shares nodes within one native DAG, never across roots.
+func retainGraphOccurrences(document *inventory.Document, root *model.DepGraph, rootIndex, limit int, indexes map[string]int) error {
+	graphContext := cloneUnpropagatedContext(root.Context, root.Path)
+	if root.SourcePath != "" {
+		graphContext[inventory.ContextEntry] = root.SourcePath
+	} else {
+		graphContext[inventory.ContextEntry] = root.Path
+	}
+	graph := inventory.Graph{Origin: document.Origin, Entry: graphContext[inventory.ContextEntry], Module: root.Path,
+		Scenario: graphContext[inventory.ContextScenario], OriginalRef: fmt.Sprint(rootIndex)}
+	graph.ID = inventory.GraphID(graph)
+	document.Graphs = append(document.Graphs, graph)
 	type entry struct {
 		node *model.DepGraph
 		ref  string
 	}
-	stack := make([]entry, 0, len(roots))
-	for i, root := range roots {
-		stack = append(stack, entry{root, fmt.Sprint(i)})
-	}
+	stack := []entry{{root, fmt.Sprint(rootIndex)}}
 	refs := make(map[*model.DepGraph]string)
 	nodes := make(map[*model.DepGraph]inventory.Node)
 	for len(stack) > 0 {
@@ -39,7 +60,7 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		if _, exists := nodes[current.node]; exists {
 			continue
 		}
-		if len(nodes) >= limit {
+		if len(document.Nodes) >= limit {
 			return fmt.Errorf("native inventory exceeds %d occurrences", limit)
 		}
 		component := graphComponent(graphPURL(current.node), current.node)
@@ -53,7 +74,16 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		} else {
 			refs[current.node] = ref
 		}
-		node := inventory.Occurrence(component, document.Origin, ref, map[string]string{moduleContext: current.node.Path})
+		context := cloneUnpropagatedContext(current.node.Context, graph.Module)
+		context[inventory.ContextEntry], context[inventory.ContextScenario] = graph.Entry, graph.Scenario
+		node := inventory.Occurrence(component, document.Origin, ref, context)
+		node.GraphID = graph.ID
+		if current.node.DirectKnown {
+			node.Directness = inventory.DirectnessTransitive
+			if current.node.Direct {
+				node.Directness = inventory.DirectnessDirect
+			}
+		}
 		node.Project = current.node.Project && !current.node.ProjectDependency || current.node.Name == "" && component.PURL == ""
 		nodes[current.node] = node
 		sourcePath := current.node.SourcePath
@@ -69,12 +99,13 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 			if len(document.Declarations) >= inventory.DefaultMaxEdges {
 				return fmt.Errorf("native inventory exceeds declaration limit")
 			}
-			d.ID = ""
-			d.Context = cloneUnpropagatedContext(d.Context, current.node.Path)
+			d.ID, d.NodeID = "", node.ID
+			d.Context = cloneUnpropagatedContext(d.Context, graph.Module)
+			d.Context[inventory.ContextEntry], d.Context[inventory.ContextScenario] = graph.Entry, graph.Scenario
 			document.Declarations = append(document.Declarations, d)
 		}
 		for _, diagnostic := range current.node.Diagnostics {
-			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: current.node.Path, Scope: dependencyScope(current.node), Evidence: node.Evidence}}
+			diagnostic.Occurrences = []inventory.DiagnosticOccurrence{{ComponentRef: component.ID, NodeRef: node.ID, Module: graph.Module, Scope: dependencyScope(current.node), Evidence: node.Evidence}}
 			// A graph-attached problem affects this resolved instance. Task-level
 			// diagnostics are separately retained with unknown attribution.
 			diagnostic.AttributionComplete = true
@@ -83,10 +114,12 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 		nodes[current.node] = node
 		document.Nodes = append(document.Nodes, node)
 		for _, decision := range current.node.Decisions {
+			decision.ID, decision.NodeID, decision.Context, decision.DeclarationIDs = "", node.ID, node.Context, nil
 			decision.Evidence = append(append([]inventory.Reference(nil), decision.Evidence...), evidence)
 			document.Decisions = append(document.Decisions, decision)
 		}
-		declaration := inventory.Declaration{NodeID: node.ID, Version: current.node.DeclaredVersion, Scope: dependencyScope(current.node), Evidence: node.Evidence}
+		declaration := inventory.Declaration{NodeID: node.ID, Context: node.Context, Version: current.node.DeclaredVersion, Scope: dependencyScope(current.node), Evidence: node.Evidence}
+		declaration.ID = inventory.DeclarationID(component.ID, declaration)
 		if node.Project {
 			component.Evidence = []inventory.Reference{evidence}
 			document.ProjectComponents = append(document.ProjectComponents, component)
@@ -139,7 +172,7 @@ func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, li
 				}
 				optional := native.Optional
 				evidence := inventory.Reference{NodeID: refs[child], EdgeID: relation.ID, Location: &inventory.Location{Path: original.SourcePath, LineBase: -1, ColumnBase: -1}}
-				declaration := inventory.Declaration{NodeID: target.ID, Version: native.Version, Scope: native.Scope, DeclaredScope: native.Scope, Conditions: append([]string(nil), native.Conditions...), Optional: optional, Exclusions: append([]string(nil), native.Exclusions...), Evidence: []inventory.Reference{evidence}}
+				declaration := inventory.Declaration{NodeID: target.ID, Context: target.Context, Version: native.Version, Scope: native.Scope, DeclaredScope: native.Scope, Conditions: append([]string(nil), native.Conditions...), Optional: optional, Exclusions: append([]string(nil), native.Exclusions...), Evidence: []inventory.Reference{evidence}}
 				declaration.Evidence = append(append([]inventory.Reference(nil), native.Evidence...), evidence)
 				if child.Develop {
 					declaration.Scope = inventory.ScopeDevelopment
@@ -170,4 +203,24 @@ func cloneUnpropagatedContext(source map[string]string, module string) map[strin
 	}
 	result[moduleContext] = module
 	return result
+}
+
+// bindNativeDecisions links version observations only to declarations on their
+// reported node with the same original expression. Module rules remain unbound.
+func bindNativeDecisions(document *inventory.Document) {
+	type subject struct{ node, version string }
+	declarations := make(map[subject][]string)
+	for _, component := range document.Components {
+		for _, declaration := range component.Declarations {
+			key := subject{declaration.NodeID, declaration.Version}
+			declarations[key] = append(declarations[key], declaration.ID)
+		}
+	}
+	for i := range document.Decisions {
+		decision := &document.Decisions[i]
+		if decision.NodeID == "" || len(decision.DeclarationIDs) != 0 || decision.ValueKind == inventory.DecisionValuePackage {
+			continue
+		}
+		decision.DeclarationIDs = append([]string(nil), declarations[subject{decision.NodeID, decision.Original}]...)
+	}
 }

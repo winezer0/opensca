@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +13,10 @@ import (
 	"testing"
 
 	"github.com/winezer0/opensca/v3/opensca/common"
+	nativeinventory "github.com/winezer0/opensca/v3/opensca/inventory"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/opensca/v3/opensca/sca/java"
+	"github.com/winezer0/scago/inventory"
 )
 
 func writeSettingsFixture(t *testing.T, name, body string) string {
@@ -70,6 +73,25 @@ func TestMavenSettingsReachParentBOMAndTransitiveDependencies(t *testing.T) {
 	}
 	if requests.Load() != 4 || len(diagnostics.List()) != 0 {
 		t.Fatalf("requests=%d diagnostics=%v", requests.Load(), diagnostics.List())
+	}
+	document, err := nativeinventory.FromAnalysis(nativeinventory.Analysis{Graphs: []*model.DepGraph{root}}, inventory.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := inventory.NewResult(document, inventory.Execution{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read inventory.Result
+	if err := json.Unmarshal(data, &read); err != nil {
+		t.Fatal(err)
+	}
+	if read.Status != inventory.StatusPartial || len(inventory.ForMatching(read.Document).Components) != 2 || len(read.Document.Relations) != 2 || requests.Load() != 4 {
+		t.Fatal("native parent/BOM/profile/transitive facts changed during publication")
 	}
 }
 
