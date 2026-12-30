@@ -84,13 +84,18 @@ func ParseComposerJsonWithLock(json *ComposerJson, lock *ComposerLock) *model.De
 			source = pkg.File
 		}
 		if source != nil {
-			dep.Evidence = append(dep.Evidence, inventory.Reference{Location: &inventory.Location{Path: source.Relpath(), LineBase: -1, ColumnBase: -1}})
+			dep.Evidence = append(dep.Evidence, inventory.Reference{Kind: inventory.EvidenceLockfile, Location: &inventory.Location{Path: source.Relpath(), LineBase: -1, ColumnBase: -1}})
 		}
+		names := make([]string, 0, len(pkg.Require))
 		for name := range pkg.Require {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
 			if skip(name) {
 				continue
 			}
-			dep.AppendChild(_dep(name))
+			composerDeclaration(dep, _dep(name), pkg.Require[name], source, inventory.EvidenceLockfile)
 		}
 	}
 
@@ -114,10 +119,20 @@ func ParseComposerJsonWithLock(json *ComposerJson, lock *ComposerLock) *model.De
 			dep.DeclaredVersion = json.RequireDev[name]
 			dep.Develop = true
 		}
-		root.AppendChild(dep)
+		composerDeclaration(root, dep, dep.DeclaredVersion, json.File, inventory.EvidenceManifest)
 	}
 
 	return root
+}
+
+// composerDeclaration keeps incoming constraints on edges when resolved nodes are shared.
+func composerDeclaration(parent, child *model.DepGraph, version string, source *model.File, kind string) {
+	parent.AppendChild(child)
+	reference := inventory.Reference{Kind: kind}
+	if source != nil {
+		reference.Location = &inventory.Location{Path: source.Relpath(), LineBase: -1, ColumnBase: -1}
+	}
+	parent.Declarations = append(parent.Declarations, model.DependencyDeclaration{Target: child, ConstraintOnly: true, Version: version, Evidence: []inventory.Reference{reference}})
 }
 
 func ParseComposerJsonWithOrigin(json *ComposerJson) *model.DepGraph {
@@ -145,7 +160,7 @@ func ParseComposerJsonWithOrigin(json *ComposerJson) *model.DepGraph {
 			dep := _dep(name, version)
 			dep.DeclaredVersion = version
 			dep.Develop = dev
-			n.AppendChild(dep)
+			composerDeclaration(n, dep, version, json.File, inventory.EvidenceManifest)
 		}
 	}
 

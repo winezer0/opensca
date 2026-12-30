@@ -2,7 +2,6 @@ package java
 
 import (
 	"context"
-	"github.com/winezer0/scago/inventory"
 	"io"
 	"net/http"
 	"net/http/httptest"

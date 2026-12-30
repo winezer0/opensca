@@ -42,6 +42,9 @@ func retainGraphOccurrences(document *inventory.Document, root *model.DepGraph, 
 	}
 	graph := inventory.Graph{Origin: document.Origin, Entry: graphContext[inventory.ContextEntry], Module: root.Path,
 		Scenario: graphContext[inventory.ContextScenario], OriginalRef: fmt.Sprint(rootIndex)}
+	if graph.Module == "" {
+		graph.Module = graph.Entry
+	}
 	graph.ID = inventory.GraphID(graph)
 	document.Graphs = append(document.Graphs, graph)
 	type entry struct {
@@ -91,6 +94,9 @@ func retainGraphOccurrences(document *inventory.Document, root *model.DepGraph, 
 			sourcePath = current.node.Path
 		}
 		evidence := inventory.Reference{NodeID: ref}
+		if sourcePath != "" && sourcePath == graph.Entry {
+			evidence.Kind = inventory.EvidenceModuleEntry
+		}
 		if sourcePath != "" {
 			evidence.Location = &inventory.Location{Path: sourcePath, LineBase: -1, ColumnBase: -1}
 		}
@@ -173,7 +179,7 @@ func retainGraphOccurrences(document *inventory.Document, root *model.DepGraph, 
 				optional := native.Optional
 				evidence := inventory.Reference{NodeID: refs[child], EdgeID: relation.ID, Location: &inventory.Location{Path: original.SourcePath, LineBase: -1, ColumnBase: -1}}
 				declaration := inventory.Declaration{NodeID: target.ID, Context: target.Context, Version: native.Version, Scope: native.Scope, DeclaredScope: native.Scope, Conditions: append([]string(nil), native.Conditions...), Optional: optional, Exclusions: append([]string(nil), native.Exclusions...), Evidence: []inventory.Reference{evidence}}
-				declaration.Evidence = append(append([]inventory.Reference(nil), native.Evidence...), evidence)
+				declaration.Evidence = nativeDeclarationEvidence(native.Evidence, evidence)
 				if child.Develop {
 					declaration.Scope = inventory.ScopeDevelopment
 				}
@@ -185,7 +191,7 @@ func retainGraphOccurrences(document *inventory.Document, root *model.DepGraph, 
 					document.Components[index].Declarations = append(document.Components[index].Declarations, declaration)
 				}
 				relation.DeclarationIDs = append(relation.DeclarationIDs, declaration.ID)
-				if child.Version != "" && native.Version != child.Version && (native.Version != "" || len(native.Evidence) > 0) {
+				if child.Version != "" && native.Version != child.Version && !native.ConstraintOnly && (native.Version != "" || len(native.Evidence) > 0) {
 					decisionEvidence := append(append([]inventory.Reference(nil), native.DecisionEvidence...), declaration.Evidence...)
 					document.Decisions = append(document.Decisions, inventory.Decision{ID: relation.ID + "/" + declaration.ID, Kind: inventory.DecisionMediation, NodeID: target.ID, DeclarationIDs: []string{declaration.ID}, Original: native.Version, Effective: child.Version, Context: target.Context, Evidence: decisionEvidence})
 				}
@@ -223,4 +229,22 @@ func bindNativeDecisions(document *inventory.Document) {
 		}
 		decision.DeclarationIDs = append([]string(nil), declarations[subject{decision.NodeID, decision.Original}]...)
 	}
+}
+
+// nativeDeclarationEvidence retains explicit source roles and fills only missing
+// native bindings. Module ownership is a fallback, never another declaration.
+func nativeDeclarationEvidence(references []inventory.Reference, fallback inventory.Reference) []inventory.Reference {
+	if len(references) == 0 {
+		return []inventory.Reference{fallback}
+	}
+	result := append([]inventory.Reference(nil), references...)
+	for i := range result {
+		if result[i].NodeID == "" {
+			result[i].NodeID = fallback.NodeID
+		}
+		if result[i].EdgeID == "" {
+			result[i].EdgeID = fallback.EdgeID
+		}
+	}
+	return result
 }

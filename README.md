@@ -232,7 +232,7 @@ TaskResult.Diagnostics 汇总任务和依赖节点诊断；即使 Error 为空�
 
 Maven 审计会在任务内熔断 DNS 或连接失败的主机，新任务重新探测；HTTP、认证或文档错误不会触发熔断。显式启用 `--maven-audit-public-fallback`、配置 `java.audit_public_fallback` 或 SDK `java.Config.AuditPublicFallback`（默认关闭）后，原有仓库均失败时再尝试阿里云公共仓库、Maven Central 的 release 元数据。这条独立审计路由不受构建镜像替换，也不携带原仓库凭据。原仓库已有有效版本目录（包括空目录）时不回退；离线模式和可变 SNAPSHOT 不增加公网路由，无法解析的私有依赖保留并记录覆盖缺口。
 
-## 共享清单 SDK（候选）
+## 共享清单结果接口
 
 `TaskResult.Inventory(limits)` 仍返回仅含事实的 Document；`TaskResult.InventoryResult(limits)` 返回共享 `inventory.Result`，包含扫描错误、覆盖诊断及完整图，可用 json.Marshal 保存并用 json.Unmarshal 回读。两入口复用原生图适配；不触发重新扫描或版本目录查询。
 
@@ -240,4 +240,4 @@ Maven 审计会在任务内熔断 DNS 或连接失败的主机，新任务重新
 
 独立根入口分别保留 Graph，跨入口复用的原生指针也生成独立实例；实际依赖文件位置放在 Evidence，框架上下文和条件声明保留。源码根、被依赖项目角色和未知直接性继续分开。
 
-此候选接口依赖尚未发布的 scago schema 1.3，当前使用隔离 Go workspace 联验；正式发布共享库后再固定模块版本。现有 CLI 格式和冻结旧基线不作自动升级，TanSpec 接入另行验收。
+接口固定使用已发布的 scago v0.1.11（schema 1.6），独立构建和验收使用 GOWORK=off，无需本地 replace 或相邻源码。依赖解析继续由本引擎完成；共享结果接口不代表接入 scago 独立分析 SDK。现有 CLI 格式、冻结旧基线和 TanSpec 平台接入分别验收。

@@ -428,6 +428,8 @@ func (s *DepGraphMap) LoadOrStore(words ...string) *DepGraph {
 
 // DependencyDeclaration preserves native per-edge evidence before winner nodes are shared.
 type DependencyDeclaration struct {
+	// ConstraintOnly preserves a requirement; inequality with a selected version is not mediation.
+	ConstraintOnly bool
 	// EffectiveScope is the declaring edge's normalized usage, independently of
 	// a shared target node's aggregate Develop flag. Empty means unreported.
 	EffectiveScope   string

@@ -3,7 +3,6 @@ package java
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/scago/inventory"
 	"slices"
 	"strings"
 	"testing"

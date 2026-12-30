@@ -1,6 +1,6 @@
 module github.com/winezer0/opensca/v3
 
-go 1.25
+go 1.25.5
 
 require (
 	deps.dev/util/semver v0.0.0-20261117043703-02e0c2773eee
@@ -52,7 +52,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/stretchr/testify v1.10.0 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
-	golang.org/x/sys v0.14.0 // indirect
+	golang.org/x/sys v0.47.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/libc v1.34.11 // indirect
 	modernc.org/mathutil v1.6.0 // indirect
@@ -60,4 +60,4 @@ require (
 	modernc.org/sqlite v1.27.0 // indirect
 )
 
-require github.com/winezer0/scago v0.1.9
+require github.com/winezer0/scago v0.1.11
