@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 )
 
