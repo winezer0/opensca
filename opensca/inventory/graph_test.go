@@ -151,3 +151,37 @@ func TestNativeDeclarationsKeepOtherOccurrencesAndFrameworkContexts(t *testing.T
 		t.Fatalf("framework identity collapsed: components=%+v err=%v", doc.Components, err)
 	}
 }
+
+func TestDecisionContextRetainsNativeRuleAndGraphOwnership(t *testing.T) {
+	rule := inventory.Decision{Kind: inventory.DecisionOverride, Original: "rule", Context: map[string]string{inventory.NPMOverrideStatus: inventory.NPMOverrideUnverified, inventory.ContextModule: "unbound"}}
+	root := &model.DepGraph{Name: "app", Version: "1", Language: model.Lan_Java, Vendor: "fixture", Project: true, Path: "pom.xml", Decisions: []inventory.Decision{rule}}
+	doc, err := FromGraphs([]*model.DepGraph{root}, inventory.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Decisions) != 1 || doc.Decisions[0].Context[inventory.NPMOverrideStatus] != inventory.NPMOverrideUnverified || doc.Decisions[0].Context[inventory.ContextModule] != "pom.xml" {
+		t.Fatalf("decision context lost or rebound: %+v", doc.Decisions)
+	}
+	if rule.Context[inventory.ContextModule] != "unbound" {
+		t.Fatal("native decision mutated")
+	}
+}
+
+func TestTransitiveObservationEdgesRespectProjectConsumption(t *testing.T) {
+	for _, c := range []struct {
+		name                    string
+		project, consumed, want bool
+	}{
+		{"unattached source fact", true, false, false},
+		{"consumed project artifact", true, true, true},
+		{"external parent", false, false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			parent := &model.DepGraph{Project: c.project, ProjectDependency: c.consumed}
+			child := &model.DepGraph{DirectKnown: true}
+			if got := verifiedDependencyEdge(parent, child); got != c.want {
+				t.Fatalf("edge=%v want=%v", got, c.want)
+			}
+		})
+	}
+}

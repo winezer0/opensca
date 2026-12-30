@@ -264,7 +264,7 @@ func nativeCases() []tool.TaskCase {
 		c.Result.ForEachNode(func(_ *model.DepGraph, parent *model.DepGraph) bool {
 			if c.Path == "3" && parent.Name == "spring-context" {
 				parent.AppendChild(tool.DevDep3("org.springframework", "spring-expression", "4.3.5.RELEASE",
-					tool.DevDep3("org.springframework", "spring-core", "4.3.7.RELEASE")))
+					tool.Dep3("org.springframework", "spring-core", "4.3.7.RELEASE")))
 			}
 			if c.Path == "16" && parent.Name == "alibabacloud-dkms-gcs-sdk" {
 				parent.AppendChild(tool.DevDep3("com.aliyun", "tea", "1.2.3"))

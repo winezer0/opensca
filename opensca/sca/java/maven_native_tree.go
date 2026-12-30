@@ -130,14 +130,10 @@ type nativeMavenSelection struct {
 	scopes   map[string]bool
 	direct   map[string]bool
 }
-type nativeMavenNodeKey struct {
-	variant nativeMavenVariant
-	scope   string
-}
 type nativeMavenDAG struct {
 	root     *model.DepGraph
 	selected map[nativeMavenVariant]*nativeMavenSelection
-	nodes    map[nativeMavenNodeKey]*model.DepGraph
+	nodes    map[nativeMavenVariant]*model.DepGraph
 	verified bool
 }
 
@@ -149,7 +145,7 @@ func reconcileMavenTrees(selected, detailed *nativeMavenTree, path string) *mode
 		markMavenPathsIncomplete(fallback)
 		return fallback
 	}
-	dag := nativeMavenDAG{root: nativeMavenNode(selected, ""), selected: map[nativeMavenVariant]*nativeMavenSelection{}, nodes: map[nativeMavenNodeKey]*model.DepGraph{}, verified: true}
+	dag := nativeMavenDAG{root: nativeMavenNode(selected, ""), selected: map[nativeMavenVariant]*nativeMavenSelection{}, nodes: map[nativeMavenVariant]*model.DepGraph{}, verified: true}
 	dag.root.Project, dag.root.Path, dag.root.SourcePath = true, path, path
 	if !dag.indexSelected(selected) {
 		markMavenPathsIncomplete(fallback)
@@ -224,10 +220,10 @@ func (dag *nativeMavenDAG) addPath(parent *model.DepGraph, observed *nativeMaven
 		dag.verified = false
 		return
 	}
-	key := nativeMavenNodeKey{observed.variant(), scope}
+	key := observed.variant()
 	node := dag.nodes[key]
 	if node == nil {
-		node = nativeMavenNode(selection.artifact, scope)
+		node = nativeMavenNode(selection.artifact, selectedMavenScope(selection))
 		dag.nodes[key] = node
 	}
 	if mavenReaches(node, parent) {
@@ -236,6 +232,11 @@ func (dag *nativeMavenDAG) addPath(parent *model.DepGraph, observed *nativeMaven
 	}
 	node.Direct = node.Direct || parent == dag.root
 	parent.AppendChild(node)
+	effectiveScope := scope
+	if scope == mavenScopeTest {
+		effectiveScope = inventory.ScopeDevelopment
+	}
+	parent.Declarations = append(parent.Declarations, model.DependencyDeclaration{Target: node, EffectiveScope: effectiveScope})
 	// Native resolved output cannot establish a source version expression.
 	if observed.Version != selection.artifact.Version {
 		return
@@ -244,12 +245,27 @@ func (dag *nativeMavenDAG) addPath(parent *model.DepGraph, observed *nativeMaven
 		dag.addPath(node, child)
 	}
 }
+
+// Selected scopes describe the mediated artifact, independently of the path
+// on which Maven chose to print its children. Only an exclusively test-selected
+// artifact is a development node; each incoming declaration retains its own scope.
+func selectedMavenScope(selection *nativeMavenSelection) string {
+	for scope := range selection.scopes {
+		if scope != mavenScopeTest {
+			return ""
+		}
+	}
+	return mavenScopeTest
+}
 func (dag *nativeMavenDAG) coversSelected() bool {
 	for variant, selection := range dag.selected {
-		for scope := range selection.scopes {
-			if node := dag.nodes[nativeMavenNodeKey{variant, scope}]; node == nil || node.Direct != selection.direct[scope] {
-				return false
-			}
+		node := dag.nodes[variant]
+		direct := false
+		for _, selectedDirect := range selection.direct {
+			direct = direct || selectedDirect
+		}
+		if node == nil || node.Direct != direct {
+			return false
 		}
 	}
 	return true
@@ -258,21 +274,33 @@ func selectedMavenGraph(selected *nativeMavenTree, path string) *model.DepGraph 
 	root := nativeMavenNode(selected, "")
 	root.Project, root.Path, root.SourcePath = true, path, path
 	type entry struct {
-		parent *model.DepGraph
-		tree   *nativeMavenTree
+		parent   *model.DepGraph
+		tree     *nativeMavenTree
+		testPath bool
 	}
 	pending := []entry{}
+	// Maven's selected tree may print production facts only below a test path.
+	// Keep separate transitive observations when that route cannot prove their
+	// production path. They are facts, not invented direct dependency edges.
+	unattached := map[nativeMavenVariant]bool{}
 	for _, child := range selected.Children {
-		pending = append(pending, entry{root, child})
+		pending = append(pending, entry{root, child, false})
 	}
 	for len(pending) > 0 {
 		e := pending[0]
 		pending = pending[1:]
+		testPath := e.testPath || e.tree.Scope == mavenScopeTest
 		node := nativeMavenNode(e.tree, e.tree.Scope)
+		node.Develop = testPath
 		node.Direct = e.parent == root
+		if e.testPath && e.tree.Scope != mavenScopeTest && !unattached[e.tree.variant()] {
+			fact := nativeMavenNode(e.tree, e.tree.Scope)
+			root.AppendChild(fact)
+			unattached[e.tree.variant()] = true
+		}
 		e.parent.AppendChild(node)
 		for _, child := range e.tree.Children {
-			pending = append(pending, entry{node, child})
+			pending = append(pending, entry{node, child, testPath})
 		}
 	}
 	return root

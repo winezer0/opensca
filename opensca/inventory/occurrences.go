@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/winezer0/opensca/v3/opensca/model"
 	"github.com/winezer0/scago/inventory"
+	"maps"
 )
 
 const moduleContext = inventory.ContextModule
@@ -120,7 +121,9 @@ func retainGraphOccurrences(document *inventory.Document, root *model.DepGraph, 
 		nodes[current.node] = node
 		document.Nodes = append(document.Nodes, node)
 		for _, decision := range current.node.Decisions {
-			decision.ID, decision.NodeID, decision.Context, decision.DeclarationIDs = "", node.ID, node.Context, nil
+			decision.ID, decision.NodeID, decision.DeclarationIDs = "", node.ID, nil
+			decision.Context = cloneUnpropagatedContext(decision.Context, graph.Module)
+			maps.Copy(decision.Context, node.Context)
 			decision.Evidence = append(append([]inventory.Reference(nil), decision.Evidence...), evidence)
 			document.Decisions = append(document.Decisions, decision)
 		}
@@ -168,7 +171,7 @@ func retainGraphOccurrences(document *inventory.Document, root *model.DepGraph, 
 	for original, node := range nodes {
 		for _, child := range original.Children {
 			target, exists := nodes[child]
-			if !exists {
+			if !exists || !verifiedDependencyEdge(original, child) {
 				continue
 			}
 			relation := inventory.Dependency(node.ID, target.ID)

@@ -71,7 +71,7 @@ func FromGraphs(deps []*model.DepGraph, limits inventory.Limits) (sbom.Document,
 				continue
 			}
 			childPURL := graphPURL(child)
-			if purl != "" && childPURL != "" {
+			if purl != "" && childPURL != "" && verifiedDependencyEdge(current, child) {
 				edge := sbom.Edge{From: purl, To: childPURL, Relationship: "depends_on"}
 				if _, exists := edges[edge]; !exists {
 					if len(edges) >= edgeLimit {
@@ -181,4 +181,11 @@ func dependencyScope(node *model.DepGraph) string {
 		return inventory.ScopeDevelopment
 	}
 	return ""
+}
+
+// verifiedDependencyEdge distinguishes a root's unattached transitive facts from
+// its declared dependencies. Resolvers retain these facts after path collection
+// fails, without asserting that the project depends on them directly.
+func verifiedDependencyEdge(parent, child *model.DepGraph) bool {
+	return !parent.Project || parent.ProjectDependency || !child.DirectKnown || child.Direct
 }

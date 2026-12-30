@@ -46,10 +46,21 @@ func TestNativeMavenDuplicatePathsAndScopeRoundTrip(t *testing.T) {
 		t.Fatalf("paths not verified: %+v", root)
 	}
 	left, right := root.Children[0].Children[0], root.Children[1].Children[0]
-	if left == right || !left.Develop || right.Develop || right.Direct || !right.DirectKnown {
-		t.Fatal("shared scope or directness contaminated")
+	if left != right || left.Develop || right.Develop || right.Direct || !right.DirectKnown {
+		t.Fatal("selected artifact identity or directness contaminated")
 	}
+	if root.Children[0].Declarations[0].EffectiveScope != inventory.ScopeDevelopment || root.Children[1].Declarations[0].EffectiveScope == inventory.ScopeDevelopment {
+		t.Fatal("incoming path scopes were not preserved independently")
+	}
+	root.Build(false, model.Lan_Java)
 	result := nativeResult(t, root)
+	for _, component := range result.Document.Components {
+		for _, declaration := range component.Declarations {
+			if declaration.Version != "" || declaration.DeclaredScope != "" {
+				t.Fatal("native effective values were presented as source declarations")
+			}
+		}
+	}
 	for _, test := range []struct {
 		name  string
 		scope inventory.Scope
@@ -210,5 +221,75 @@ func TestNativeMavenDetailedTreeCannotInventDirectCandidate(t *testing.T) {
 	view, err := nativeResult(t, root).ForScope(inventory.Scope{DirectOnly: true})
 	if err != nil || len(inventory.ForMatching(view.Document).Components) != 1 {
 		t.Fatalf("direct candidates changed: %+v %v", view, err)
+	}
+}
+
+// Maven prints the selected compile subtree beneath the first test occurrence,
+// then emits only a duplicate leaf beneath the compile parent.
+func TestNativeMavenSharedSubtreePrintedOnlyBelowTestPath(t *testing.T) {
+	for _, testFirst := range []bool{true, false} {
+		t.Run(map[bool]string{true: "test first", false: "compile first"}[testFirst], func(t *testing.T) {
+			selected := nativeFixture("app", "1", "",
+				nativeFixture("test-parent", "1", "test",
+					nativeFixture("shared", "2", "compile", nativeFixture("tail", "1", "compile"))),
+				nativeFixture("runtime-parent", "1", "compile"))
+			detailed := nativeFixture("app", "1", "",
+				nativeFixture("test-parent", "1", "test",
+					nativeFixture("shared", "2", "compile", nativeFixture("tail", "1", "compile"))),
+				nativeFixture("runtime-parent", "1", "compile", nativeFixture("shared", "2", "compile")))
+			if !testFirst {
+				selected.Children[0], selected.Children[1] = selected.Children[1], selected.Children[0]
+				detailed.Children[0], detailed.Children[1] = detailed.Children[1], detailed.Children[0]
+			}
+			graph := reconcileMavenTrees(selected, detailed, "pom.xml")
+			graph.Build(false, model.Lan_Java)
+			result := nativeResult(t, graph)
+			if len(graph.Diagnostics) != 0 {
+				t.Fatalf("shared graph was not verified: %+v", graph.Diagnostics)
+			}
+			view, err := result.ForScope(inventory.Scope{ExcludeDev: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			matches := inventory.ForMatching(view.Document)
+			if len(matches.Components) != 3 {
+				t.Fatalf("production candidates=%+v", matches.Components)
+			}
+			if err := inventory.ValidateReferences(view.Document); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestNativeMavenMissingPathsRetainProductionFactsWithoutDirectEdges(t *testing.T) {
+	selected := nativeFixture("app", "1", "",
+		nativeFixture("test-parent", "1", "test",
+			nativeFixture("shared", "2", "compile", nativeFixture("tail", "1", "compile"))),
+		nativeFixture("runtime-parent", "1", "compile"))
+	graph := reconcileMavenTrees(selected, nil, "pom.xml")
+	graph.Build(false, model.Lan_Java)
+	result := nativeResult(t, graph)
+	view, err := result.ForScope(inventory.Scope{ExcludeDev: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Status != inventory.StatusPartial || len(inventory.ForMatching(view.Document).Components) != 3 {
+		t.Fatalf("known production facts lost: %+v", view)
+	}
+	transitive := map[string]bool{}
+	for _, node := range view.Document.Nodes {
+		if node.Directness == inventory.DirectnessTransitive && !node.Project {
+			transitive[node.ID] = true
+		}
+	}
+	for _, relation := range view.Document.Relations {
+		if transitive[relation.To] {
+			t.Fatalf("unverified transitive path was invented: %+v", relation)
+		}
+	}
+	direct, err := result.ForScope(inventory.Scope{ExcludeDev: true, DirectOnly: true})
+	if err != nil || len(inventory.ForMatching(direct.Document).Components) != 1 {
+		t.Fatalf("transitive facts promoted to direct: %+v %v", direct, err)
 	}
 }
