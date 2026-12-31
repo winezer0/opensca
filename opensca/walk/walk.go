@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/logs"
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/filter"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca/filter"
 )
 
 type ExtractFileFilter func(relpath string) bool

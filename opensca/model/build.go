@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/common"
 )
 
 const (

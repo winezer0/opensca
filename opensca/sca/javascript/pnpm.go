@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/model"
 	"github.com/winezer0/scago/npmsource"
 	"gopkg.in/yaml.v3"
 )

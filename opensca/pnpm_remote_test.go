@@ -2,7 +2,7 @@ package opensca
 
 import (
 	"fmt"
-	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/opensca/v4/opensca/settings"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/npmsource"
 	"net/http"

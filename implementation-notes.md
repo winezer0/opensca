@@ -816,3 +816,8 @@ v3.1.32 包含8bb90ff和3c3885b的 Maven 原生命令修复：单棵 Maven 输�
 SDK/CLI 共用 opensca/inventory.Publish，避免 CLI 反向导入根 SDK 造成测试导入环。映射硬错误且无事实时拒绝发布；CLI 增加 .scago.json。
 
 仅本地四仓 Go workspace 联调；正式模块版本、发布和 GOWORK=off 验收尚未完成。
+## 2026-12-31: v4 public result entry candidate
+
+- The user selected a major-version Go module change for removing the duplicate public `Inventory()` entry. This worktree changes the module path, internal imports and the separate example module to `github.com/winezer0/opensca/v4`. OpenSCA still owns native parsing; `InventoryResult()` is the shared SDK/CLI publication path.
+- Standalone `GOWORK=off go test ./... -count=1 -timeout=12m` passed 31 packages (9 opt-in test skips); `go vet ./...` and the separate example module's tests passed. A local v4 CLI passed TanSpec's six-mode real Maven/JDK 17 acceptance together with MurphySec. The TanSpec consumer used an external Go workspace, so this does not prove published-module or released-binary compatibility.
+- The existing v3 tags and official CLI's separate TanSpec adapter remain intact. The release workflow accepts v4.0.0 tags; manual dispatch requires an explicit version instead of its obsolete v0.0.1 default. Publication, formal module resolution, released CLI identity and downstream `GOWORK=off` validation remain release gates.

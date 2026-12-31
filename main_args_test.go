@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"context"
-	"github.com/winezer0/opensca/v3/cmd/config"
-	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/opensca/v4/cmd/config"
+	"github.com/winezer0/opensca/v4/opensca/settings"
 )
 
 func TestBuildArgumentOverridesNativeConfiguration(t *testing.T) {

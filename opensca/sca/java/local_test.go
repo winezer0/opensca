@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 func writePom(t *testing.T, path, body string) {

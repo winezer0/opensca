@@ -3,7 +3,7 @@ package format
 import (
 	"encoding/json"
 	"errors"
-	nativeinventory "github.com/winezer0/opensca/v3/opensca/inventory"
+	nativeinventory "github.com/winezer0/opensca/v4/opensca/inventory"
 	"github.com/winezer0/scago/inventory"
 	"io"
 )

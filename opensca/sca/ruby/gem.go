@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 var gemPlatformSuffix = regexp.MustCompile(`-(?:java|universal-java(?:-\d+)?|(?:x86_64|aarch64|arm64|arm|x64|x86|universal)-(?:linux(?:-(?:gnu|musl))?|darwin|mingw(?:-ucrt|32)?|mswin(?:32|64)?|freebsd|openbsd|netbsd|solaris)(?:-\d+(?:\.\d+)*)?)$`)

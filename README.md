@@ -183,7 +183,7 @@ offline 与 build 分别控制 OpenSCA 的内置网络请求和外部工具。�
 
 ## Go SDK
 
-模块路径为 github.com/winezer0/opensca/v3。SDK 的主要入口是 opensca.RunTask，配置按任务传入，不依赖 CLI 的全局配置：
+模块路径为 github.com/winezer0/opensca/v4。SDK 的主要入口是 opensca.RunTask，配置按任务传入，不依赖 CLI 的全局配置：
 
 ~~~go
 package main
@@ -193,7 +193,7 @@ import (
     "fmt"
     "log"
 
-    "github.com/winezer0/opensca/v3/opensca"
+    "github.com/winezer0/opensca/v4/opensca"
 )
 
 func scan(ctx context.Context) error {
@@ -217,7 +217,7 @@ func main() {
 }
 ~~~
 
-TaskResult.Diagnostics 汇总任务和依赖节点诊断；即使 Error 为空，诊断也可能表示覆盖不完整。需要单独扩展版本范围候选时，可调用 opensca.AuditCandidates；它生成独立的审计候选，不会把候选版本写回原始依赖事实。详见 [Go API 文档](https://pkg.go.dev/github.com/winezer0/opensca/v3/opensca)。
+TaskResult.Diagnostics 汇总任务和依赖节点诊断；即使 Error 为空，诊断也可能表示覆盖不完整。需要单独扩展版本范围候选时，可调用 opensca.AuditCandidates；它生成独立的审计候选，不会把候选版本写回原始依赖事实。详见 [Go API 文档](https://pkg.go.dev/github.com/winezer0/opensca/v4/opensca)。
 
 ## 反馈与更多信息
 

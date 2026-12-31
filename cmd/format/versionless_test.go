@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/cmd/detail"
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/sbom"
+	"github.com/winezer0/opensca/v4/cmd/detail"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca/sbom"
 )
 
 func TestVersionlessVariantsRetainIdentityAndEdges(t *testing.T) {

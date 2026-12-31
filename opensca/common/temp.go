@@ -3,7 +3,7 @@ package common
 import (
 	"os"
 
-	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/logs"
 )
 
 // Empty base selects the operating system temporary directory.

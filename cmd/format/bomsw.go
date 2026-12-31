@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/detail"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/cmd/detail"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 func BomSWJson(report Report, out string) {

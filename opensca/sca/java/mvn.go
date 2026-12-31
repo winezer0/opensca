@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/winezer0/opensca/v3/opensca/logs"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 // ParsePoms 解析一个项目中的pom文件

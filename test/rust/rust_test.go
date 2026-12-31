@@ -3,9 +3,9 @@ package rust
 import (
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/sca/rust"
-	"github.com/winezer0/opensca/v3/opensca/settings"
-	"github.com/winezer0/opensca/v3/test/tool"
+	"github.com/winezer0/opensca/v4/opensca/sca/rust"
+	"github.com/winezer0/opensca/v4/opensca/settings"
+	"github.com/winezer0/opensca/v4/test/tool"
 )
 
 func Test_Rust(t *testing.T) {

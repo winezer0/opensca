@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/logs"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 // MvnTree collects selected dependencies and verified detailed paths for one POM.

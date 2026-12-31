@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/common"
 )
 
 // repositoryNetwork retains only connection failures, never artifact, HTTP,

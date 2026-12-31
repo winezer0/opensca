@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/logs"
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/php"
-	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca/php"
+	"github.com/winezer0/opensca/v4/opensca/settings"
 )
 
 const invalidComposerMetadataError = "invalid Composer metadata for %s"

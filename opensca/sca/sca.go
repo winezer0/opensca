@@ -3,18 +3,18 @@ package sca
 import (
 	"context"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/erlang"
-	"github.com/winezer0/opensca/v3/opensca/sca/golang"
-	"github.com/winezer0/opensca/v3/opensca/sca/groovy"
-	"github.com/winezer0/opensca/v3/opensca/sca/java"
-	"github.com/winezer0/opensca/v3/opensca/sca/javascript"
-	"github.com/winezer0/opensca/v3/opensca/sca/nuget"
-	"github.com/winezer0/opensca/v3/opensca/sca/php"
-	"github.com/winezer0/opensca/v3/opensca/sca/python"
-	"github.com/winezer0/opensca/v3/opensca/sca/ruby"
-	"github.com/winezer0/opensca/v3/opensca/sca/rust"
-	"github.com/winezer0/opensca/v3/opensca/sca/sbom"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca/erlang"
+	"github.com/winezer0/opensca/v4/opensca/sca/golang"
+	"github.com/winezer0/opensca/v4/opensca/sca/groovy"
+	"github.com/winezer0/opensca/v4/opensca/sca/java"
+	"github.com/winezer0/opensca/v4/opensca/sca/javascript"
+	"github.com/winezer0/opensca/v4/opensca/sca/nuget"
+	"github.com/winezer0/opensca/v4/opensca/sca/php"
+	"github.com/winezer0/opensca/v4/opensca/sca/python"
+	"github.com/winezer0/opensca/v4/opensca/sca/ruby"
+	"github.com/winezer0/opensca/v4/opensca/sca/rust"
+	"github.com/winezer0/opensca/v4/opensca/sca/sbom"
 )
 
 type Sca interface {

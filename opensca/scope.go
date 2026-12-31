@@ -1,8 +1,8 @@
 package opensca
 
 import (
-	"github.com/winezer0/opensca/v3/opensca/endpoint"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/endpoint"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 // DependencyScope determines which dependency facts and node issues are exported.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 // These inventories follow Maven 3.9.11, including first declaration at

@@ -7,11 +7,11 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca"
-	"github.com/winezer0/opensca/v3/opensca/logs"
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca"
-	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/opensca/v4/opensca"
+	"github.com/winezer0/opensca/v4/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca"
+	"github.com/winezer0/opensca/v4/opensca/settings"
 )
 
 func Diff(a, b *model.DepGraph) bool {

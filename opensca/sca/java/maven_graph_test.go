@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 func TestMavenRepeatedDependencyEdges(t *testing.T) {

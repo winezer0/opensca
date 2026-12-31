@@ -6,11 +6,11 @@ import (
 	"context"
 	"maps"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/sca/cache"
-	"github.com/winezer0/opensca/v3/opensca/sca/java"
-	"github.com/winezer0/opensca/v3/opensca/sca/javascript"
-	"github.com/winezer0/opensca/v3/opensca/sca/php"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/sca/cache"
+	"github.com/winezer0/opensca/v4/opensca/sca/java"
+	"github.com/winezer0/opensca/v4/opensca/sca/javascript"
+	"github.com/winezer0/opensca/v4/opensca/sca/php"
 	"github.com/winezer0/scago/versionaudit"
 )
 

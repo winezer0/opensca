@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/common"
 )
 
 const snapshotFixturePOM = `<project><groupId>fixture</groupId><artifactId>library</artifactId><version>1.0-SNAPSHOT</version></project>`

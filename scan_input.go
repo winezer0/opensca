@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
+	"github.com/winezer0/opensca/v4/cmd/config"
 )
 
 func scanIgnorePatterns() []string {

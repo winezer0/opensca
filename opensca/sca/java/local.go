@@ -12,7 +12,7 @@ import (
 	"github.com/winezer0/scago/dependencycache"
 	"github.com/winezer0/scago/versionaudit/mavenversion"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 func localRepository(ctx context.Context) (string, error) {

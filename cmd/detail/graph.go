@@ -1,6 +1,6 @@
 package detail
 
-import "github.com/winezer0/opensca/v3/opensca/model"
+import "github.com/winezer0/opensca/v4/opensca/model"
 
 // NewDepDetailGraph projects all SDK edges into the existing serializable report
 // tree. Shared nodes appear as leaf references after their first expansion, so

@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/common"
 	"github.com/winezer0/scago/dependencycache"
 	"github.com/winezer0/scago/inventory"
 	"github.com/winezer0/scago/versionaudit/mavenversion"

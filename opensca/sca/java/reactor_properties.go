@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 const unresolvedModulePath = "unresolved Maven module path; independently discovered POMs retained: "

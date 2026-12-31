@@ -10,14 +10,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/opensca/v3/opensca/endpoint"
-	"github.com/winezer0/opensca/v3/opensca/logs"
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca"
-	"github.com/winezer0/opensca/v3/opensca/sca/filter"
-	"github.com/winezer0/opensca/v3/opensca/sca/sbom"
-	"github.com/winezer0/opensca/v3/opensca/settings"
-	"github.com/winezer0/opensca/v3/opensca/walk"
+	"github.com/winezer0/opensca/v4/opensca/endpoint"
+	"github.com/winezer0/opensca/v4/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca"
+	"github.com/winezer0/opensca/v4/opensca/sca/filter"
+	"github.com/winezer0/opensca/v4/opensca/sca/sbom"
+	"github.com/winezer0/opensca/v4/opensca/settings"
+	"github.com/winezer0/opensca/v4/opensca/walk"
 )
 
 // TaskArg configures an OpenSCA dependency analysis task.

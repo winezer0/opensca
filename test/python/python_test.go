@@ -3,10 +3,10 @@ package python
 import (
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/python"
-	"github.com/winezer0/opensca/v3/opensca/settings"
-	"github.com/winezer0/opensca/v3/test/tool"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca/python"
+	"github.com/winezer0/opensca/v4/opensca/settings"
+	"github.com/winezer0/opensca/v4/test/tool"
 )
 
 func Test_Python(t *testing.T) {

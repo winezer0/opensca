@@ -1,6 +1,6 @@
 package format
 
-import "github.com/winezer0/opensca/v3/cmd/detail"
+import "github.com/winezer0/opensca/v4/cmd/detail"
 
 type dependencyGraphEdge struct {
 	Parent *detail.DepDetailGraph

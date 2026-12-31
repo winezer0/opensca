@@ -2,7 +2,7 @@ package inventory
 
 import (
 	"fmt"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/model"
 	"github.com/winezer0/scago/inventory"
 	"maps"
 )
@@ -11,7 +11,7 @@ const moduleContext = inventory.ContextModule
 
 // retainOccurrences keeps source nodes distinct even when their package PURLs match.
 func retainOccurrences(document *inventory.Document, roots []*model.DepGraph, limit int) error {
-	document.Origin = inventory.Origin{Kind: inventory.OriginAnalyzer, AnalyzerID: "opensca", AnalyzerVersion: inventory.ModuleVersion("github.com/winezer0/opensca/v3")}
+	document.Origin = inventory.Origin{Kind: inventory.OriginAnalyzer, AnalyzerID: "opensca", AnalyzerVersion: inventory.ModuleVersion("github.com/winezer0/opensca/v4")}
 	document.Nodes, document.Relations = nil, nil
 	document.ProjectComponents = nil
 	indexes := make(map[string]int, len(document.Components))

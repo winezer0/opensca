@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Release version to publish (for example v3.1.0)
+        description: Release version to publish (for example v4.0.0)
         required: true
-        default: v0.0.1
         type: string
       publish_release:
         description: release after building

@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca"
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/groovy"
-	"github.com/winezer0/opensca/v3/opensca/sca/java"
-	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/opensca/v4/opensca"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca/groovy"
+	"github.com/winezer0/opensca/v4/opensca/sca/java"
+	"github.com/winezer0/opensca/v4/opensca/settings"
 )
 
 const gradleLibraryPOM = `<project><groupId>fixture</groupId><artifactId>library</artifactId><version>1</version><dependencies><dependency><groupId>fixture</groupId><artifactId>leaf</artifactId><version>3</version></dependency></dependencies></project>`

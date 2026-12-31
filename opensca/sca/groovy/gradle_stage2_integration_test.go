@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/cmd/detail"
-	reportformat "github.com/winezer0/opensca/v3/cmd/format"
-	"github.com/winezer0/opensca/v3/opensca"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/cmd/detail"
+	reportformat "github.com/winezer0/opensca/v4/cmd/format"
+	"github.com/winezer0/opensca/v4/opensca"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 const gradleBOMPOM = `<project><groupId>fixture</groupId><artifactId>bom</artifactId><version>1</version><dependencyManagement><dependencies><dependency><groupId>fixture</groupId><artifactId>library</artifactId><version>1</version></dependency></dependencies></dependencyManagement></project>`

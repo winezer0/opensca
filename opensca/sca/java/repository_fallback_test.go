@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/model"
 )
 
 func TestStaticMavenRepositoryFallback(t *testing.T) {

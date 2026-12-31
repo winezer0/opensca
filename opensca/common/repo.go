@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/logs"
 	"github.com/winezer0/scago/dependencycache"
 	"github.com/winezer0/scago/inventory"
 )

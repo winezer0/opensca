@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/java"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca/java"
 )
 
 const (

@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/common"
 )
 
 // DownloadPomFromRepo downloads and consumes the first accepted Maven POM.

@@ -6,13 +6,13 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca"
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/endpoint"
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca/java"
-	"github.com/winezer0/opensca/v3/opensca/settings"
-	"github.com/winezer0/opensca/v3/test/tool"
+	"github.com/winezer0/opensca/v4/opensca"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/endpoint"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca/java"
+	"github.com/winezer0/opensca/v4/opensca/settings"
+	"github.com/winezer0/opensca/v4/test/tool"
 	"github.com/winezer0/scago/inventory"
 )
 

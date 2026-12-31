@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/common"
 )
 
 func TestLoadConfigRejectsInvalidInputAtomically(t *testing.T) {

@@ -1,8 +1,8 @@
 package javascript
 
 import (
-	nativeinventory "github.com/winezer0/opensca/v3/opensca/inventory"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	nativeinventory "github.com/winezer0/opensca/v4/opensca/inventory"
+	"github.com/winezer0/opensca/v4/opensca/model"
 	"github.com/winezer0/scago/inventory"
 	"testing"
 )

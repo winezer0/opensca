@@ -3,14 +3,14 @@ package format_test
 import (
 	"encoding/json"
 	"errors"
-	"github.com/winezer0/opensca/v3/cmd/format"
+	"github.com/winezer0/opensca/v4/cmd/format"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca"
-	"github.com/winezer0/opensca/v3/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca"
+	"github.com/winezer0/opensca/v4/opensca/model"
 	"github.com/winezer0/scago/inventory"
 )
 

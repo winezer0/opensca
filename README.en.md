@@ -183,7 +183,7 @@ When a range declaration or dynamic version cannot be resolved to a concrete ver
 
 ## Go SDK
 
-The module path is github.com/winezer0/opensca/v3. The primary SDK entry point is opensca.RunTask; configuration is passed per task and does not depend on CLI global state:
+The module path is github.com/winezer0/opensca/v4. The primary SDK entry point is opensca.RunTask; configuration is passed per task and does not depend on CLI global state:
 
 ~~~go
 package main
@@ -193,7 +193,7 @@ import (
     "fmt"
     "log"
 
-    "github.com/winezer0/opensca/v3/opensca"
+    "github.com/winezer0/opensca/v4/opensca"
 )
 
 func scan(ctx context.Context) error {
@@ -217,7 +217,7 @@ func main() {
 }
 ~~~
 
-TaskResult.Diagnostics includes task and dependency-node diagnostics. A nonempty list can indicate incomplete coverage even when Error is nil. To separately expand version-range candidates, call opensca.AuditCandidates. It produces independent audit candidates and does not write candidate versions back into the original dependency facts. See the [Go API documentation](https://pkg.go.dev/github.com/winezer0/opensca/v3/opensca).
+TaskResult.Diagnostics includes task and dependency-node diagnostics. A nonempty list can indicate incomplete coverage even when Error is nil. To separately expand version-range candidates, call opensca.AuditCandidates. It produces independent audit candidates and does not write candidate versions back into the original dependency facts. See the [Go API documentation](https://pkg.go.dev/github.com/winezer0/opensca/v4/opensca).
 
 ## Feedback and more information
 

@@ -19,12 +19,12 @@ import (
 
 	"github.com/titanous/json5"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
-	"github.com/winezer0/opensca/v3/cmd/detail"
-	"github.com/winezer0/opensca/v3/opensca"
-	"github.com/winezer0/opensca/v3/opensca/common"
-	"github.com/winezer0/opensca/v3/opensca/sca/java"
-	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/opensca/v4/cmd/config"
+	"github.com/winezer0/opensca/v4/cmd/detail"
+	"github.com/winezer0/opensca/v4/opensca"
+	"github.com/winezer0/opensca/v4/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/sca/java"
+	"github.com/winezer0/opensca/v4/opensca/settings"
 )
 
 const parityProjectPOM = `<project><groupId>fixture</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>fixture</groupId><artifactId>library</artifactId><version>1</version></dependency></dependencies></project>`

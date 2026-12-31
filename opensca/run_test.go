@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/model"
-	"github.com/winezer0/opensca/v3/opensca/sca"
-	"github.com/winezer0/opensca/v3/opensca/sca/cache"
-	"github.com/winezer0/opensca/v3/opensca/settings"
+	"github.com/winezer0/opensca/v4/opensca/model"
+	"github.com/winezer0/opensca/v4/opensca/sca"
+	"github.com/winezer0/opensca/v4/opensca/sca/cache"
+	"github.com/winezer0/opensca/v4/opensca/settings"
 )
 
 func TestDirectoryDoesNotReingestSBOM(t *testing.T) {

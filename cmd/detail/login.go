@@ -13,8 +13,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/winezer0/opensca/v3/cmd/config"
-	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v4/cmd/config"
+	"github.com/winezer0/opensca/v4/opensca/logs"
 	"golang.org/x/term"
 )
 

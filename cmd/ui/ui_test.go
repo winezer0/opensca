@@ -7,8 +7,8 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
-	"github.com/winezer0/opensca/v3/cmd/detail"
-	"github.com/winezer0/opensca/v3/cmd/format"
+	"github.com/winezer0/opensca/v4/cmd/detail"
+	"github.com/winezer0/opensca/v4/cmd/format"
 )
 
 func TestDependencyTreeExpandsSharedReferencesWithoutMutatingReport(t *testing.T) {

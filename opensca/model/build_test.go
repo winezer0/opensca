@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/winezer0/opensca/v3/opensca/common"
+	"github.com/winezer0/opensca/v4/opensca/common"
 )
 
 func TestBuildFailureDiagnostic(t *testing.T) {

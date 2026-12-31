@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/opensca/v3/opensca/logs"
+	"github.com/winezer0/opensca/v4/opensca/logs"
 )
 
 const repositoryTimingLog = "repository timing endpoint=%s status=%d kind=%s reused=%t total=%s connection_wait=%s dns=%s tcp=%s tls=%s first_byte=%s read=%s"
