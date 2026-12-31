@@ -2,6 +2,7 @@ package walk
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,10 +13,31 @@ import (
 	"github.com/winezer0/opensca/v4/opensca/logs"
 	"github.com/winezer0/opensca/v4/opensca/model"
 	"github.com/winezer0/opensca/v4/opensca/sca/filter"
+	"github.com/winezer0/scago/inventory"
 )
 
 type ExtractFileFilter func(relpath string) bool
 type WalkFileFunc func(parent *model.File, files []*model.File)
+
+type discoveryIssues struct {
+	mu    sync.Mutex
+	count int
+	first string
+}
+
+func (issues *discoveryIssues) record(parent *model.File, path string) {
+	rel, err := filepath.Rel(parent.Abspath(), path)
+	if err != nil {
+		rel = filepath.Base(path)
+	}
+	name := filepath.ToSlash(filepath.Join(parent.Relpath(), rel))
+	issues.mu.Lock()
+	defer issues.mu.Unlock()
+	issues.count++
+	if issues.first == "" || name < issues.first {
+		issues.first = name
+	}
+}
 
 // Walk 遍历文件/目录/压缩包
 // name: 检测文件名
@@ -52,12 +74,19 @@ func Walk(ctx context.Context, name, origin string, filter ExtractFileFilter, ig
 
 	parent := model.NewFile(file, name)
 	wg := &sync.WaitGroup{}
-	err = walk(ctx, wg, parent, filter, ignore, do)
+	issues := &discoveryIssues{}
+	err = walk(ctx, wg, parent, filter, ignore, do, issues)
 	wg.Wait()
+	if issues.count > 0 {
+		model.AddStructuredDiagnostic(ctx, inventory.Diagnostic{
+			Code: "discovery_read_failed", Message: fmt.Sprintf("discovery could not read %d paths (first: %s); dependency data may be incomplete", issues.count, issues.first),
+			Category: inventory.DiagnosticCoverage, CoverageImpact: inventory.CoverageIncomplete,
+		})
+	}
 	return
 }
 
-func walk(ctx context.Context, wg *sync.WaitGroup, parent *model.File, filterFunc, ignoreFunc ExtractFileFilter, walkFunc WalkFileFunc) error {
+func walk(ctx context.Context, wg *sync.WaitGroup, parent *model.File, filterFunc, ignoreFunc ExtractFileFilter, walkFunc WalkFileFunc, issues *discoveryIssues) error {
 
 	var files []*model.File
 
@@ -71,6 +100,7 @@ func walk(ctx context.Context, wg *sync.WaitGroup, parent *model.File, filterFun
 
 		if err != nil {
 			logs.From(ctx).Warn(err)
+			issues.record(parent, path)
 			return nil
 		}
 
@@ -105,7 +135,7 @@ func walk(ctx context.Context, wg *sync.WaitGroup, parent *model.File, filterFun
 				defer wg.Done()
 				defer os.RemoveAll(dir)
 				parent := model.NewFile(dir, rel)
-				if err := walk(ctx, wg, parent, filterFunc, ignoreFunc, walkFunc); err != nil {
+				if err := walk(ctx, wg, parent, filterFunc, ignoreFunc, walkFunc, issues); err != nil {
 					logs.From(ctx).Warn(err)
 				}
 			}()

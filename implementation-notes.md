@@ -832,3 +832,9 @@ SDK/CLI 共用 opensca/inventory.Publish，避免 CLI 反向导入根 SDK 造成
 
 - User approved including the local main NuGet-compiler commit. It merged into the v4 feature branch without source conflicts; the published scago v0.1.12 is now the pinned module, with no go.mod replace.
 - After that integration, standalone `GOWORK=off go test -json ./... -count=1 -timeout=12m` passed 31 packages and 1116 test/subtest pass events; 9 opt-in tests remained skipped. `go vet ./...` and `go mod verify` passed. The separate example module first required a go.mod update because it still pinned scago v0.1.11 indirectly; `go mod tidy` changed that pin to v0.1.12, and `GOWORK=off go test ./... -count=1` then passed all example packages. CLI release identity, tag and published-asset acceptance follow separately.
+
+## 2026-12-31: Discovery coverage diagnostics
+
+- Root cause: `filepath.Walk` callback errors were logged and ignored, so a partially unreadable project could appear to have no traversal gap in `TaskResult` or `InventoryResult`.
+- Traversal now aggregates read failures across the root and extracted directories, waits for archive workers, then publishes one incomplete task-level diagnostic with a relative example path. The example is lexicographically stable across concurrent workers. Explicitly ignored paths and cancellation retain their existing semantics; known graphs are not discarded. Archive decompression failures are outside this change.
+- A real `RunTask` test removes a directory between enumeration and reading, verifies a later component, task diagnostic, partial inventory and JSON readback, and compares a clean control. Targeted `go test ./opensca/walk ./opensca -count=1` passed; full-suite and external TanSpec integration remain unverified for this branch.
