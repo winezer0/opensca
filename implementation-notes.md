@@ -796,3 +796,17 @@ Composer 锁文件的 require 与 manifest 的 require 按父节点生成 Depend
 - 相同相关范围 go vet 及根 CLI 构建通过。再以 GOTOOLCHAIN=go1.25.5 运行 inventory、opensca、php、settings 四包测试/vet 和根 CLI 构建，最低版本兼容验收通过。
 - 核对包职责与单向依赖：继续由原生解析器生成事实，现有 inventory 适配包发布公共结果；未新增生产包或第二套扫描过程。图归属、多根 DAG、声明证据复制、范围投影及 JSON 回读由针对性测试覆盖。
 - 未运行全仓/race、Linux、真实公共项目重新采集或实际漏洞数据库验收。未合并主分支、推送、发布引擎 tag 或替换运行中二进制；TanSpec 的正式依赖升级需待引擎候选发布后进行。
+
+## 2026-12-31：Maven 修复正式交付与验收收尾
+
+本条更新当前交付状态，前述候选阶段的“未合并／未发布”仅为历史记录。远端 main 和正式 v3.1.32 均对应3c3885b169fa90c72710107d91b3add0b8ebc6e9，GitHub Release已发布；TanSpec main 80f75240 已固定 OpenSCA v3.1.32、MurphySec v3.22.27、scago v0.1.11，无 replace。原生依赖解析仍由本引擎执行，不接入 scago 独立分析 SDK。
+
+v3.1.32 包含8bb90ff和3c3885b的 Maven 原生命令修复：单棵 Maven 输出会把完整共享子树仅打印在某条路径，重复路径可能只留下叶节点；若按树直接归一化，会漏掉生产路径下的间接候选，或引入冲突败选版本的后代。现同时采集实际选中树与详细路径树，以实际选中身份校验补回路径，复用选中子树并分别保留入边有效 scope；原生实际值不伪造为源码版本表达式或排除声明。详细路径缺失时保留已知传递事实、明确未知直接性及 partial。图归属赋值保留决策上下文，源码项目身份的消费实例不再因全局身份过滤而被删。
+
+针对性回归已覆盖共享子树仅在测试路径展开、生产路径恢复、冲突败选后代隔离、type／classifier独立、直接性一致、路径缺失候选保留、scope／JSON回读与库存映射。最终 Windows Go1.25.5、GOWORK=off 全量 go test -json -mod=readonly -p=2 -count=1 -cover -timeout=15m ./... 通过：34包／1099项通过事件（含父／子测试），go vet ./...、go mod verify通过。9项常规 skip 的完整名单保存在 C:/ISEC/Deving/sca-release-closeout-p5xjfgak/opensca/summary.json，不将未启用用例计为通过。正式两引擎 SDK／CLI 的58项联合原生验收另见同目录 formal-native；该数字为联合总数，不作为 OpenSCA 单独测试数。
+
+本轮在独立 docs/maven-delivery-closeout 工作区补核正式 CLI 静态采集：项目内 JUnit4／HttpCore／OpenFeign依赖输入、build=off、显式 JDK17／Linux／amd64目标和公共仓库，输入副本未变。外部事实分别2／22／182项；HttpCore和OpenFeign的未知 profile 仍报告 partial，已知组件保留。与另外两引擎的人工身份核查及 Wrapper／覆盖差异记录在 scago implementation-notes.md“2026-12-31：Maven与两原生引擎交付收尾”，原始结果在 C:/ISEC/Deving/maven-delivery-closeout-a1xu0_66/current-engines。身份一致不证明图路径或最终漏洞结果完全一致。
+
+本轮仅补充本记录，没有生产代码、公共契约或模块依赖变化；不因说明补齐重跑全部 Go 测试或另发新 tag。未执行新的 race、实际漏洞数据库验收或服务部署；历史 Windows／Linux、冷／seeded及旧版本验收保持原标记。文档分支等待审阅合并。
+
+收尾检查：本工作区仅 implementation-notes.md 有变化，git diff --check 与 UTF-8 检查通过。正式 CLI 参与的三次独立采集全部有效，既有采集入口4项 Python 定向测试通过；未修改可持续测试输入或放宽断言。
