@@ -23,7 +23,15 @@ type projectReference struct {
 }
 
 type msbuildProject struct {
-	XMLName        xml.Name `xml:"Project"`
+	XMLName      xml.Name   `xml:"Project"`
+	SDK          string     `xml:"Sdk,attr"`
+	SDKs         []struct{} `xml:"Sdk"`
+	ImportGroups []struct{} `xml:"ImportGroup"`
+	Targets      []struct{} `xml:"Target"`
+	UsingTasks   []struct{} `xml:"UsingTask"`
+	Imports      []struct {
+		Project string `xml:"Project,attr"`
+	} `xml:"Import"`
 	PropertyGroups []struct {
 		Condition  string `xml:"Condition,attr"`
 		Properties []struct {
@@ -41,13 +49,14 @@ type msbuildProject struct {
 }
 
 type projectInfo struct {
-	File                 *model.File
-	Properties           map[string]string
-	Packages             []projectReference
-	Projects             []projectReference
-	Central              map[string]string
-	Inputs               []string
-	HasPackageReferences bool
+	File                  *model.File
+	Properties            map[string]string
+	Packages              []projectReference
+	Projects              []projectReference
+	Central               map[string]string
+	Inputs                []string
+	HasPackageReferences  bool
+	LegacyWithoutPackages bool
 }
 
 var propertyPattern = regexp.MustCompile(`\$\(([^)]+)\)`)
@@ -162,7 +171,38 @@ func inspectProject(file *model.File) (*projectInfo, error) {
 			}
 		}
 	}
+	info.LegacyWithoutPackages = legacyWithoutPackageInputs(p, info)
 	return info, nil
+}
+
+// A standalone, non-SDK compiler project has no NuGet restore graph. Only
+// recognize standard compiler imports; custom imports and shared build inputs
+// may add packages, so those projects keep the normal assets/restore checks.
+func legacyWithoutPackageInputs(p *msbuildProject, info *projectInfo) bool {
+	if p.SDK != "" || len(p.SDKs)+len(p.ImportGroups)+len(p.Targets)+len(p.UsingTasks) != 0 || len(p.Imports) == 0 || len(info.Inputs) != 1 {
+		return false
+	}
+	for _, group := range p.ItemGroups {
+		if len(group.Packages)+len(group.Projects)+len(group.Versions) != 0 {
+			return false
+		}
+	}
+	for _, imported := range p.Imports {
+		switch strings.ToLower(strings.ReplaceAll(imported.Project, "/", `\`)) {
+		case `$(msbuildbinpath)\microsoft.csharp.targets`, `$(msbuildtoolspath)\microsoft.csharp.targets`, `$(msbuildbinpath)\microsoft.visualbasic.targets`, `$(msbuildtoolspath)\microsoft.visualbasic.targets`:
+		default:
+			return false
+		}
+	}
+	for _, group := range p.PropertyGroups {
+		for _, property := range group.Properties {
+			name := strings.ToLower(property.XMLName.Local)
+			if strings.HasPrefix(name, "restore") || name == "targetframework" || name == "targetframeworks" || name == "msbuildbinpath" || name == "msbuildtoolspath" {
+				return false
+			}
+		}
+	}
+	return nearestProps(filepath.Dir(info.File.Abspath()), "Directory.Build.targets") == ""
 }
 
 func firstValue(values ...string) string {

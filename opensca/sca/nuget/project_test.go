@@ -32,6 +32,49 @@ const testAssets = `{
  },"frameworks":{"net8.0":{"targetAlias":"net8.0","dependencies":{"Wrapper":{"target":"Package","version":"[1.0.0, 2.0.0)"},"Other":{"target":"Package","version":"1.0.0"}}}}}
 }`
 
+func TestLegacyCompilerProjectsWithoutNugetInputs(t *testing.T) {
+	const compilerImport = `<Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />`
+	for _, tc := range []struct {
+		name, attributes, content, sharedFile, sharedContent, assets string
+		wantIncomplete                                               bool
+	}{
+		{name: "class diagram", content: `<ItemGroup><None Include="Architecture.cd"/><Compile Include="Classes\Reader.cs"/></ItemGroup>`},
+		{name: "SDK attribute", attributes: `Sdk="Microsoft.NET.Sdk"`, wantIncomplete: true},
+		{name: "SDK element", content: `<Sdk Name="Microsoft.NET.Sdk"/>`, wantIncomplete: true},
+		{name: "package", content: `<ItemGroup><PackageReference Include="Library" Version="1.0.0"/></ItemGroup>`, wantIncomplete: true},
+		{name: "conditional package", content: `<ItemGroup Condition="'$(Configuration)'=='Debug'"><PackageReference Include="Library" Version="1.0.0"/></ItemGroup>`, wantIncomplete: true},
+		{name: "project reference", content: `<ItemGroup><ProjectReference Include="Child.csproj"/></ItemGroup>`, wantIncomplete: true},
+		{name: "custom import", content: `<Import Project="packages.targets"/>`, wantIncomplete: true},
+		{name: "conditional restore", content: `<PropertyGroup Condition="'$(Configuration)'=='Debug'"><RestoreProjectStyle>PackageReference</RestoreProjectStyle></PropertyGroup>`, wantIncomplete: true},
+		{name: "custom target", content: `<Target Name="AddPackages"/>`, wantIncomplete: true},
+		{name: "compiler path override", content: `<PropertyGroup><MSBuildBinPath>custom</MSBuildBinPath></PropertyGroup>`, wantIncomplete: true},
+		{name: "invalid existing assets", assets: `{}`, wantIncomplete: true},
+		{name: "shared props", sharedFile: "Directory.Build.props", sharedContent: `<Project/>`, wantIncomplete: true},
+		{name: "shared targets", sharedFile: "Directory.Build.targets", sharedContent: `<Project/>`, wantIncomplete: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			// Location under docs must never suppress a real package requirement.
+			project := writeProjectTestFile(t, dir, "docs/ClassDiagrams.csproj", `<Project `+tc.attributes+`>`+compilerImport+tc.content+`</Project>`)
+			if tc.sharedFile != "" {
+				writeProjectTestFile(t, dir, tc.sharedFile, tc.sharedContent)
+			}
+			if tc.assets != "" {
+				writeProjectTestFile(t, dir, "docs/obj/project.assets.json", tc.assets)
+			}
+			ctx, issues := model.WithDiagnostics(nugetTestConfig(t, true, common.BuildOff))
+			var roots []*model.DepGraph
+			scanNuget(ctx, []*model.File{project}, func(_ *model.File, graphs ...*model.DepGraph) { roots = append(roots, graphs...) }, func(context.Context, string) error {
+				t.Fatal("build-off project invoked restore")
+				return nil
+			})
+			if len(roots) != 1 || (len(issues.List()) != 0) != tc.wantIncomplete {
+				t.Fatalf("roots=%v diagnostics=%v", roots, issues.List())
+			}
+		})
+	}
+}
+
 func TestAssetsResolvedVersionsAndSharedEdges(t *testing.T) {
 	root, err := readAssets(strings.NewReader(testAssets), model.NewFile("/repo/App/obj/project.assets.json", "App/obj/project.assets.json"), nil)
 	if err != nil {
