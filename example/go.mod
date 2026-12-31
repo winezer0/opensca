@@ -22,7 +22,7 @@ require (
 	github.com/package-url/packageurl-go v0.1.7 // indirect
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06 // indirect
 	github.com/shyim/go-version v0.0.0-20260726121354-c0841a28db20 // indirect
-	github.com/winezer0/scago v0.1.11 // indirect
+	github.com/winezer0/scago v0.1.12 // indirect
 	golang.org/x/xerrors v0.0.0-20231012003039-104605ab7028 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
