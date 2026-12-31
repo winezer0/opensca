@@ -1,3 +1,9 @@
+## 2026-12-31: Legacy compiler projects without NuGet inputs
+
+- Real game_php replay identified a false incomplete-NuGet diagnostic for vendor.zip's ClassDiagrams.csproj, an old non-SDK compiler/class-diagram project with only a standard compiler import and no package inputs. Missing project.assets.json does not imply failed package resolution in this case.
+- Recognize only standalone legacy compiler projects with standard C#/VB compiler imports and no SDK, package/project references, custom imports/targets/tasks, shared props/targets or restore/SDK framework properties. Keep the project graph without invoking restore when its assets are absent. Existing assets remain validated/consumed; malformed or stale assets and potentially package-bearing projects retain normal coverage checks. No directory-name exclusion or automatic build permission was introduced.
+- opensca/sca/nuget tests and go vet passed, including class-diagram input and conservative controls for SDKs, conditional packages/restore, custom import/target, compiler-path overrides, shared inputs and invalid existing assets. Both TanSpec analyzer package tests passed. Final main replay tsk-b5e7822071bedae8a6d5d10da8c8daf4 completed analysis successfully without the false NuGet diagnostic; real unresolved development dependencies remain visible. No full-suite/race or coverage measurement; local go.work integration, no new release.
+
 ## 2026-12-29: Stable scago SDK and native graph ownership
 
 - Publication approved by the user: pin published scago v0.1.9 (857a531), replacing the temporary pseudo-version. Standalone validation uses GOWORK=off without local replacements. The patch release is v3.1.31; existing tag-triggered CI publishes native CLI assets. The earlier pending-release descriptions below record the investigation state and are superseded by this release pin.

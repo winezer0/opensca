@@ -105,6 +105,10 @@ func scanNuget(ctx context.Context, files []*model.File, call model.ResCallback,
 			call(project, root)
 			continue
 		}
+		if info.LegacyWithoutPackages && os.IsNotExist(assetErr) {
+			call(project, info.fallbackGraph())
+			continue
+		}
 		reason := ""
 		switch {
 		case mode == common.BuildOff:
