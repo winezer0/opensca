@@ -234,7 +234,7 @@ Maven 审计会在任务内熔断 DNS 或连接失败的主机，新任务重新
 
 ## 共享清单结果接口
 
-`TaskResult.Inventory(limits)` 仍返回仅含事实的 Document；`TaskResult.InventoryResult(limits)` 返回共享 `inventory.Result`，包含扫描错误、覆盖诊断及完整图，可用 json.Marshal 保存并用 json.Unmarshal 回读。两入口复用原生图适配；不触发重新扫描或版本目录查询。
+`TaskResult.InventoryResult(limits)` 是 SDK 唯一完整结果发布入口；需要事实时读取其 `Document`。CLI 的 .scago.json 输出同一完整结果，旧 .inventory.json 仅为派生事实视图。原 Inventory(limits) 在本分支移除，属于 Go API 不兼容变更，发布版本尚待确定。
 
 当前旧引擎未提供完整发现/解析覆盖声明，因此成功扫描经新入口发布时保持 partial/analysis_coverage_unknown，不能据此判断所有组件同时存在或无遗漏。扫描失败已有组件时继续保留为 partial。缺少版本的组件及原因保留；默认 ForMatching 不排除开发依赖或未知工具用途，需要缩小范围时显式调用 Result.ForScope。
 

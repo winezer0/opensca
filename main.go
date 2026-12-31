@@ -42,6 +42,8 @@ var logo = `
   \___/| .__/ \___|_| |_|____/ \____/_/   \_\
        |_|`
 
+const inventoryOutputHelp = "report path, support html/json/xml/csv/sarif/sqlite/cdx/spdx/swid/dsdx; scago-json: out.scago.json; fact view: out.inventory.json"
+
 func main() {
 	os.Exit(run())
 }
@@ -184,7 +186,7 @@ func args() error {
 	flag.BoolVar(&login, "login", false, "login to cloud server. example: -login")
 	flag.StringVar(&cfgf, "config", "", "config path. example: -config config.json")
 	flag.StringVar(&cfg.Path, "path", cfg.Path, "project path. example: -path project_path")
-	flag.StringVar(&cfg.Output, "out", cfg.Output, "report path, support html/json/xml/csv/sarif/sqlite/cdx/spdx/swid/dsdx. example: -out out.json,out.html")
+	flag.StringVar(&cfg.Output, "out", cfg.Output, inventoryOutputHelp)
 	flag.StringVar(&cfg.LogFile, "log", cfg.LogFile, "-log ./my_opensca_log.txt")
 	flag.StringVar(&cfg.Origin.Token, "token", "", "web token, example: -token xxxx")
 	flag.StringVar(&proj, "proj", proj, "saas project id, example: -proj xxxx")

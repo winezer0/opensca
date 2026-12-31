@@ -810,3 +810,9 @@ v3.1.32 包含8bb90ff和3c3885b的 Maven 原生命令修复：单棵 Maven 输�
 本轮仅补充本记录，没有生产代码、公共契约或模块依赖变化；不因说明补齐重跑全部 Go 测试或另发新 tag。未执行新的 race、实际漏洞数据库验收或服务部署；历史 Windows／Linux、冷／seeded及旧版本验收保持原标记。文档分支等待审阅合并。
 
 收尾检查：本工作区仅 implementation-notes.md 有变化，git diff --check 与 UTF-8 检查通过。正式 CLI 参与的三次独立采集全部有效，既有采集入口4项 Python 定向测试通过；未修改可持续测试输入或放宽断言。
+
+## 2026-12-31 公共结果链路实施分支
+
+SDK/CLI 共用 opensca/inventory.Publish，避免 CLI 反向导入根 SDK 造成测试导入环。映射硬错误且无事实时拒绝发布；CLI 增加 .scago.json。
+
+仅本地四仓 Go workspace 联调；正式模块版本、发布和 GOWORK=off 验收尚未完成。

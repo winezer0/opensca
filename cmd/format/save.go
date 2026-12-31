@@ -47,7 +47,9 @@ func Save(report Report, output string) error {
 		case ".html":
 			Html(genReport(report), out)
 		case ".json":
-			if strings.HasSuffix(out, inventorySuffix) {
+			if strings.HasSuffix(out, resultSuffix) {
+				saveErr = errors.Join(saveErr, ResultJSON(report, out))
+			} else if strings.HasSuffix(out, inventorySuffix) {
 				saveErr = errors.Join(saveErr, InventoryJSON(report, out))
 			} else if strings.HasSuffix(out, ".spdx.json") {
 				SpdxJson(report, out)

@@ -1,26 +1,47 @@
 package format
 
 import (
+	"encoding/json"
+	"errors"
 	nativeinventory "github.com/winezer0/opensca/v3/opensca/inventory"
 	"github.com/winezer0/scago/inventory"
 	"io"
 )
 
-const inventorySuffix = ".inventory.json"
+const (
+	inventorySuffix = ".inventory.json"
+	resultSuffix    = ".scago.json"
+)
+
+func publishInventory(report Report) (inventory.Result, error) {
+	native := nativeinventory.Analysis{Graphs: report.NativeGraphs, Diagnostics: report.TaskInfo.Diagnostics, StructuredDiagnostics: report.TaskInfo.StructuredDiagnostics}
+	if report.TaskInfo.ErrorString != "" {
+		native.Error = errors.New(report.TaskInfo.ErrorString)
+	}
+	return nativeinventory.Publish(native, inventory.Limits{})
+}
+
+// ResultJSON exports the full execution envelope through the SDK publication path.
+func ResultJSON(report Report, path string) error {
+	result, err := publishInventory(report)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	return outWrite(path, func(writer io.Writer) error { _, err := writer.Write(data); return err })
+}
 
 // InventoryJSON exports native occurrences before detail deduplication can join paths.
 func InventoryJSON(report Report, path string) error {
-	document, err := nativeinventory.FromAnalysis(nativeinventory.Analysis{Graphs: report.NativeGraphs, Diagnostics: report.TaskInfo.Diagnostics, StructuredDiagnostics: report.TaskInfo.StructuredDiagnostics}, inventory.Limits{})
+	result, err := publishInventory(report)
 	if err != nil {
-		if len(document.Nodes) == 0 {
-			return err
-		}
-		document.Diagnostics = append(document.Diagnostics, inventory.Diagnostic{Code: inventory.StatusPartial, Message: err.Error()})
+		return err
 	}
-	document.Origin.AnalyzerVersion = inventory.ModuleVersion("github.com/winezer0/opensca/v3")
-	if report.TaskInfo.ErrorString != "" {
-		document.Diagnostics = append(document.Diagnostics, inventory.Diagnostic{Code: inventory.StatusFailed, Message: report.TaskInfo.ErrorString})
-	}
+	document := result.Document
+	document.Diagnostics = result.AllDiagnostics()
 	data, err := inventory.Marshal(document)
 	if err != nil {
 		return err

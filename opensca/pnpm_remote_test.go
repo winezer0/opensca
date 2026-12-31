@@ -42,7 +42,8 @@ func TestTaskPnpmRemoteSourcesNeverDownload(t *testing.T) {
 				if result.Error != nil {
 					t.Fatal(result.Error)
 				}
-				doc, err := result.Inventory(inventory.Limits{})
+				docResult, err := result.InventoryResult(inventory.Limits{})
+				doc := docResult.Document
 				if err != nil {
 					t.Fatal(err)
 				}
